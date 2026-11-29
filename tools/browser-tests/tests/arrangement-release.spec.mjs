@@ -5,8 +5,19 @@ function fixture(explore=false){return {page:{title:'Release coordinates',sectio
 // without replacing production DOM handlers or synthesizing pointer capture.
 async function pressHandle(page,handle){
  await handle.scrollIntoViewIfNeeded();const b=await handle.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
- await handle.evaluate(el=>el.addEventListener('pointerdown',ev=>window.arrangementPointer=ev.pointerId,{once:true}));
- await page.mouse.move(x,y);await page.mouse.down();return {x,y};
+ // Standard's view capture handler stops propagation before the target.
+ // Observe at window capture, and remove the recorder even if mouse.down fails.
+ await page.evaluate(()=>{
+  delete window.arrangementPointer;
+  window.recordArrangementPointer=ev=>{window.arrangementPointer=ev.pointerId;};
+  window.addEventListener('pointerdown',window.recordArrangementPointer,{capture:true,once:true});
+ });
+ try{await page.mouse.move(x,y);await page.mouse.down();}
+ finally{await page.evaluate(()=>{window.removeEventListener('pointerdown',window.recordArrangementPointer,true);delete window.recordArrangementPointer;});}
+ const pointer=await page.evaluate(()=>window.arrangementPointer);expect(Number.isInteger(pointer)&&pointer>0).toBe(true);
+ // The locator resolves again after focus, which may replace the original tile.
+ await expect.poll(()=>handle.evaluate((el,id)=>el.hasPointerCapture(id),pointer)).toBe(true);
+ return {x,y};
 }
 async function releaseOnly(page,handle,dx,dy,cancel=false){
  const {x,y}=await pressHandle(page,handle);

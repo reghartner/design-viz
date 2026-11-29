@@ -154,7 +154,7 @@ for(const type of ['table','data-contract'])test(`desktop ${type} live drag, num
 test('desktop Contract saved defaults keep state editors scoped until Setup clears the override',async({page,server})=>{
  const fieldKey=JSON.stringify(['contract','field']),otherKey=JSON.stringify(['contract','column:x']);
  const raw={page:{sections:[{heading:'Contract steps',diagram:{view:'step',autoplay:false,nodes:{a:{}},rows:[['a']],primaryPanel:'contract',
-  panels:[{id:'contract',type:'data-contract',fieldWidth:180,columns:[{id:'x',label:'Value',width:120}],fields:[{id:'row',cells:{x:'One'}}],initial:{fieldWidth:190},columnWidths:{[otherKey]:230}}],
+  panels:[{id:'contract',type:'data-contract',title:'Contract',fieldWidth:180,columns:[{id:'x',label:'Value',width:120}],fields:[{id:'row',cells:{x:'One'}}],initial:{fieldWidth:190},columnWidths:{[otherKey]:230}}],
   steps:[{id:'first',text:'First'},{id:'second',text:'Second',panels:{contract:{fieldWidth:210,note:'Keep this note'}}},{id:'third',text:'Third',panels:{contract:{fieldWidth:220}}}]
  }}]}};
  await page.goto(server.origin+'/workbench.html');await pastePage(page,JSON.stringify(raw));

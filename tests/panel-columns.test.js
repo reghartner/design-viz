@@ -45,6 +45,7 @@ test('saved defaults, limits, malformed input, and legacy column widths are dete
  C.panelColumnWarnings({columnWidths:[]},'p',warnings);assert.equal(warnings.length,5);
  assert.deepEqual(JSON.parse(JSON.stringify(C.panelDataColumns([{id:'a',width:175},{id:'b',width:'bad'}]))),[{key:'column:a',label:'a',width:175},{key:'column:b',label:'b',width:null}]);
  assert.equal(C.panelColumnClamp(-1),40);assert.equal(C.panelColumnClamp(9999),1600);
+ const huge=host(panel(),{width:2000}).handle(0);assert.equal(huge.getAttribute('aria-valuenow'),'2000');assert.equal(huge.getAttribute('aria-valuemax'),'2000');
 });
 test('all tabular panel modules declare stable columns, including live Proof and log details',()=>{
  const {C}=environment();for(const type of ['truth-table','table','grid','data-contract','live-status'])assert.equal(typeof C.PanelRegistry.get(type).dataColumns,'function',type);
@@ -63,6 +64,7 @@ test('screen scale is removed from baseline measurements and final authored defa
 });
 test('stationary clicks do not round automatic widths or clamp untouched legacy columns',()=>{
  const {C,host}=environment(),p=panel();p.columns[0].width=32;const a=host(p,{width:120.5}),commits=[];
+ assert.equal(a.handle(1).getAttribute('aria-valuenow'),'32');assert.equal(a.handle(1).getAttribute('aria-valuemin'),'32');
  a.h.addEventListener('panel-column-resize-start',ev=>{ev.detail.commit=values=>{commits.push({...values});return true;};});
  for(const i of [0,1]){a.handle(i).fire('pointerdown');a.handle(i).fire('pointerup');}
  assert.equal(commits.length,0);assert.equal(a.table.style.width,'');assert.equal(a.table.querySelector('colgroup'),null);

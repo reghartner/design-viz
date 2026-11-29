@@ -406,5 +406,6 @@ Panels with existing numeric width fields register `columnWidthFields` alongside
 Setup controls; `planPanelColumnField` clears only explicitly edited width
 defaults in the same source transaction. Initial/step controls never remove these
 panel-wide defaults; affected Contract state controls show the effective values
-and explain that Setup must clear the defaults before editing state widths. Untouched automatic and
-mixed-width tables retain native layout and respond to their container size.
+and explain that Setup must clear the defaults before editing state widths.
+Untouched automatic and mixed-width tables retain native layout and respond to
+their container size.

@@ -49,7 +49,12 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       if(!isFinite(scale) || scale<=0)scale=1;
       return heads.map(function(head,i){return head.getBoundingClientRect().width/scale || panelColumnWidth(columns[i].width) || 120;});
     }
-    function readout(){handles.forEach(function(handle,i){handle.setAttribute('aria-valuenow',String(Math.round(widths[i])));});}
+    function readout(){handles.forEach(function(handle,i){
+      var current=Math.round(widths[i]);handle.setAttribute('aria-valuenow',String(current));
+      // Native/legacy widths may lie outside the limits for newly authored sizes.
+      handle.setAttribute('aria-valuemin',String(Math.min(40,current)));
+      handle.setAttribute('aria-valuemax',String(Math.max(1600,current)));
+    });}
     function paint(){
       if(!managedGroup){
         if(originalGroup)originalGroup.remove();

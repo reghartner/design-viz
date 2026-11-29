@@ -4309,5 +4309,5 @@ rect.dv-metrics-outline[aria-expanded="true"]{stroke-width:7px;}
 .pbody table.panel-columns-sized thead th{width:auto}
 .panel-column-resize{position:absolute;z-index:2;right:0;top:0;bottom:0;width:10px;min-width:0;padding:0;border:0;border-right:2px solid color-mix(in srgb,var(--dink) 30%,transparent);background:transparent;color:var(--dink);cursor:col-resize;touch-action:none}
 .panel-column-resize:hover,.panel-column-resize:focus-visible{background:color-mix(in srgb,var(--dink) 18%,transparent);outline:2px solid var(--dink);outline-offset:-2px}
-.pbody table.panel-columns .truth-table-icons{min-width:0}
+.pbody table.panel-columns-sized .truth-table-icons{min-width:0}
 @media print{.panel-column-resize{display:none}}

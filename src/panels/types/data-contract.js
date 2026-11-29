@@ -310,3 +310,7 @@
     editorStyles:'.dcontract-highlights{display:grid;gap:8px;}.dcontract-color-controls{display:flex;gap:6px;min-width:0;}.dcontract-color-controls input[type=color]{flex:none;width:38px;padding:3px;}'
   });
 })();
+
+PanelRegistry.extend('data-contract', {dataColumns:function(panel,state,table) {
+  return table.matches('.dcontract-table') ? {key:'contract', columns:[{key:'field',label:state && state.fieldLabel || panel.fieldLabel || 'Field',width:state && state.fieldWidth || panel.fieldWidth}].concat(panelDataColumns(contractGridColumns(Object.assign({},panel,state || {}))))} : null;
+}});

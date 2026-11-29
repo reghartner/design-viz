@@ -1289,6 +1289,27 @@ function initWorkbenchBuilder(opts){
     session.insertSection=ev.detail;updateTargetLabel(parsed.raw);if(addMenu)addMenu.refresh();
     if(diagramImport)diagramImport.refresh();
   });
+  // The shared viewer controls request a source transaction only in Workbench.
+  // Capture the source/project before the gesture; a stale finish cannot edit a
+  // replacement document. Inspector transactions supply history and rendering.
+  life.listen(view,'panel-column-resize-start',function(ev){
+    var request=ev.detail,host=ev.target,card=host.closest('[data-dv-panel]'),section=host.closest('.doc-sec[data-dv-section]');
+    request.cancelled=true;
+    if(!card || !section || host.closest('[data-dv-detail-preview]') || interactions.adding() || interactions.connecting())return;
+    pausePreview();
+    var snapshot=session.snapshot();
+    if(snapshot.error || snapshot.renderedText!=null && snapshot.renderedText!==snapshot.text)return;
+    var target={kind:'panel',section:Number(section.getAttribute('data-dv-section')),index:Number(card.getAttribute('data-dv-panel'))};
+    var path=builderTargetPath(snapshot.raw,target),panel=path && specValueAt(snapshot.raw,path);
+    if(!panel || !host._columnPanel || panel.id!==host._columnPanel.id)return;
+    request.cancelled=false;
+    request.commit=function(values){
+      var now=session.snapshot();
+      if(!host.isConnected || now.project!==snapshot.project || now.text!==snapshot.text || now.renderedText!=null && now.renderedText!==now.text)return false;
+      var widths=Object.assign(Object.create(null),panelObject(panel.columnWidths)?panel.columnWidths:{},values);
+      return commitCascade(function(raw){return planSetField(session.text(),raw,path,'columnWidths',JSON.stringify(widths));});
+    };
+  });
   var sectionLayoutEditor=typeof initSectionLayoutEditor === 'function' ? initSectionLayoutEditor({
     view:view,src:src,ctl:opts.ctl,previewSkin:opts.previewSkin,render:function(){return render({origin:'arrangement-preview'});},renderedText:opts.renderedText,pause:pausePreview,
     locked:function(){return !!interactions.adding() || !!interactions.connecting();},

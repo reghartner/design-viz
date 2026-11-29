@@ -1,0 +1,55 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {readSource}=require('../tools/source-loader.cjs');
+function environment(){
+ const C={CustomEvent:class{constructor(type,opts){this.type=type;Object.assign(this,opts);}}};vm.createContext(C);vm.runInContext(readSource('validator.js'),C);
+ const doc={activeElement:null};
+ function el(tag){const listeners={},attrs={},classes=new Set();return {tagName:tag,children:[],style:{},ownerDocument:doc,isConnected:true,
+   classList:{add:c=>classes.add(c)},matches:s=>s==='.'+this?.className || false,
+   setAttribute:(k,v)=>attrs[k]=String(v),getAttribute:k=>attrs[k]??null,
+   appendChild(c){this.children.push(c);c.parentNode=this;return c;},insertBefore(c){return this.appendChild(c);},replaceChildren(){this.children=[];},
+   querySelector(s){return this.children.find(c=>s==='colgroup'?c.tagName==='colgroup':s==='.panel-column-resize'?c.className==='panel-column-resize':false)||null;},
+   addEventListener(t,f){(listeners[t]??=[]).push(f);},removeEventListener(t,f){listeners[t]=(listeners[t]||[]).filter(x=>x!==f);},
+   dispatchEvent(ev){(listeners[ev.type]||[]).slice().forEach(f=>f(ev));},fire(type,props={}){this.dispatchEvent({type,button:0,pointerId:1,clientX:100,preventDefault(){},stopPropagation(){},...props});},
+   focus(){doc.activeElement=this;},getBoundingClientRect:()=>({width:120}),setPointerCapture(id){this.capture=id;},hasPointerCapture(id){return this.capture===id;},releasePointerCapture(){this.capture=null;}
+ };}
+ doc.createElement=el;doc.defaultView=el('window');
+ function host(panel){const h=el('div'),table=el('table'),heads=[el('th'),el('th')];table.offsetWidth=240;table.getBoundingClientRect=()=>({width:240});table.matches=s=>s==='.truth-table';
+  table.querySelectorAll=s=>s==='thead th'?heads:[];h.querySelectorAll=s=>s==='table'?[table]:[];
+  const mount=()=>C.mountPanelColumns(h,panel,{});mount();return {h,table,heads,mount,handle:i=>heads[i].querySelector('.panel-column-resize')};}
+ return {C,doc,host};
+}
+const panel=()=>({id:'p',type:'truth-table',columns:[{id:'case',label:'Value'}],cases:[]});
+test('reader pointer finish uses release coordinate, persists through rerenders and isolates hosts',()=>{
+ const {C,host}=environment(),p=panel(),before=JSON.stringify(p),a=host(p),b=host(p),handle=a.handle(0);
+ handle.fire('pointerdown');handle.fire('pointerup',{clientX:260});assert.equal(a.table.style.width,'400px');
+ a.mount();assert.equal(a.table.style.width,'400px');assert.equal(a.handle(0),handle,'unchanged live headers keep their focusable control');
+ assert.equal(b.table.style.width,'240px');assert.equal(JSON.stringify(p),before);
+ assert.equal(a.h._panelColumnWidths.get(C.panelColumnKey('truth','case')),280);
+ assert.notEqual(C.panelColumnKey('truth','case'),C.panelColumnKey('truth','column:case'));
+});
+test('one author commit per held keyboard gesture; cancel, rejection and cleanup restore widths',()=>{
+ const {host,doc}=environment(),a=host(panel()),commits=[];
+ a.h.addEventListener('panel-column-resize-start',ev=>{ev.detail.commit=values=>{commits.push({...values});return false;};});
+ const handle=a.handle(1);handle.focus();handle.fire('keydown',{key:'ArrowRight'});handle.fire('keydown',{key:'ArrowRight'});
+ assert.equal(commits.length,0);handle.fire('keyup',{key:'ArrowRight'});assert.equal(commits.length,1);assert.equal(a.table.style.width,'240px');
+ handle.fire('pointerdown');handle.fire('pointermove',{clientX:450});handle.fire('pointercancel');assert.equal(a.table.style.width,'240px');assert.equal(commits.length,1);
+ handle.fire('pointerdown');handle.fire('pointermove',{clientX:450});a.h._panelColumnsCleanup();handle.fire('pointerup',{clientX:450});assert.equal(commits.length,1);assert.equal(a.table.style.width,'240px');
+ a.mount();assert.equal(doc.activeElement,handle);handle.fire('keydown',{key:'End'});handle.fire('keydown',{key:'Escape'});assert.equal(a.table.style.width,'240px');
+});
+test('saved defaults, limits, malformed input, and legacy column widths are deterministic',()=>{
+ const {C,host}=environment(),p=panel();p.columnWidths={[C.panelColumnKey('truth','case')]:245};assert.equal(host(p).table.style.width,'365px');
+ p.columnWidths={[C.panelColumnKey('truth','case')]:'999px'};assert.equal(host(p).table.style.width,'240px');
+ const warnings=[];C.panelColumnWarnings({columnWidths:{x:0,y:Infinity,z:39,w:1601,good:120}},'p',warnings);assert.equal(warnings.length,4);
+ C.panelColumnWarnings({columnWidths:[]},'p',warnings);assert.equal(warnings.length,5);
+ assert.deepEqual(JSON.parse(JSON.stringify(C.panelDataColumns([{id:'a',width:175},{id:'b',width:'bad'}]))),[{key:'column:a',label:'a',width:175},{key:'column:b',label:'b',width:null}]);
+ assert.equal(C.panelColumnClamp(-1),40);assert.equal(C.panelColumnClamp(9999),1600);
+});
+test('all tabular panel modules declare stable columns, including live Proof and log details',()=>{
+ const {C}=environment();for(const type of ['truth-table','table','grid','data-contract','live-status'])assert.equal(typeof C.PanelRegistry.get(type).dataColumns,'function',type);
+ const def=C.PanelRegistry.get('live-status');
+ function table(cls,labels,attrs={}){return {matches:s=>s==='.dv-live-tickets'||s===cls,getAttribute:k=>attrs[k]??null,querySelectorAll:()=>labels.map(textContent=>({textContent}))};}
+ const ticket=def.dataColumns({},null,table('', ['Key','Title','State','Owner','Depends','PRs']));assert.deepEqual(Array.from(ticket.columns,c=>c.key),['key','title','state','owner','depends','prs']);
+ const proof=def.dataColumns({},null,table('.dv-live-proof-table',['Carrier','5m window','Signals','Verdict','Link']));assert.deepEqual(Array.from(proof.columns,c=>c.key),['carrier','window','signals','verdict','link']);
+ const log=def.dataColumns({},null,table('.dv-live-log-table',['Service','Count'],{'data-column-table':'["import:api","error"]','data-column-keys':'["service","count"]'}));assert.equal(log.key,'log:["import:api","error"]');assert.equal(log.columns[0].key,'service');
+});

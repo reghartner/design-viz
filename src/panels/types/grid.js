@@ -374,3 +374,7 @@ PanelRegistry.define('grid', {
     },
   },
 });
+
+PanelRegistry.extend('grid', {dataColumns:function(panel,state,table) {
+  return table.matches('.grid-table') ? {key:'matrix', columns:[{key:'row',label:'Row'}].concat(panelDataColumns(gridAxis(panel,'cols')))} : null;
+}});

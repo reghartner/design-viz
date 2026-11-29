@@ -386,3 +386,17 @@ first rendered state and places its target panel visibly and unlocked.
 The harness has no per-type opt-out or upstream allowlist. It does not replace
 panel-specific visual, accessibility, motion or editor tests, and never imposes
 mobile document editing requirements.
+
+### Shared live column sizing
+
+A tabular panel may register `dataColumns(panel, state, table)`, returning
+`{key, columns:[{key, label, width?}]}` or null for an unrelated table. Table and
+column keys must stay stable across data refreshes and use declared identities,
+not row numbers or visible labels. `width` supplies the panel's existing authored
+fallback (including `columns[].width`). The shared `panels/columns.js` controller
+owns pointer capture, keyboard resizing, cancellation and host-local reader state.
+The normal body lifecycle mounts it; a panel that updates its own DOM calls
+`mountPanelColumns` after that update. Cleanup runs with presentation cleanup.
+Reused header controls retain focus. Reader cache entries are bounded per host.
+Workbench handles `panel-column-resize-start` and installs a guarded source commit;
+standalone viewers keep these changes in memory only.

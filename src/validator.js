@@ -574,6 +574,7 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     var descriptor = PanelRegistry.get(p.type);
     if (!descriptor)
       warnings.push(PP + '.type: unknown panel type "' + p.type + '" — rendering a placeholder (valid: ' + PanelRegistry.types().join(' ') + ')');
+    panelColumnWarnings(p, PP, warnings);
     if (descriptor && descriptor.validateDeclaration)
       panelContexts[p.id] = descriptor.validateDeclaration(p, PP, warnings, errors, d);
   });

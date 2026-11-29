@@ -201,7 +201,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
         el(box,'p','limit','dv-live-log-status','Showing '+data.rows.length+' of '+data.returnedRows+' returned rows (display limit '+data.limit+'). These rows may not include every group; use the total above for the overall count.'+(data.textTruncated?' Long text shortened to 500 characters.':''));
         if(!data.rows.length){el(box,'p','empty','dv-live-log-empty','Query complete: no grouped rows returned.');return;}
         var scroll=el(box,'div','scroll','dv-live-log-scroll');scroll.setAttribute('tabindex','0');scroll.setAttribute('role','region');scroll.setAttribute('aria-label',(config.title || 'Log details')+' rows for '+item.id+' '+item.signal);
-        var table=el(scroll,'table','table','dv-live-tickets dv-live-log-table');table.setAttribute('aria-label',item.id+' '+item.signal+' log details');table.style.minWidth=(2+(config.columns || []).length)*90+'px';
+        var table=el(scroll,'table','table','dv-live-tickets dv-live-log-table');table.setAttribute('aria-label',item.id+' '+item.signal+' log details');table.setAttribute('data-column-table',JSON.stringify([item.id,item.signal]));table.setAttribute('data-column-keys',JSON.stringify([config.labelField,config.valueField].concat((config.columns || []).map(function(c){return c.field;}))));table.style.minWidth=(2+(config.columns || []).length)*90+'px';
         var head=el(el(table,'thead','head',''),'tr','row','');
         [config.labelTitle || config.labelField,config.valueTitle || config.valueField].concat((config.columns || []).map(function(c){return c.label;})).forEach(function(label,i){el(head,'th',String(i),'',label).setAttribute('scope','col');});
         var rows=el(table,'tbody','rows','');data.rows.forEach(function(item,i){
@@ -865,7 +865,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       var actionLabel=(value && value.available || metrics.available) && value && value.actionLabel || '';
       var action=button(row,'action','reader-button dv-live-action',actionLabel,'runAction');action.hidden=!actionLabel;
       row.hidden=connection.hidden && metricsConnection.el.hidden && action.hidden;
-      sweep(host);
+      sweep(host);if(host._columnPanel)mountPanelColumns(host,host._columnPanel,host._columnState,focused);
       if(focused && host.contains(focused) && activeElement()!==focused && focused.focus)focused.focus({preventScroll:true});
       settleFocus(value);
     }
@@ -874,7 +874,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();host._liveFocusControls={};
       away=controlsElsewhere();
       sharedHeader(value,away?'edit':'all');
-      if(value && value.mode==='trace'){traceBody(value);sweep(host);pageCap(true);revealTraceFocus();settleFocus(value);return;}
+      if(value && value.mode==='trace'){traceBody(value);sweep(host);if(host._columnPanel)mountPanelColumns(host,host._columnPanel,host._columnState,focused);pageCap(true);revealTraceFocus();settleFocus(value);return;}
       pageCap(false);
       var head=el(host,'div','head','dv-live-head');host._liveHead=head;
       // #986/#1162: the first row is the counts, then the provider action, then First blocker in a fixed slot at its top right, so
@@ -1010,7 +1010,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       if(!hasData && value && (value.excluded || []).length)excludedStories(el(host,'div','audit','dv-live-panel-body'),value.excluded);
       // #758: a built page carries an agent guide block; tell editors where it is. Nothing is painted without it.
       if(doc.getElementById('dv-agent-guide'))el(host,'p','agent-guide','dv-live-agent-guide',"Editors: ask your agent to read this page's agent guide (id dv-agent-guide)");
-      sweep(host);
+      sweep(host);if(host._columnPanel)mountPanelColumns(host,host._columnPanel,host._columnState,focused);
       if(value && !value.enabled && typeof liveStatusClass==='function')host.querySelectorAll('[data-live-appearance],.dv-live-state-pill,.dv-live-count').forEach(function(node){liveStatusClass(node,null);});
       if(typeof liveStatusClass==='function')states.forEach(function(state){host.querySelectorAll('.dv-live-'+state).forEach(function(node){liveStatusClass(node,state);});});
       if(typeof liveStatusClass==='function')liveStatusClass(missingCount,hasData && missingWork.count && missingWork.painted?'missing':null);
@@ -1321,3 +1321,16 @@ body.sk-aurora:not(.sk-editorial):not(.sk-pastel) .dv-trace-overlay[data-trace-l
     styles:LIVE_STYLES
   });
 })();
+
+PanelRegistry.extend('live-status', {dataColumns:function(panel,state,table) {
+    if (!table.matches('.dv-live-tickets')) return null;
+  var keys, name;
+  if (table.matches('.dv-live-log-table')) {
+    name = 'log:' + table.getAttribute('data-column-table');
+    try { keys = JSON.parse(table.getAttribute('data-column-keys')); } catch (_) { return null; }
+    if (!Array.isArray(keys)) return null;
+  } else if (table.matches('.dv-live-proof-table')) {
+    name = 'proof'; keys = table.querySelectorAll('thead th').length === 5 ? ['carrier','window','signals','verdict','link'] : ['carrier','jira','window','signals','sinceDone','verdict','link'];
+  } else { name = 'tickets'; keys = ['key','title','state','owner','depends','prs']; }
+  return {key:name, columns:keys.map(function(key,i) { return {key:String(key),label:table.querySelectorAll('thead th')[i].textContent || String(key)}; })};
+}});

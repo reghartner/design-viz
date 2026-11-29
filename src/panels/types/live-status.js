@@ -201,7 +201,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
         el(box,'p','limit','dv-live-log-status','Showing '+data.rows.length+' of '+data.returnedRows+' returned rows (display limit '+data.limit+'). These rows may not include every group; use the total above for the overall count.'+(data.textTruncated?' Long text shortened to 500 characters.':''));
         if(!data.rows.length){el(box,'p','empty','dv-live-log-empty','Query complete: no grouped rows returned.');return;}
         var scroll=el(box,'div','scroll','dv-live-log-scroll');scroll.setAttribute('tabindex','0');scroll.setAttribute('role','region');scroll.setAttribute('aria-label',(config.title || 'Log details')+' rows for '+item.id+' '+item.signal);
-        var table=el(scroll,'table','table','dv-live-tickets dv-live-log-table');table.setAttribute('aria-label',item.id+' '+item.signal+' log details');table.setAttribute('data-column-table',JSON.stringify([item.id,item.signal]));table.setAttribute('data-column-keys',JSON.stringify([config.labelField,config.valueField].concat((config.columns || []).map(function(c){return c.field;}))));table.style.minWidth=(2+(config.columns || []).length)*90+'px';
+        var table=el(scroll,'table','table','dv-live-tickets dv-live-log-table');table.setAttribute('aria-label',item.id+' '+item.signal+' log details');table.setAttribute('data-column-table',JSON.stringify([item.id,item.signal]));table.setAttribute('data-column-keys',JSON.stringify(liveStatusLogColumnKeys(config)));table.style.minWidth=(2+(config.columns || []).length)*90+'px';
         var head=el(el(table,'thead','head',''),'tr','row','');
         [config.labelTitle || config.labelField,config.valueTitle || config.valueField].concat((config.columns || []).map(function(c){return c.label;})).forEach(function(label,i){el(head,'th',String(i),'',label).setAttribute('scope','col');});
         var rows=el(table,'tbody','rows','');data.rows.forEach(function(item,i){
@@ -858,7 +858,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
     }
     // #1371: the Status controls panel: the header's view controls, then the connector lines and the provider action.
     function paintControls(value){
-      epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();
+      epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();if(!host.contains(focused))focused=null;
       sharedHeader(value,'controls');
       var row=el(host,'div','status','dv-live-status dv-status-controls-status'),text=el(row,'div','text','dv-live-status-text');
       var metrics=value && value.metrics || {available:false,enabled:false},connection=connectionLine(text,value).el,metricsConnection=metricsLine(text,metrics);
@@ -870,8 +870,12 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       settleFocus(value);
     }
     function paint(value){
-      if(!live)return;if(role==='controls'){paintControls(value);return;}
-      epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();host._liveFocusControls={};
+      if(!live)return;
+      // Defer the newest evidence repaint until the active resize finishes.
+      // Replacing text headers mid-gesture would release pointer capture.
+      if(host._panelColumnsBusy && host._panelColumnsBusy()){host._panelColumnsPending=function(){paint(value);};return;}
+      if(role==='controls'){paintControls(value);return;}
+      epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();if(!host.contains(focused))focused=null;host._liveFocusControls={};
       away=controlsElsewhere();
       sharedHeader(value,away?'edit':'all');
       if(value && value.mode==='trace'){traceBody(value);sweep(host);if(host._columnPanel)mountPanelColumns(host,host._columnPanel,host._columnState,focused);pageCap(true);revealTraceFocus();settleFocus(value);return;}
@@ -1334,3 +1338,11 @@ PanelRegistry.extend('live-status', {dataColumns:function(panel,state,table) {
   } else { name = 'tickets'; keys = ['key','title','state','owner','depends','prs']; }
   return {key:name, columns:keys.map(function(key,i) { return {key:String(key),label:table.querySelectorAll('thead th')[i].textContent || String(key)}; })};
 }});
+
+function liveStatusLogColumnKeys(config){
+  var occurrences=Object.create(null);
+  return [JSON.stringify(['label',config.labelField]),JSON.stringify(['value',config.valueField])].concat((config.columns || []).map(function(column){
+    var field=column.field,index=occurrences[field] || 0;occurrences[field]=index+1;
+    return JSON.stringify(['extra',field,index]);
+  }));
+}

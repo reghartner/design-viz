@@ -224,6 +224,12 @@
   }
 
   PanelRegistry.define('data-contract', {
+    dataColumns:function(panel,state,table){
+      if(!table.matches('.dcontract-table'))return null;
+      var resolved=content(panel,state),cols=panelDataColumns(columns(resolved));
+      cols.forEach(function(col){col.width=width(col.width,160);});
+      return {key:'contract',columns:[{key:'field',label:fieldLabel(resolved.fieldLabel),width:width(resolved.fieldWidth,180)}].concat(cols)};
+    },
     label:'Data contract', since:'0.1.0', order:23.5,
     itemCollection:{key:'fields',max:MAX_FIELDS},
     layout:{sectionSizing: { minWidth: 300, preferredWidth: 540, maxWidth: 1000, aspectPolicy: 'content', grow: 1 },large:true,height:12,supporting:false,attachControls:true},
@@ -310,7 +316,3 @@
     editorStyles:'.dcontract-highlights{display:grid;gap:8px;}.dcontract-color-controls{display:flex;gap:6px;min-width:0;}.dcontract-color-controls input[type=color]{flex:none;width:38px;padding:3px;}'
   });
 })();
-
-PanelRegistry.extend('data-contract', {dataColumns:function(panel,state,table) {
-  return table.matches('.dcontract-table') ? {key:'contract', columns:[{key:'field',label:state && state.fieldLabel || panel.fieldLabel || 'Field',width:state && state.fieldWidth || panel.fieldWidth}].concat(panelDataColumns(contractGridColumns(Object.assign({},panel,state || {}))))} : null;
-}});

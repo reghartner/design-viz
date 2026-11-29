@@ -24,7 +24,7 @@ function mountPanelColumns(host, panel, state, previousFocus) {
   if (!descriptor || !descriptor.dataColumns || !host.querySelectorAll || !host.ownerDocument) return;
   var focusKey = previousFocus && previousFocus.getAttribute && previousFocus.getAttribute('data-column-key');
   if (host._panelColumnsCleanup) host._panelColumnsCleanup();
-  var cleanups = [], cache = host._panelColumnWidths || (host._panelColumnWidths = new Map()), doc = host.ownerDocument;
+  var cleanups = [], controllers = [], retiring = false, cache = host._panelColumnWidths || (host._panelColumnWidths = new Map()), doc = host.ownerDocument;
   // A host owns this state for its whole presentation lifetime. Limit transient
   // log configurations while retaining ordinary panels and their step changes.
   function remember(key,value) { cache.delete(key); cache.set(key,value); while(cache.size > 512) cache.delete(cache.keys().next().value); }
@@ -32,9 +32,11 @@ function mountPanelColumns(host, panel, state, previousFocus) {
     var definition = descriptor.dataColumns(panel,state,table); if (!definition) return;
     var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')), columns = definition.columns;
     if (heads.length !== columns.length || !heads.length) return;
+    var screenWidth=table.getBoundingClientRect().width, scale=table.offsetWidth?screenWidth/table.offsetWidth:1;
+    if (!isFinite(scale) || scale<=0) scale=1;
     var widths = columns.map(function(col,i) {
       var key = panelColumnKey(definition.key,col.key);
-      return cache.get(key) || panelColumnSaved(panel,key) || col.width || Math.max(40,heads[i].getBoundingClientRect().width || 120);
+      return cache.get(key) || panelColumnSaved(panel,key) || panelColumnWidth(col.width) || Math.max(40,heads[i].getBoundingClientRect().width/scale || 120);
     });
     var colgroup = table.querySelector('colgroup');
     if (!colgroup) { colgroup = doc.createElement('colgroup'); table.insertBefore(colgroup,table.querySelector('thead')); }
@@ -48,11 +50,14 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       handles.forEach(function(handle,i){handle.setAttribute('aria-valuenow',String(Math.round(widths[i])));});
     }
     var handles = [], gesture = null, alive = true;
+    controllers.push(function(){return !!gesture;});
+    function flush(){if(!retiring && host._panelColumnsPending){var pending=host._panelColumnsPending;host._panelColumnsPending=null;pending();}}
     function listen(el,type,fn) { el.addEventListener(type,fn); cleanups.push(function(){el.removeEventListener(type,fn);}); }
     function cancel() {
       if (!gesture) return;
       var old = gesture; gesture = null; widths = old.before; paint();
       if (old.handle.hasPointerCapture && old.handle.hasPointerCapture(old.pointer)) old.handle.releasePointerCapture(old.pointer);
+      flush();
     }
     function begin(handle,i) {
       cancel();
@@ -65,11 +70,12 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       if (!gesture) return;
       var g = gesture, after = widths.slice(); gesture = null;
       if (g.handle.hasPointerCapture && g.handle.hasPointerCapture(g.pointer)) g.handle.releasePointerCapture(g.pointer);
-      if (after.every(function(w,i){return w===g.before[i];})) return;
+      if (after.every(function(w,i){return w===g.before[i];})) {flush();return;}
       var values = Object.create(null);
-      columns.forEach(function(col,i){values[panelColumnKey(definition.key,col.key)] = panelColumnClamp(after[i]);});
+      columns.forEach(function(col,i){if(after[i]!==g.before[i])values[panelColumnKey(definition.key,col.key)] = after[i];});
       if (g.commit) { if (!g.commit(values)) { widths=g.before;paint(); } }
-      else columns.forEach(function(col,i){remember(panelColumnKey(definition.key,col.key),after[i]);});
+      else columns.forEach(function(col,i){if(after[i]!==g.before[i])remember(panelColumnKey(definition.key,col.key),after[i]);});
+      flush();
     }
     columns.forEach(function(col,i) {
       var handle = heads[i].querySelector('.panel-column-resize') || doc.createElement('button');handle.type='button';handle.className='panel-column-resize';
@@ -86,7 +92,7 @@ function mountPanelColumns(host, panel, state, previousFocus) {
         var rect=table.getBoundingClientRect();g.scale=table.offsetWidth?rect.width/table.offsetWidth:1;
         g.pointer=ev.pointerId;g.x=ev.clientX;gesture=g;handle.setPointerCapture(ev.pointerId);
       });
-      function move(ev){if(!gesture || gesture.pointer!==ev.pointerId)return;ev.preventDefault();widths[i]=panelColumnClamp(gesture.before[i]+(ev.clientX-gesture.x)/gesture.scale);paint();}
+      function move(ev){if(!gesture || gesture.pointer!==ev.pointerId)return;ev.preventDefault();var delta=(ev.clientX-gesture.x)/gesture.scale;widths[i]=delta===0?gesture.before[i]:panelColumnClamp(gesture.before[i]+delta);paint();}
       listen(handle,'pointermove',move);
       listen(handle,'pointerup',function(ev){if(!gesture || gesture.pointer!==ev.pointerId)return;move(ev);ev.stopPropagation();finish();});
       listen(handle,'pointercancel',cancel);listen(handle,'lostpointercapture',cancel);
@@ -105,5 +111,6 @@ function mountPanelColumns(host, panel, state, previousFocus) {
     listen(doc.defaultView,'blur',cancel);
     cleanups.push(function(){alive=false;cancel();});
   });
-  host._panelColumnsCleanup = function(){host._panelColumnsCleanup=null;cleanups.reverse().forEach(function(fn){fn();});};
+  host._panelColumnsBusy = function(){return controllers.some(function(busy){return busy();});};
+  host._panelColumnsCleanup = function(){retiring=true;host._panelColumnsPending=null;host._panelColumnsBusy=null;host._panelColumnsCleanup=null;cleanups.reverse().forEach(function(fn){fn();});};
 }

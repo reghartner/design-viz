@@ -1074,7 +1074,30 @@ Compatibility metadata advertises `flow.panel-visibility`.
 
 `"panels": [...]` at the diagram level declares inspector widgets rendered in
 a column beside the board and driven by the same steps (the "different
-perspectives" of one timeline). Types:
+perspectives" of one timeline).
+
+Data columns in Truth table, Data table, Value matrix, Data contract, and the
+Status panel's Tickets, Proof and log-detail tables can be resized live. Drag a
+header's right edge, or focus its resize separator and use Left/Right (10 px),
+Shift+Left/Right (50 px), Home (40 px), or End (1600 px). Escape cancels a gesture.
+Desktop Workbench saves one change per completed gesture, including during
+Arrange; Undo/Redo restores it. Exported readers start with those defaults and
+can resize without changing the document. Reader adjustments last for that panel
+host's lifetime, including story-step and live-data refreshes, and reset on reload.
+
+Optional panel `columnWidths` maps JSON-encoded `[tableKey,columnKey]` pairs to
+pixel widths from 40 through 1600, for example
+`"columnWidths":{"[\"truth\",\"case\"]":180,"[\"truth\",\"column:power\"]":240}`.
+These saved defaults take precedence over existing `columns[].width` and Data
+contract `fieldWidth`; those older declarations remain valid fallbacks. Table keys
+are `truth`, `table`, `matrix`, `contract`, `tickets`, `proof`, or a log configuration
+identity. Declared data columns use `column:<id>`; first-column keys are `case`,
+`row`, or `field`; the Data table badge uses `change`. Malformed or out-of-range
+map values warn and fall back safely. These defaults are panel setup, not folded
+step state. To return to automatic or earlier authored widths, remove the
+corresponding `columnWidths` entries in Advanced JSON.
+
+Types:
 
 - `live-status` — runtime ticket progress for a tracked page:
   `{"id":"status","type":"live-status","title":"Epic status"}`.
@@ -1269,27 +1292,6 @@ perspectives" of one timeline). Types:
   sourced read/write policy outcomes. This panel does not elect a leader,
   simulate consensus, compare opaque LSN/version strings, or infer freshness.
   See [replication recipe](../cookbook/replica-positions.md).
-Data columns in Truth table, Data table, Value matrix, Data contract, and the
-Status panel's Tickets, Proof and log-detail tables can be resized live. Drag a
-header's right edge, or focus its resize separator and use Left/Right (10 px),
-Shift+Left/Right (50 px), Home (40 px), or End (1600 px). Escape cancels a gesture.
-Desktop Workbench saves one change per completed gesture, including during
-Arrange; Undo/Redo restores it. Exported readers start with those defaults and
-can resize without changing the document. Reader adjustments last for that panel
-host's lifetime, including story-step and live-data refreshes, and reset on reload.
-
-Optional panel `columnWidths` maps JSON-encoded `[tableKey,columnKey]` pairs to
-pixel widths from 40 through 1600, for example
-`"columnWidths":{"[\"truth\",\"case\"]":180,"[\"truth\",\"column:power\"]":240}`.
-These saved defaults take precedence over existing `columns[].width` and Data
-contract `fieldWidth`; those older declarations remain valid fallbacks. Table keys
-are `truth`, `table`, `matrix`, `contract`, `tickets`, `proof`, or a log configuration
-identity. Declared data columns use `column:<id>`; first-column keys are `case`,
-`row`, or `field`; the Data table badge uses `change`. Malformed or out-of-range
-map values warn and fall back safely. These defaults are panel setup, not folded
-step state. To return to automatic or earlier authored widths, remove the
-corresponding `columnWidths` entries in Advanced JSON.
-
 - `table` — a data snapshot for database records, cache entries, payloads,
   or desired/reported device state. Declare 1–4 columns with unique string
   ids: `{"id":"data","type":"table","title":"Order record",

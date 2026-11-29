@@ -7,6 +7,18 @@ import {repo} from '../helpers/prepare.mjs';
 import {cueSpec,CUE_JIRA} from '../helpers/telemetry-cards.mjs';
 const require=createRequire(import.meta.url),{readSource,readStyles}=require('../../../tools/source-loader.cjs');
 const width=locator=>locator.evaluate(el=>el.getBoundingClientRect().width);
+async function expectNativeColumnWidths(table){
+ const geometry=await table.evaluate(table=>{
+  const heads=Array.from(table.querySelectorAll('thead th')),read=()=>heads.map(h=>h.getBoundingClientRect().width),before=read();
+  const styles=heads.map(h=>h.getAttribute('style'));
+  // Hold handle padding constant to isolate the panel's native width rules.
+  heads.forEach(h=>{h.style.paddingRight=getComputedStyle(h).paddingRight;h.style.position='relative';});table.classList.remove('panel-columns');
+  const native=read();table.classList.add('panel-columns');heads.forEach((h,i)=>{if(styles[i]===null)h.removeAttribute('style');else h.setAttribute('style',styles[i]);});
+  return {before,native};
+ });
+ geometry.before.forEach((value,i)=>expect(value).toBeCloseTo(geometry.native[i],0));
+}
+
 async function drag(page,handle,delta){await handle.scrollIntoViewIfNeeded();const b=await handle.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+delta,b.y+b.height/2,{steps:3});await page.mouse.up();}
 
 test('reader data columns resize with real pointer/keyboard geometry and survive body updates',async({page})=>{
@@ -22,6 +34,7 @@ test('reader data columns resize with real pointer/keyboard geometry and survive
   samples.forEach(p=>{const h=document.createElement('div');h.id=p.id;h.className='pbody';document.querySelector('main').append(h);h.innerHTML=PanelRegistry.get(p.type).render(h,p,p.initial||{}).html;mountPanelColumns(h,p,p.initial||{});});
   window.original=JSON.stringify(samples);
  });
+ await expectNativeColumnWidths(page.locator('#matrix table'));
  for(const id of ['truth','table','matrix','contract']){
   const head=page.locator('#'+id+' thead th').first(),handle=head.locator('.panel-column-resize'),before=await width(head);
   await drag(page,handle,65);expect(await width(head)).toBeCloseTo(before+65,0);
@@ -65,6 +78,7 @@ test('real Status refresh preserves in-flight resizing and focus across imported
  },{spec,jira:CUE_JIRA});
  const panel=page.locator('#a .pt-live-status');
  await expect(panel.locator('[data-live-ticket="LOC-1"]')).toBeVisible();await expect(panel.locator('[data-live-ticket="IMP-1"]')).toBeVisible();
+ await expectNativeColumnWidths(panel.locator('table[aria-label="Tickets"]'));
  await expect(panel.locator('[data-proof-carrier="ingest"]')).toBeVisible();await expect(panel.locator('[data-proof-carrier="shared::api"]')).toBeVisible();
  for(const id of ['ingest','shared::api']){
   const group=panel.locator('[data-log-carrier="'+id+'"]');await group.locator('summary').click();
@@ -87,8 +101,9 @@ test('scaled reader tables use CSS widths and stationary clicks preserve legacy 
  await page.setContent('<div style="transform:scale(.6);transform-origin:top left"><div class="pbody" id="host" style="width:700px"></div></div>');await page.addStyleTag({content:readStyles('style.core.css')});await page.addScriptTag({content:readSource('validator.js')});
  await page.evaluate(()=>{window.p={type:'table',columns:[{id:'a',width:32},{id:'b',width:180}],showChange:false};const h=document.getElementById('host');h.innerHTML=PanelRegistry.get('table').render(h,p,{rows:[]}).html;mountPanelColumns(h,p,{});window.commits=[];h.addEventListener('panel-column-resize-start',ev=>ev.detail.commit=v=>{commits.push(v);return true;});});
  const head=page.locator('thead th').first();await head.locator('.panel-column-resize').click();expect(await page.evaluate(()=>commits)).toEqual([]);
- const next=page.locator('thead th').nth(1);await drag(page,next.locator('.panel-column-resize'),60);const commits=await page.evaluate(()=>commits);expect(Object.values(commits[0])[0]).toBeCloseTo(280,0);expect(Object.keys(commits[0])).toHaveLength(1);
  expect(await head.evaluate(el=>el.closest('table').querySelector('col').style.width)).toBe('32px');
+ const next=page.locator('thead th').nth(1),before=await next.evaluate(el=>{const table=el.closest('table');return el.getBoundingClientRect().width/(table.getBoundingClientRect().width/table.offsetWidth);});
+ await drag(page,next.locator('.panel-column-resize'),60);const commits=await page.evaluate(()=>commits);expect(Object.values(commits[0])[0]).toBeCloseTo(Math.round(before+100),0);expect(Object.keys(commits[0])).toHaveLength(1);
 });
 
 
@@ -135,7 +150,7 @@ for(const type of ['table','data-contract'])test(`desktop ${type} live drag, num
 });
 
 
-test('desktop Contract step width edits and clear reconcile drag defaults without changing other states',async({page,server})=>{
+test('desktop Contract saved defaults keep state editors scoped until Setup clears the override',async({page,server})=>{
  const fieldKey=JSON.stringify(['contract','field']),otherKey=JSON.stringify(['contract','column:x']);
  const raw={page:{sections:[{heading:'Contract steps',diagram:{view:'step',autoplay:false,nodes:{a:{}},rows:[['a']],primaryPanel:'contract',
   panels:[{id:'contract',type:'data-contract',fieldWidth:180,columns:[{id:'x',label:'Value',width:120}],fields:[{id:'row',cells:{x:'One'}}],initial:{fieldWidth:190},columnWidths:{[otherKey]:230}}],
@@ -150,14 +165,22 @@ test('desktop Contract step width edits and clear reconcile drag defaults withou
  const head=page.locator('#docview .dcontract-table thead th').first();
  await selectStep();await closeTools(page);await drag(page,head.locator('.panel-column-resize'),50);
  const dragged=await source.inputValue(),saved=(await diagram()).panels[0].columnWidths[fieldKey];
- await openPatch();await expect(input).toHaveValue(String(saved));await input.fill('260');await input.press('Tab');
+ await openPatch();await expect(input).toHaveValue(String(saved));await expect(input).toBeDisabled();
+ await expect(patch.getByText('A saved column width applies across steps. Edit or clear it in panel Setup to use step widths.',{exact:true})).toHaveCount(2);
+ const stateColumn=patch.locator('[data-contract-editor="columns"]').getByLabel('Width (px)',{exact:true}).first();
+ await expect(stateColumn).toHaveValue('230');await expect(stateColumn).toBeDisabled();await expect(source).toHaveValue(dragged);
+ const label=patch.locator('[data-contract-editor="columns"]').getByLabel('Column name',{exact:true}).first();await expect(label).toBeEnabled();await label.fill('Step value');await label.press('Tab');
+ await expect.poll(async()=>(await diagram()).steps[1].panels.contract.columns?.[0].label).toBe('Step value');
+ expect((await diagram()).panels[0].columnWidths[fieldKey]).toBe(saved);expect((await diagram()).panels[0].columnWidths[otherKey]).toBe(230);expect((await diagram()).steps[1].panels.contract.columns[0].width).toBe(120);
+ await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);
+ // Global defaults are removed in Setup, never as a side effect of a step edit.
+ await closeTools(page);await inspectPageElement(page,page.locator('#docview .pt-data-contract .ptitle'));
+ const setup=page.locator('#guide').getByLabel('Field name width (px)',{exact:true});await expect(setup).toHaveValue(String(saved));await setup.fill('');await setup.press('Tab');
+ await expect.poll(async()=>(await diagram()).panels[0].columnWidths[fieldKey]).toBeUndefined();
+ const cleared=await source.inputValue();let d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps).toEqual(raw.page.sections[0].diagram.steps);
+ await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);await page.locator('#redo-builder').click();await expect(source).toHaveValue(cleared);
+ await openPatch();await expect(input).toBeEnabled();await expect(input).toHaveValue('210');await input.fill('260');await input.press('Tab');
  await expect.poll(async()=>(await diagram()).steps[1].panels.contract.fieldWidth).toBe(260);
- let d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].fieldWidth).toBe(180);expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps[1].panels.contract.note).toBe('Keep this note');expect(d.steps[2].panels.contract.fieldWidth).toBe(220);
- const edited=await source.inputValue();await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);await page.locator('#redo-builder').click();await expect(source).toHaveValue(edited);
- await closeTools(page);await drag(page,head.locator('.panel-column-resize'),40);const redragged=await source.inputValue();
- await openPatch();await expect(input).toHaveValue(String((await diagram()).panels[0].columnWidths[fieldKey]));await input.fill('');await input.press('Tab');
- await expect.poll(async()=>(await diagram()).steps[1].panels.contract.fieldWidth).toBeUndefined();
- d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].fieldWidth).toBe(180);expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps[1].panels.contract.note).toBe('Keep this note');expect(d.steps[2].panels.contract.fieldWidth).toBe(220);
- expect(await page.locator('#docview .dcontract-table col').first().evaluate(el=>el.style.width)).toBe('190px');
- await page.locator('#undo-builder').click();await expect(source).toHaveValue(redragged);
+ d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps[1].panels.contract.note).toBe('Keep this note');expect(d.steps[2].panels.contract.fieldWidth).toBe(220);
+ await page.locator('#undo-builder').click();await expect(source).toHaveValue(cleared);
 });

@@ -2374,15 +2374,11 @@ function panelPatchControl(pid, patch, decl, target, options){
             Object.assign(nested,value || {});
             value=Object.keys(nested).length?nested:undefined;
           }
-          if(value===undefined)delete values[key];else values[key]=panelColumnStoredValue(decl,key,value,effectiveFields[key] && effectiveFields[key].value);
+          if(value===undefined)delete values[key];else values[key]=panelColumnStoredValue(decl,key,value,values[key]===undefined?effectiveFields[key] && effectiveFields[key].value:values[key]);
           if(storage==='once'){if(Object.keys(values).length)next.enterOnce=values;else delete next.enterOnce;}
         }
-        var plan=initial ? planSetField(session.text(),raw,path,'initial',Object.keys(next || {}).length?JSON.stringify(next):null) :
+        return initial ? planSetField(session.text(),raw,path,'initial',Object.keys(next || {}).length?JSON.stringify(next):null) :
           planStepSetPanelPatch(session.text(),raw,target.section,target.index,pid,JSON.stringify(next));
-        if(whole)return plan;
-        var record=specSectionPaths(raw)[target.section],diagram=record && specValueAt(raw,record.diagram);
-        var index=diagram && (diagram.panels || []).findIndex(function(p){return p.id===pid;});
-        return index>=0?planPanelColumnOverrides(plan,raw,record.diagram.concat(['panels',index]),key,value):plan;
       });
       if (ok) refreshFormSoon();
       return ok;

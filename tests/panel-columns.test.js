@@ -105,11 +105,13 @@ test('numeric setup edits and clear reconcile live defaults atomically without c
  assert.equal(JSON.parse(clear.text).panels[0].columns[0].width,undefined);assert.equal(JSON.parse(clear.text).panels[0].columnWidths[key('table','column:a')],undefined);
  assert.equal(JSON.stringify(raw,null,2),original);
 });
-test('Contract explicit step edit removes only the edited default and leaves other states untouched',()=>{
+test('Contract Setup clear removes only its global default and leaves all states untouched',()=>{
  const {C}=environment(),first=C.panelColumnKey('contract','field'),other=C.panelColumnKey('contract','column:x');
  const raw={nodes:{},rows:[[]],panels:[{id:'c',type:'data-contract',fieldWidth:180,columns:[{id:'x',width:120}],columnWidths:{[first]:240,[other]:200},initial:{fieldWidth:190}}],steps:[{panels:{c:{fieldWidth:210,note:'Keep'}}},{panels:{c:{fieldWidth:220}}}]};
- const text=JSON.stringify(raw),plan=C.planSetField(text,raw,['steps',0,'panels','c'],'fieldWidth','260');
- const combined=C.planPanelColumnOverrides(plan,raw,['panels',0],'fieldWidth',260),out=JSON.parse(combined.text);
- assert.deepEqual(out.panels[0],{...raw.panels[0],columnWidths:{[other]:200}});assert.deepEqual(out.steps[0].panels.c,{fieldWidth:260,note:'Keep'});assert.deepEqual(out.steps[1],raw.steps[1]);
+ const text=JSON.stringify(raw),plan=C.planPanelColumnField(text,raw,['panels',0],'fieldWidth',null),out=JSON.parse(plan.text);
+ const expected={...raw.panels[0],columnWidths:{[other]:200}};delete expected.fieldWidth;
+ assert.deepEqual(out.panels[0],expected);assert.deepEqual(out.steps,raw.steps);
  assert.equal(C.panelColumnEditorValue(raw.panels[0],'fieldWidth',210),240);
+ const initialColumns=[{id:'x',width:175}],displayed=C.panelColumnEditorValue(raw.panels[0],'columns',initialColumns);displayed[0].label='Initial label';
+ assert.equal(C.panelColumnStoredValue(raw.panels[0],'columns',displayed,initialColumns)[0].width,175);
 });

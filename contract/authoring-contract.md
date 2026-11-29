@@ -1090,8 +1090,11 @@ pixel widths from 40 through 1600, for example
 `"columnWidths":{"[\"truth\",\"case\"]":180,"[\"truth\",\"column:power\"]":240}`.
 These saved defaults take precedence over existing `columns[].width` and Data
 contract `fieldWidth`; those declarations remain valid fallbacks. Their Inspector
-width controls show the effective default; editing or clearing one removes only
-that column’s saved drag override in the same Undo step. Table keys
+Setup width controls show the effective default; editing or clearing one removes
+only that column’s saved drag override in the same Undo step. Contract initial/step
+width inputs show those panel-wide defaults and stay disabled until Setup clears
+them; column labels and other values remain editable. Editing one state cannot
+change width defaults for every other state. Table keys
 are `truth`, `table`, `matrix`, `contract`, `tickets`, `proof`, or a log configuration
 identity. Declared data columns use `column:<id>`; first-column keys are `case`,
 `row`, or `field`; the Data table badge uses `change`. Malformed or out-of-range

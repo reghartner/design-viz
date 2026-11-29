@@ -1,5 +1,15 @@
 import {test,expect,pastePage,prepareEditorSurface,arrangeChapter} from '../helpers/test.mjs';
-function fixture(explore=false){return {page:{title:'Release coordinates',sections:[{id:'story',heading:'Story',defaultView:'main',views:[{id:'main',name:explore?'Explore':'Standard',presentation:explore?'explore':'standard'}],diagram:{nodes:{a:{title:'Request'}},rows:[['a']],panels:[{id:'queue',type:'queue',title:'Queue'}],sectionLayout:{columns:24,default:[{x:0,y:0,w:8,h:8},{panel:'queue',x:8,y:0,w:8,h:8}]},...(explore?{exploreLayout:{panels:[{panel:'queue',x:.15,y:.15,w:.3,h:.4,stacked:false}]}}:{})}}]}};}
+function fixture(explore=false){
+ const sectionLayout={columns:24,default:[{x:0,y:0,w:8,h:8},{panel:'queue',x:8,y:0,w:8,h:8}]};
+ const diagram={nodes:{a:{title:'Request'}},rows:[['a']],panels:[{id:'queue',type:'queue',title:'Queue'}]};
+ const view={id:'main',name:explore?'Explore':'Standard',presentation:explore?'explore':'standard'};
+ if(explore){
+  view.layout='release-explore';
+  diagram.layouts=[{id:'release-explore',name:'Release Explore',presentation:'explore',sectionLayout,
+   exploreLayout:{panels:[{panel:'queue',x:.15,y:.15,w:.3,h:.4,stacked:false}]}}];
+ }else diagram.sectionLayout=sectionLayout;
+ return {page:{title:'Release coordinates',sections:[{id:'story',heading:'Story',defaultView:'main',views:[view],diagram}]}};
+}
 // Keep a real pointerdown/capture and pointerup, deliberately withholding the
 // intermediate move delivery. This exercises coalesced/missing final samples
 // without replacing production DOM handlers or synthesizing pointer capture.

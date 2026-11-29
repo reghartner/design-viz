@@ -45,7 +45,7 @@ test('desktop Arrange saves truth-table column defaults once with Undo and expor
  const input=path.join(server.root,'column-defaults.json'),output=path.join(server.root,'column-defaults.html');await writeFile(input,saved);
  execFileSync('python3',[path.join(repo,'tools/inject.py'),input,path.join(repo,'template/flowview.html'),output]);
  await page.goto(server.origin+'/column-defaults.html');const readerHead=page.locator('.truth-table thead th').first();expect(await readerHead.evaluate(el=>parseFloat(el.closest('table').querySelector('col').style.width))).toBeCloseTo(after,0);
- await drag(page,readerHead.locator('.panel-column-resize'),45);expect(await width(readerHead)).toBeCloseTo(after+45,0);
+ const readerBefore=await width(readerHead);await drag(page,readerHead.locator('.panel-column-resize'),45);expect(await width(readerHead)).toBeCloseTo(readerBefore+45,0);
  await page.reload();expect(await readerHead.evaluate(el=>parseFloat(el.closest('table').querySelector('col').style.width))).toBeCloseTo(after,0);
 });
 

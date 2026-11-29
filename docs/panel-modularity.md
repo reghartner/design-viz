@@ -400,3 +400,9 @@ The normal body lifecycle mounts it; a panel that updates its own DOM calls
 Reused header controls retain focus. Reader cache entries are bounded per host.
 Workbench handles `panel-column-resize-start` and installs a guarded source commit;
 standalone viewers keep these changes in memory only.
+
+Panels with existing numeric width fields register `columnWidthFields` alongside
+`dataColumns`. The shared Inspector projection shows live defaults in those
+controls; `planPanelColumnField` and patch reconciliation clear only explicitly
+edited width defaults in the same source transaction. Untouched automatic and
+mixed-width tables retain native layout and respond to their container size.

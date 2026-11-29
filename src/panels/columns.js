@@ -32,30 +32,48 @@ function mountPanelColumns(host, panel, state, previousFocus) {
     var definition = descriptor.dataColumns(panel,state,table); if (!definition) return;
     var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')), columns = definition.columns;
     if (heads.length !== columns.length || !heads.length) return;
-    var screenWidth=table.getBoundingClientRect().width, scale=table.offsetWidth?screenWidth/table.offsetWidth:1;
-    if (!isFinite(scale) || scale<=0) scale=1;
-    var widths = columns.map(function(col,i) {
-      var key = panelColumnKey(definition.key,col.key);
-      return cache.get(key) || panelColumnSaved(panel,key) || panelColumnWidth(col.width) || Math.max(40,heads[i].getBoundingClientRect().width/scale || 120);
-    });
-    var colgroup = table.querySelector('colgroup');
-    if (!colgroup) { colgroup = doc.createElement('colgroup'); table.insertBefore(colgroup,table.querySelector('thead')); }
-    colgroup.replaceChildren();
-    var cols = columns.map(function() { var col = doc.createElement('col'); colgroup.appendChild(col); return col; });
+    // Keep native automatic/mixed layout intact until an override or gesture
+    // needs measured geometry. Cleanup restores exactly the authored markup.
+    var originalGroup=table.querySelector('colgroup'), managedGroup=null;
+    var originalStyle={width:table.style.width,minWidth:table.style.minWidth,tableLayout:table.style.tableLayout};
+    var widths=[], handles=[];
     table.classList.add('panel-columns');
-    function paint() {
-      var total = widths.reduce(function(sum,w){return sum+w;},0);
-      table.style.width = total + 'px'; table.style.minWidth = total + 'px'; table.style.tableLayout = 'fixed';
-      cols.forEach(function(col,i){col.style.width = widths[i] + 'px';});
-      handles.forEach(function(handle,i){handle.setAttribute('aria-valuenow',String(Math.round(widths[i])));});
+    function restore(){
+      if(managedGroup){managedGroup.remove();managedGroup=null;}
+      if(originalGroup && originalGroup.parentNode!==table)table.insertBefore(originalGroup,table.querySelector('thead'));
+      Object.keys(originalStyle).forEach(function(key){table.style[key]=originalStyle[key];});
+      table.classList.remove('panel-columns-sized');
     }
-    var handles = [], gesture = null, alive = true;
+    function measure(){
+      var scale=table.offsetWidth?table.getBoundingClientRect().width/table.offsetWidth:1;
+      if(!isFinite(scale) || scale<=0)scale=1;
+      return heads.map(function(head,i){return head.getBoundingClientRect().width/scale || panelColumnWidth(columns[i].width) || 120;});
+    }
+    function readout(){handles.forEach(function(handle,i){handle.setAttribute('aria-valuenow',String(Math.round(widths[i])));});}
+    function paint(){
+      if(!managedGroup){
+        if(originalGroup)originalGroup.remove();
+        managedGroup=doc.createElement('colgroup');
+        columns.forEach(function(){managedGroup.appendChild(doc.createElement('col'));});
+        table.insertBefore(managedGroup,table.querySelector('thead'));
+      }
+      table.classList.add('panel-columns-sized');
+      var total=widths.reduce(function(sum,w){return sum+w;},0);
+      table.style.width=total+'px';table.style.minWidth=total+'px';table.style.tableLayout='fixed';
+      Array.prototype.forEach.call(managedGroup.children,function(col,i){col.style.width=widths[i]+'px';});readout();
+    }
+    function settle(){
+      restore();widths=measure();var overridden=false;
+      columns.forEach(function(col,i){var key=panelColumnKey(definition.key,col.key),value=cache.get(key) || panelColumnSaved(panel,key);if(value){widths[i]=value;overridden=true;}});
+      if(overridden)paint();else readout();
+    }
+    var gesture = null, alive = true;
     controllers.push(function(){return !!gesture;});
     function flush(){if(!retiring && host._panelColumnsPending){var pending=host._panelColumnsPending;host._panelColumnsPending=null;pending();}}
     function listen(el,type,fn) { el.addEventListener(type,fn); cleanups.push(function(){el.removeEventListener(type,fn);}); }
     function cancel() {
       if (!gesture) return;
-      var old = gesture; gesture = null; widths = old.before; paint();
+      var old = gesture; gesture = null; settle();
       if (old.handle.hasPointerCapture && old.handle.hasPointerCapture(old.pointer)) old.handle.releasePointerCapture(old.pointer);
       flush();
     }
@@ -64,17 +82,19 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       var request = {commit:null, cancelled:false};
       host.dispatchEvent(new CustomEvent('panel-column-resize-start',{bubbles:true,detail:request}));
       if (request.cancelled || !alive || !handle.isConnected) return null;
+      // Re-measure after focus/Inspector commits and container resizing.
+      widths=measure();
       return {handle:handle,index:i,before:widths.slice(),commit:request.commit};
     }
     function finish() {
       if (!gesture) return;
       var g = gesture, after = widths.slice(); gesture = null;
       if (g.handle.hasPointerCapture && g.handle.hasPointerCapture(g.pointer)) g.handle.releasePointerCapture(g.pointer);
-      if (after.every(function(w,i){return w===g.before[i];})) {flush();return;}
+      if (after.every(function(w,i){return w===g.before[i];})) {settle();flush();return;}
       var values = Object.create(null);
       columns.forEach(function(col,i){if(after[i]!==g.before[i])values[panelColumnKey(definition.key,col.key)] = after[i];});
-      if (g.commit) { if (!g.commit(values)) { widths=g.before;paint(); } }
-      else columns.forEach(function(col,i){if(after[i]!==g.before[i])remember(panelColumnKey(definition.key,col.key),after[i]);});
+      if (g.commit) { if (!g.commit(values)) settle(); }
+      else {columns.forEach(function(col,i){if(after[i]!==g.before[i])remember(panelColumnKey(definition.key,col.key),after[i]);});settle();}
       flush();
     }
     columns.forEach(function(col,i) {
@@ -106,11 +126,56 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       listen(handle,'keyup',function(ev){if(gesture && gesture.pointer===undefined && ['ArrowLeft','ArrowRight','Home','End'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();finish();}});
       listen(handle,'blur',function(){if(gesture && gesture.pointer===undefined)finish();});
     });
-    paint();
+    settle();
     if (focusKey) handles.some(function(handle){if(handle.getAttribute('data-column-key')!==focusKey)return false;handle.focus({preventScroll:true});return true;});
     listen(doc.defaultView,'blur',cancel);
-    cleanups.push(function(){alive=false;cancel();});
+    cleanups.push(function(){alive=false;cancel();restore();});
   });
   host._panelColumnsBusy = function(){return controllers.some(function(busy){return busy();});};
   host._panelColumnsCleanup = function(){retiring=true;host._panelColumnsPending=null;host._panelColumnsBusy=null;host._panelColumnsCleanup=null;cleanups.reverse().forEach(function(fn){fn();});};
+}
+
+/* The same effective values feed existing numeric controls. An explicit edit
+   clears only the corresponding live default, in the existing transaction. */
+function panelColumnEditorValue(panel,field,value){
+  var definition=PanelRegistry.get(panel.type),binding=definition && definition.columnWidthFields && definition.columnWidthFields[field];
+  if(!binding)return value;
+  if(binding.column)return panelColumnSaved(panel,panelColumnKey(binding.table,binding.column)) || value;
+  if(!Array.isArray(value))return value;
+  return value.map(function(col){
+    if(!panelObject(col))return col;
+    var saved=panelColumnSaved(panel,panelColumnKey(binding.table,'column:'+col.id));
+    return saved?Object.assign({},col,{width:saved}):col;
+  });
+}
+function panelColumnOverridesAfterEdit(panel,field,value){
+  var definition=PanelRegistry.get(panel.type),binding=definition && definition.columnWidthFields && definition.columnWidthFields[field];
+  if(!binding || !panelObject(panel.columnWidths))return null;
+  var next=Object.assign(Object.create(null),panel.columnWidths),changed=false;
+  Object.keys(next).forEach(function(key){
+    var pair;try{pair=JSON.parse(key);}catch(_){return;}
+    if(!Array.isArray(pair) || pair[0]!==binding.table)return;
+    var clear=false;
+    if(binding.column)clear=pair[1]===binding.column;
+    else if(typeof pair[1]==='string' && pair[1].indexOf('column:')===0){
+      var id=pair[1].slice(7),col=Array.isArray(value) && value.find(function(col){return panelObject(col) && col.id===id;});
+      clear=!col || col.width!==next[key];
+    }
+    if(clear){delete next[key];changed=true;}
+  });
+  return changed?next:null;
+}
+
+function panelColumnStoredValue(panel,field,value,base){
+  var definition=PanelRegistry.get(panel.type),binding=definition && definition.columnWidthFields && definition.columnWidthFields[field];
+  if(!binding || binding.column || !Array.isArray(value))return value;
+  base=Array.isArray(base)?base:Array.isArray(panel[field])?panel[field]:[];
+  return value.map(function(col){
+    if(!panelObject(col))return col;
+    var saved=panelColumnSaved(panel,panelColumnKey(binding.table,'column:'+col.id));
+    if(!saved || col.width!==saved)return col;
+    var original=base.find(function(item){return panelObject(item) && item.id===col.id;}),next=Object.assign({},col);
+    if(original && panelOwn(original,'width'))next.width=original.width;else delete next.width;
+    return next;
+  });
 }

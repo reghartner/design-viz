@@ -237,6 +237,6 @@ PanelRegistry.extend('table', {
 
 PanelRegistry.extend('table', {layout: {sectionSizing: { minWidth: 260, preferredWidth: 400, maxWidth: 900, aspectPolicy: 'content', grow: 1 }}});
 
-PanelRegistry.extend('table', {dataColumns:function(panel,state,table) {
+PanelRegistry.extend('table', {columnWidthFields:{columns:{table:'table'}},dataColumns:function(panel,state,table) {
   return table.matches('.swtable') ? {key:'table', columns:panelDataColumns(softwarePanelItems(panel)).concat(panel.showChange === false ? [] : [{key:'change',label:'Change'}])} : null;
 }});

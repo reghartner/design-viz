@@ -1,4 +1,4 @@
-import {test,expect,pastePage,prepareEditorSurface,arrangeChapter} from '../helpers/test.mjs';
+import {test,expect,pastePage,prepareEditorSurface,arrangeChapter,inspectPageElement,closeTools} from '../helpers/test.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -59,14 +59,18 @@ test('real Status refresh preserves in-flight resizing and focus across imported
  await writeFile(path.join(server.root,'columns-native.html'),'<div id="a"></div><div id="b"></div><script type="module">import {mountNativeViewer} from "./columns-native.js";window.mount=mountNativeViewer;</script>');
  await page.goto(server.origin+'/columns-native.html');await page.waitForFunction(()=>!!window.mount);
  await page.evaluate(({spec,jira})=>{
-  window.maps={};function provider(bindings){const out=Object.fromEntries(bindings.map(b=>[b.id,{signals:Object.fromEntries(Object.keys(b.signals).map(key=>[key,{value:15,breakdown:{status:'complete',limit:20,returnedRows:1,range:{from:'2026-11-05T00:00:00Z',to:'2026-11-06T00:00:00Z'},rows:[{label:'device',value:15,cells:['device',15]}]}}]))}]));window.maps=out;return Promise.resolve(out);}
+  window.maps={};function provider(bindings){const out=Object.fromEntries(bindings.map(b=>[b.id,{signals:Object.fromEntries(Object.keys(b.signals).map(key=>[key,{value:15,breakdown:{status:'complete',limit:20,returnedRows:1,range:{from:'2026-11-05T00:00:00Z',to:'2026-11-06T00:00:00Z'},rows:[{label:'device',value:15,cells:['device','15']}]}}]))}]));window.maps=out;return Promise.resolve(out);}
   window.a=window.mount(document.querySelector('#a'),spec,{telemetry:{provider}});window.b=window.mount(document.querySelector('#b'),spec,{telemetry:{provider}});
   a.controller.liveStatus.apply(jira);b.controller.liveStatus.apply(jira);a.controller.telemetry.setEnabled(true);b.controller.telemetry.setEnabled(true);
  },{spec,jira:CUE_JIRA});
  const panel=page.locator('#a .pt-live-status');
  await expect(panel.locator('[data-live-ticket="LOC-1"]')).toBeVisible();await expect(panel.locator('[data-live-ticket="IMP-1"]')).toBeVisible();
  await expect(panel.locator('[data-proof-carrier="ingest"]')).toBeVisible();await expect(panel.locator('[data-proof-carrier="shared::api"]')).toBeVisible();
- for(const id of ['ingest','shared::api'])await panel.locator('[data-log-carrier="'+id+'"] summary').click();
+ for(const id of ['ingest','shared::api']){
+  const group=panel.locator('[data-log-carrier="'+id+'"]');await group.locator('summary').click();
+  await expect(group.locator('.dv-live-log-table')).toBeVisible();
+  await expect(group.locator('tbody tr').first().locator('td')).toHaveText(['device','15','device','15']);
+ }
  const heads=[panel.locator('table[aria-label="Tickets"] thead th').nth(4),panel.locator('.dv-live-proof-table thead th').first(),panel.locator('[data-log-carrier="shared::api"] .dv-live-log-table thead th').nth(2)];
  for(const head of heads){
   const handle=head.locator('.panel-column-resize');await handle.scrollIntoViewIfNeeded();const before=await width(head),box=await handle.boundingBox();
@@ -85,4 +89,75 @@ test('scaled reader tables use CSS widths and stationary clicks preserve legacy 
  const head=page.locator('thead th').first();await head.locator('.panel-column-resize').click();expect(await page.evaluate(()=>commits)).toEqual([]);
  const next=page.locator('thead th').nth(1);await drag(page,next.locator('.panel-column-resize'),60);const commits=await page.evaluate(()=>commits);expect(Object.values(commits[0])[0]).toBeCloseTo(280,0);expect(Object.keys(commits[0])).toHaveLength(1);
  expect(await head.evaluate(el=>el.closest('table').querySelector('col').style.width)).toBe('32px');
+});
+
+
+test('automatic and mixed-width reader tables follow container resizing until a live override',async({page})=>{
+ await page.setContent('<div class="pbody" id="host" style="width:400px"></div>');await page.addStyleTag({content:readStyles('style.core.css')});await page.addScriptTag({content:readSource('validator.js')});
+ await page.evaluate(()=>{
+  window.p={type:'table',columns:[{id:'a',label:'A'},{id:'b',label:'B'}],showChange:false};
+  window.draw=()=>{const h=document.getElementById('host');if(h._panelColumnsCleanup)h._panelColumnsCleanup();h.innerHTML=PanelRegistry.get('table').render(h,p,{rows:[{id:'one',cells:{a:'Short',b:'Value'}}]}).html;mountPanelColumns(h,p,{});};draw();
+ });
+ const table=page.locator('table'),head=table.locator('thead th').first(),handle=head.locator('.panel-column-resize');
+ await expect(table).toHaveCSS('table-layout','auto');await expect(table.locator('colgroup')).toHaveCount(0);
+ const initial=await width(table);await page.locator('#host').evaluate(el=>el.style.width='650px');expect(await width(table)).toBeGreaterThan(initial+200);
+ // Merely focusing or cancelling a resize restores the automatic table.
+ await handle.click();await expect(table).toHaveCSS('table-layout','auto');await expect(table.locator('colgroup')).toHaveCount(0);
+ await handle.focus();await page.keyboard.down('ArrowRight');await page.keyboard.press('Escape');await page.keyboard.up('ArrowRight');
+ await expect(table).toHaveCSS('table-layout','auto');await expect(table.locator('colgroup')).toHaveCount(0);
+ await page.locator('#host').evaluate(el=>el.style.width='400px');expect(await width(table)).toBeCloseTo(initial,0);
+ await page.evaluate(()=>{p.columns[0].width=160;draw();});await expect(table).toHaveCSS('table-layout','fixed');
+ expect(await width(head)).toBeCloseTo(160,0);const flexible=await width(table.locator('thead th').nth(1));
+ await page.locator('#host').evaluate(el=>el.style.width='650px');expect(await width(head)).toBeCloseTo(160,0);expect(await width(table.locator('thead th').nth(1))).toBeGreaterThan(flexible+200);
+});
+
+for(const type of ['table','data-contract'])test(`desktop ${type} live drag, numeric edit, and clear share defaults and exact Undo`,async({page,server})=>{
+ const panel={id:'data',type,title:'Data',columns:[{id:'x',label:'Value'}],...(type==='table'?{showChange:false,initial:{rows:[{id:'row',cells:{x:'One'}}]}}:{fields:[{id:'row',cells:{x:'One'}}]})};
+ const raw={page:{sections:[{heading:'Widths',diagram:{nodes:{a:{}},rows:[['a']],panels:[panel]}}]}};
+ await page.goto(server.origin+'/workbench.html');await pastePage(page,JSON.stringify(raw));await closeTools(page);
+ const source=page.locator('#src'),card=page.locator('#docview .pt-'+type),table=card.locator('table'),column=type==='table'?0:1,head=table.locator('thead th').nth(column),key=JSON.stringify([type==='table'?'table':'contract','column:x']);
+ const declaration=async()=>JSON.parse(await source.inputValue()).page.sections[0].diagram.panels[0];
+ await drag(page,head.locator('.panel-column-resize'),60);const dragged=await source.inputValue(),saved=(await declaration()).columnWidths[key];
+ await inspectPageElement(page,card.locator('.ptitle'));
+ const widthInput=type==='table'?page.locator('#guide').getByLabel('Width (px)',{exact:true}).first():page.locator('#guide [data-contract-editor="columns"]:not(.patchedit *)').getByLabel('Width (px)',{exact:true}).first();
+ await expect(widthInput).toHaveValue(String(saved));
+ await widthInput.fill('260');await widthInput.press('Tab');await expect.poll(async()=>(await declaration()).columns[0].width).toBe(260);
+ expect((await declaration()).columnWidths?.[key]).toBeUndefined();expect(await table.locator('col').nth(column).evaluate(el=>el.style.width)).toBe('260px');
+ const numeric=await source.inputValue();await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);await page.locator('#redo-builder').click();await expect(source).toHaveValue(numeric);
+ await widthInput.fill('');await widthInput.press('Tab');await expect.poll(async()=>(await declaration()).columns[0].width).toBeUndefined();expect((await declaration()).columnWidths?.[key]).toBeUndefined();
+ if(type==='table'){await expect(table).toHaveCSS('table-layout','auto');await expect(table.locator('colgroup')).toHaveCount(0);}
+ else expect(await table.locator('col').nth(column).evaluate(el=>el.style.width)).toBe('160px');
+ const cleared=await source.inputValue();await page.locator('#undo-builder').click();await expect(source).toHaveValue(numeric);await page.locator('#redo-builder').click();await expect(source).toHaveValue(cleared);
+ // Clearing immediately after a drag also works when the underlying field was blank.
+ await closeTools(page);await drag(page,head.locator('.panel-column-resize'),40);const redragged=await source.inputValue();await inspectPageElement(page,card.locator('.ptitle'));
+ await expect(widthInput).not.toHaveValue('');await widthInput.fill('');await widthInput.press('Tab');expect((await declaration()).columnWidths?.[key]).toBeUndefined();
+ await page.locator('#undo-builder').click();await expect(source).toHaveValue(redragged);
+});
+
+
+test('desktop Contract step width edits and clear reconcile drag defaults without changing other states',async({page,server})=>{
+ const fieldKey=JSON.stringify(['contract','field']),otherKey=JSON.stringify(['contract','column:x']);
+ const raw={page:{sections:[{heading:'Contract steps',diagram:{view:'step',autoplay:false,nodes:{a:{}},rows:[['a']],primaryPanel:'contract',
+  panels:[{id:'contract',type:'data-contract',fieldWidth:180,columns:[{id:'x',label:'Value',width:120}],fields:[{id:'row',cells:{x:'One'}}],initial:{fieldWidth:190},columnWidths:{[otherKey]:230}}],
+  steps:[{id:'first',text:'First'},{id:'second',text:'Second',panels:{contract:{fieldWidth:210,note:'Keep this note'}}},{id:'third',text:'Third',panels:{contract:{fieldWidth:220}}}]
+ }}]}};
+ await page.goto(server.origin+'/workbench.html');await pastePage(page,JSON.stringify(raw));
+ const source=page.locator('#src'),diagram=async()=>JSON.parse(await source.inputValue()).page.sections[0].diagram;
+ async function selectStep(){await page.locator('#editor-tab-steps').click();await page.locator('#steps-list [data-step-index="1"]').click();await page.locator('#editor-tab-inspect').click();}
+ const patch=page.locator('#guide .patchedit[data-panel-state="step"][data-panel-id="contract"]');
+ async function openPatch(){await selectStep();if(await patch.getAttribute('open')===null)await patch.locator(':scope > summary').click();}
+ const input=patch.getByText('Field name width (px)',{exact:true}).locator('..').locator('input[type="number"]');
+ const head=page.locator('#docview .dcontract-table thead th').first();
+ await selectStep();await closeTools(page);await drag(page,head.locator('.panel-column-resize'),50);
+ const dragged=await source.inputValue(),saved=(await diagram()).panels[0].columnWidths[fieldKey];
+ await openPatch();await expect(input).toHaveValue(String(saved));await input.fill('260');await input.press('Tab');
+ await expect.poll(async()=>(await diagram()).steps[1].panels.contract.fieldWidth).toBe(260);
+ let d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].fieldWidth).toBe(180);expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps[1].panels.contract.note).toBe('Keep this note');expect(d.steps[2].panels.contract.fieldWidth).toBe(220);
+ const edited=await source.inputValue();await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);await page.locator('#redo-builder').click();await expect(source).toHaveValue(edited);
+ await closeTools(page);await drag(page,head.locator('.panel-column-resize'),40);const redragged=await source.inputValue();
+ await openPatch();await expect(input).toHaveValue(String((await diagram()).panels[0].columnWidths[fieldKey]));await input.fill('');await input.press('Tab');
+ await expect.poll(async()=>(await diagram()).steps[1].panels.contract.fieldWidth).toBeUndefined();
+ d=await diagram();expect(d.panels[0].columnWidths).toEqual({[otherKey]:230});expect(d.panels[0].fieldWidth).toBe(180);expect(d.panels[0].initial.fieldWidth).toBe(190);expect(d.steps[1].panels.contract.note).toBe('Keep this note');expect(d.steps[2].panels.contract.fieldWidth).toBe(220);
+ expect(await page.locator('#docview .dcontract-table col').first().evaluate(el=>el.style.width)).toBe('190px');
+ await page.locator('#undo-builder').click();await expect(source).toHaveValue(redragged);
 });

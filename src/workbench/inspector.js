@@ -263,7 +263,7 @@ function commitSimple(key, valueTextOrNull){
     if (parsed.error){ formError(parsed.error); return false; }
     var path = builderTargetPath(parsed.raw, session.target);
     if (!path){ formError('element not found — click Render, then reselect'); return false; }
-    return applyPlan(planSetField(parsed.text, parsed.raw, path, key, valueTextOrNull),null,parsed);
+    return applyPlan((session.target.kind==='panel'?planPanelColumnField:planSetField)(parsed.text, parsed.raw, path, key, valueTextOrNull),null,parsed);
   }
 
 function commitCascade(planFor, opt){
@@ -2374,11 +2374,15 @@ function panelPatchControl(pid, patch, decl, target, options){
             Object.assign(nested,value || {});
             value=Object.keys(nested).length?nested:undefined;
           }
-          if(value===undefined)delete values[key];else values[key]=value;
+          if(value===undefined)delete values[key];else values[key]=panelColumnStoredValue(decl,key,value,effectiveFields[key] && effectiveFields[key].value);
           if(storage==='once'){if(Object.keys(values).length)next.enterOnce=values;else delete next.enterOnce;}
         }
-        return initial ? planSetField(session.text(),raw,path,'initial',Object.keys(next || {}).length?JSON.stringify(next):null) :
+        var plan=initial ? planSetField(session.text(),raw,path,'initial',Object.keys(next || {}).length?JSON.stringify(next):null) :
           planStepSetPanelPatch(session.text(),raw,target.section,target.index,pid,JSON.stringify(next));
+        if(whole)return plan;
+        var record=specSectionPaths(raw)[target.section],diagram=record && specValueAt(raw,record.diagram);
+        var index=diagram && (diagram.panels || []).findIndex(function(p){return p.id===pid;});
+        return index>=0?planPanelColumnOverrides(plan,raw,record.diagram.concat(['panels',index]),key,value):plan;
       });
       if (ok) refreshFormSoon();
       return ok;
@@ -2987,7 +2991,7 @@ function panelSetupRows(val){
       return wrap;
     }
     entries.forEach(function(entry){
-      var f=entry.field,meta=entry.meta,key = f[0], kind = f[1], cur = val[key], editor=panelEditor(val.type),row;
+      var f=entry.field,meta=entry.meta,key = f[0], kind = f[1], cur = panelColumnEditorValue(val,key,val[key]), editor=panelEditor(val.type),row;
       /* Rarely used fields share one collapsed Advanced section, like the node form's. */
       var rows=out;
       if(meta.advanced){

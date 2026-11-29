@@ -1089,7 +1089,9 @@ Optional panel `columnWidths` maps JSON-encoded `[tableKey,columnKey]` pairs to
 pixel widths from 40 through 1600, for example
 `"columnWidths":{"[\"truth\",\"case\"]":180,"[\"truth\",\"column:power\"]":240}`.
 These saved defaults take precedence over existing `columns[].width` and Data
-contract `fieldWidth`; those older declarations remain valid fallbacks. Table keys
+contract `fieldWidth`; those declarations remain valid fallbacks. Their Inspector
+width controls show the effective default; editing or clearing one removes only
+that column’s saved drag override in the same Undo step. Table keys
 are `truth`, `table`, `matrix`, `contract`, `tickets`, `proof`, or a log configuration
 identity. Declared data columns use `column:<id>`; first-column keys are `case`,
 `row`, or `field`; the Data table badge uses `change`. Malformed or out-of-range

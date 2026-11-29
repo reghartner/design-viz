@@ -875,6 +875,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       // Replacing text headers mid-gesture would release pointer capture.
       if(host._panelColumnsBusy && host._panelColumnsBusy()){host._panelColumnsPending=function(){paint(value);};return;}
       if(role==='controls'){paintControls(value);return;}
+      if(host._panelColumnsCleanup)host._panelColumnsCleanup();
       epoch=host._livePaintEpoch=(host._livePaintEpoch || 0)+1;var focused=activeElement();if(!host.contains(focused))focused=null;host._liveFocusControls={};
       away=controlsElsewhere();
       sharedHeader(value,away?'edit':'all');

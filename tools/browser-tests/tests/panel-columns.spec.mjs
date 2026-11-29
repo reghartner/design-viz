@@ -139,6 +139,7 @@ for(const type of ['table','data-contract'])test(`desktop ${type} live drag, num
  await widthInput.fill('260');await widthInput.press('Tab');await expect.poll(async()=>(await declaration()).columns[0].width).toBe(260);
  expect((await declaration()).columnWidths?.[key]).toBeUndefined();expect(await table.locator('col').nth(column).evaluate(el=>el.style.width)).toBe('260px');
  const numeric=await source.inputValue();await page.locator('#undo-builder').click();await expect(source).toHaveValue(dragged);await page.locator('#redo-builder').click();await expect(source).toHaveValue(numeric);
+ await inspectPageElement(page,card.locator('.ptitle'));await expect(widthInput).toHaveValue('260');
  await widthInput.fill('');await widthInput.press('Tab');await expect.poll(async()=>(await declaration()).columns[0].width).toBeUndefined();expect((await declaration()).columnWidths?.[key]).toBeUndefined();
  if(type==='table'){await expect(table).toHaveCSS('table-layout','auto');await expect(table.locator('colgroup')).toHaveCount(0);}
  else expect(await table.locator('col').nth(column).evaluate(el=>el.style.width)).toBe('160px');
@@ -161,7 +162,7 @@ test('desktop Contract saved defaults keep state editors scoped until Setup clea
  async function selectStep(){await page.locator('#editor-tab-steps').click();await page.locator('#steps-list [data-step-index="1"]').click();await page.locator('#editor-tab-inspect').click();}
  const patch=page.locator('#guide .patchedit[data-panel-state="step"][data-panel-id="contract"]');
  async function openPatch(){await selectStep();if(await patch.getAttribute('open')===null)await patch.locator(':scope > summary').click();}
- const input=patch.getByText('Field name width (px)',{exact:true}).locator('..').locator('input[type="number"]');
+ const input=patch.getByText('Field name width (px)',{exact:true}).locator('..').getByRole('textbox');
  const head=page.locator('#docview .dcontract-table thead th').first();
  await selectStep();await closeTools(page);await drag(page,head.locator('.panel-column-resize'),50);
  const dragged=await source.inputValue(),saved=(await diagram()).panels[0].columnWidths[fieldKey];

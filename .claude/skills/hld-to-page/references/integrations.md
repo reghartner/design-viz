@@ -23,13 +23,12 @@ with the Artifact tool. An ordinary page declares only
 `capabilities: {comments: {"composer_only": true, "customAnchors": true}}`.
 A tracked page (one with `page.tracking`, see the `live-status-board` skill)
 adds the viewer's Jira connector:
-`capabilities: {mcp: {servers: [{server: "Atlassian", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]}, comments: {"composer_only": true, "customAnchors": true}}`,
+`capabilities: {mcp: {servers: [{server: "Atlassian MCP", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]}, comments: {"composer_only": true, "customAnchors": true}}`,
 where `server` is the connector's exact display name in claude.ai Settings →
-Connectors: "Atlassian" (or "Atlassian MCP", whichever the viewer's copy of
-Atlassian's own directory connector shows), or the custom or mock connector's
-own name. Never give a custom connector the name "Atlassian MCP":
-claude.ai resolves that name to Atlassian's directory connector and asks for an
-Atlassian login. The provider picks the connector by the tools it offers, so one
+Connectors: "Atlassian MCP" for Atlassian's own connector, or the custom or
+mock connector's own name. Never give a custom connector the name
+"Atlassian MCP": claude.ai resolves that name to Atlassian's own connector and
+asks for an Atlassian login. The provider picks the connector by the tools it offers, so one
 declared name is enough. For pull-request state, checks and review on the PR
 icons add the viewer's GitHub custom connector (GitHub's remote MCP server
 `https://api.githubcopilot.com/mcp/`, OAuth) as a second entry under its exact

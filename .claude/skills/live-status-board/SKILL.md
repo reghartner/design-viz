@@ -294,11 +294,10 @@ Publish only when asked. Steps:
 3. Find the viewer's Jira connector name in claude.ai Settings → Connectors
    and declare it exactly:
    `capabilities: {mcp: {servers: [{server: "<display name>", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]}, comments: {"composer_only": true, "customAnchors": true}}`.
-   Atlassian's own connector is named **Atlassian**. A custom connector (for
-   example the mock server) uses whatever name the viewer gave it. Never use
-   **Atlassian MCP** for a custom connector or in the declaration unless the
-   viewer really has Atlassian's directory connector of that name: it
-   resolves to that directory connector and asks for an Atlassian login.
+   Atlassian's own connector is named **Atlassian MCP**. A custom connector
+   (for example the mock server) uses whatever name the viewer gave it, but
+   never **Atlassian MCP**: that name resolves to Atlassian's own connector
+   and asks for an Atlassian login.
    For pull-request detail add the viewer's GitHub custom connector (GitHub's
    remote MCP server `https://api.githubcopilot.com/mcp/`, OAuth) as a second
    entry under its exact display name, for example

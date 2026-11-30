@@ -36,7 +36,7 @@ function mountPanelColumns(host, panel, state, previousFocus) {
     // needs measured geometry. Cleanup restores exactly the authored markup.
     var originalGroup=table.querySelector('colgroup'), managedGroup=null;
     var originalStyle={width:table.style.width,minWidth:table.style.minWidth,tableLayout:table.style.tableLayout};
-    var widths=[], handles=[];
+    var widths=[], handles=[], unwait=null;
     table.classList.add('panel-columns');
     function restore(){
       if(managedGroup){managedGroup.remove();managedGroup=null;}
@@ -67,8 +67,21 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       table.style.width=total+'px';table.style.minWidth=total+'px';table.style.tableLayout='fixed';
       Array.prototype.forEach.call(managedGroup.children,function(col,i){col.style.width=widths[i]+'px';});readout();
     }
+    // #1443: a table that is not laid out yet (hidden, detached) measures 0 wide.
+    // Painting then would fix every unsaved column at its fallback width, so
+    // wait once for the table to get a size and settle then.
+    function laidOut(){return heads.some(function(head){return head.getBoundingClientRect().width>0;});}
+    function stopWaiting(){if(unwait){var stop=unwait;unwait=null;stop();}}
+    function waitForLayout(){
+      var view=doc.defaultView,Observer=view && view.ResizeObserver;
+      if(typeof Observer!=='function')return false;
+      var observer=new Observer(function(){if(alive && !gesture && laidOut()){stopWaiting();settle();}});
+      observer.observe(table);unwait=function(){observer.disconnect();};return true;
+    }
     function settle(){
-      restore();widths=measure();var overridden=false;
+      stopWaiting();restore();
+      if(!laidOut() && waitForLayout())return;
+      widths=measure();var overridden=false;
       columns.forEach(function(col,i){var key=panelColumnKey(definition.key,col.key),value=cache.get(key) || panelColumnSaved(panel,key);if(value){widths[i]=value;overridden=true;}});
       if(overridden)paint();else readout();
     }
@@ -83,7 +96,7 @@ function mountPanelColumns(host, panel, state, previousFocus) {
       flush();
     }
     function begin(handle,i) {
-      cancel();
+      cancel();stopWaiting();
       var request = {commit:null, cancelled:false};
       host.dispatchEvent(new CustomEvent('panel-column-resize-start',{bubbles:true,detail:request}));
       if (request.cancelled || !alive || !handle.isConnected) return null;
@@ -134,7 +147,7 @@ function mountPanelColumns(host, panel, state, previousFocus) {
     settle();
     if (focusKey) handles.some(function(handle){if(handle.getAttribute('data-column-key')!==focusKey)return false;handle.focus({preventScroll:true});return true;});
     listen(doc.defaultView,'blur',cancel);
-    cleanups.push(function(){alive=false;cancel();restore();});
+    cleanups.push(function(){alive=false;cancel();stopWaiting();restore();});
   });
   host._panelColumnsBusy = function(){return controllers.some(function(busy){return busy();});};
   host._panelColumnsCleanup = function(){retiring=true;host._panelColumnsPending=null;host._panelColumnsBusy=null;host._panelColumnsCleanup=null;cleanups.reverse().forEach(function(fn){fn();});};

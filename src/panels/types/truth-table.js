@@ -246,3 +246,7 @@ PanelRegistry.define('truth-table', {
     example: function (sample) { return sample; }
   }
 });
+
+PanelRegistry.extend('truth-table', {dataColumns:function(panel,state,table) {
+  return table.matches('.truth-table') ? {key:'truth', columns:[{key:'case',label:'Case'}].concat(panelDataColumns(softwarePanelItems(panel)))} : null;
+}});

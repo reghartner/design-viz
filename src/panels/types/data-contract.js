@@ -85,7 +85,7 @@
         var target = context.target(), path = builderTargetPath(raw, target), live = path && specValueAt(raw, path);
         if (!live || live.type !== 'data-contract' || JSON.stringify(live[key]) !== JSON.stringify(panel[key]))
           return {error:'The contract changed. Select it again before editing.'};
-        var result = planSetField(context.source(), raw, path, key, JSON.stringify(items));
+        var result = planPanelColumnField(context.source(), raw, path, key, JSON.stringify(items));
         if (result.error || key !== 'fields') return result;
         var removed = fields(panel).map(function (field) { return field.id; }).filter(function (id) {
           return !items.some(function (field) { return field.id === id; });
@@ -125,9 +125,13 @@
         var row = {_sourceIndex:index,label:item.label || item.id};
         cols.forEach(function (col, i) { row['cell'+i] = panelOwn(item.cells, col.id) ? text(item.cells[col.id]) : ''; });
         return row;
-      }) : contractGridColumnRows(original);
+      }) : contractGridColumnRows(panelColumnEditorValue(panel,key,original));
       var control = controls.rows(key, projected, {cols:shape,wide:true,max:isFields ? MAX_FIELDS : MAX_COLUMNS}, {
         raw:false,
+        cell:function(cell){
+          var item=cell.base && original[cell.base._sourceIndex];
+          if(commit && !isFields && cell.column.k==='width' && item && panelColumnSaved(panel,panelColumnKey('contract','column:'+item.id)))cell.input.disabled=true;
+        },
         collect:function (items) {
           if (!isFields) return contractGridCollectColumns(original, items);
           var used = Object.create(null);
@@ -189,13 +193,24 @@
       });
       return box;
     }
+    function stateWidthControl(control,panel,key) {
+      var saved=key==='fieldWidth'?panelColumnSaved(panel,panelColumnKey('contract','field')):
+        key==='columns' && columns(panel).some(function(col){return panelColumnSaved(panel,panelColumnKey('contract','column:'+col.id));});
+      if(!control || !saved)return control;
+      // Column labels and content remain editable; the row cell hook disables
+      // only a width input superseded by a saved panel-wide default.
+      if(key==='fieldWidth')control.disabled=true;
+      var box=doc.createElement('div'),help=doc.createElement('p');help.className='fnote';
+      help.textContent='A saved column width applies across steps. Edit or clear it in panel Setup to use step widths.';
+      box.appendChild(control);box.appendChild(help);return box;
+    }
     return {
       setupField:function (field, panel) {
         if (field[0] === 'fieldLabel') return controls.row('First column name', controls.text(fieldLabel(panel.fieldLabel), function (value) {
           return context.commit('fieldLabel', value === null ? null : JSON.stringify(value));
         }));
         if (field[0] === 'columns' || field[0] === 'fields') return collection(field[0], panel);
-        if (field[0] === 'fieldWidth') return controls.row('Field name width (px)', controls.number(panel.fieldWidth, function (value) {
+        if (field[0] === 'fieldWidth') return controls.row('Field name width (px)', controls.number(panelColumnEditorValue(panel,'fieldWidth',panel.fieldWidth), function (value) {
           if (value !== null && width(value, null) === null) { context.error('Field name width must be at least 40 pixels.'); return false; }
           return context.commit('fieldWidth', value === null ? null : String(value));
         }));
@@ -208,22 +223,29 @@
         if (key === 'highlights') return highlights(Object.assign({}, options, {panel:resolved}));
         if (key === 'columns' || key === 'fields') {
           if (value !== undefined) resolved[key] = value;
-          return collection(key, resolved, options.commit);
+          return stateWidthControl(collection(key, resolved, options.commit),resolved,key);
         }
         if (key === 'fieldLabel') {
           var input = controls.text(fieldLabel(value === undefined ? resolved.fieldLabel : value), function (next) { return options.commit(next === null ? '' : next); });
           input.setAttribute('aria-label', 'First column name');
           return input;
         }
-        if (key === 'fieldWidth') return controls.number(value === undefined ? resolved.fieldWidth : value, function (next) {
+        if (key === 'fieldWidth') return stateWidthControl(controls.number(panelColumnEditorValue(options.panel,'fieldWidth',value === undefined ? resolved.fieldWidth : value), function (next) {
           if (next !== null && width(next, null) === null) { context.error('Field name width must be at least 40 pixels.'); return false; }
           return options.commit(next === null ? undefined : next);
-        });
+        }),options.panel,key);
       }
     };
   }
 
   PanelRegistry.define('data-contract', {
+    columnWidthFields:{columns:{table:'contract'},fieldWidth:{table:'contract',column:'field'}},
+    dataColumns:function(panel,state,table){
+      if(!table.matches('.dcontract-table'))return null;
+      var resolved=content(panel,state),cols=panelDataColumns(columns(resolved));
+      cols.forEach(function(col){col.width=width(col.width,160);});
+      return {key:'contract',columns:[{key:'field',label:fieldLabel(resolved.fieldLabel),width:width(resolved.fieldWidth,180)}].concat(cols)};
+    },
     label:'Data contract', since:'0.1.0', order:23.5,
     itemCollection:{key:'fields',max:MAX_FIELDS},
     layout:{sectionSizing: { minWidth: 300, preferredWidth: 540, maxWidth: 1000, aspectPolicy: 'content', grow: 1 },large:true,height:12,supporting:false,attachControls:true},

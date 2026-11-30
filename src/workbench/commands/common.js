@@ -103,6 +103,20 @@ function planSetField(text, raw, targetPath, key, valueTextOrNull){
   return r;
 }
 
+function planPanelColumnOverrides(plan,raw,path,key,value){
+  if(plan.error)return plan;
+  var panel=specValueAt(raw,path),remaining=panel && panelColumnOverridesAfterEdit(panel,key,value);
+  if(!remaining)return plan;
+  var edited=jsonSetField(plan.text,path,'columnWidths',Object.keys(remaining).length?JSON.stringify(remaining):null);
+  return edited?Object.assign({},plan,{text:edited.text}):{error:'Could not update the column width default.'};
+}
+function planPanelColumnField(text,raw,path,key,valueText){
+  var value;try{value=valueText===null?undefined:JSON.parse(valueText);}catch(_){return {error:'Invalid field value.'};}
+  var panel=specValueAt(raw,path),stored=panel?panelColumnStoredValue(panel,key,value):value;
+  var storedText=JSON.stringify(stored)===JSON.stringify(value)?valueText:stored===undefined?null:JSON.stringify(stored);
+  return planPanelColumnOverrides(planSetField(text,raw,path,key,storedText),raw,path,key,value);
+}
+
 function planReplaceValue(text, raw, path, valueText){
   /* Replace one whole value (a bullet string, a paragraph) in place. */
   if (!jsonLocate(text, path))

@@ -30,6 +30,7 @@
     "company-brand.config.js",
     "icons/brand.js",
     "panels/shared.js",
+    "panels/columns.js",
     "panels/notifications.js",
     "panels/audio.js",
     "@company/panels/*.js",

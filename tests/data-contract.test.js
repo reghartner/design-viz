@@ -197,3 +197,28 @@ test('first column name follows starting, carried, and one-step overrides with s
   assert.deepEqual(plain(C.validate(C.normalize(d))),{errors:[],warnings:[]});
   assert.equal(JSON.stringify(d),original);
 });
+
+
+test('saved panel widths lock only superseded state width inputs and explain Setup scope',()=>{
+ const p=panel();p.columns=[{id:'x',label:'X',width:120},{id:'y',label:'Y',width:140}];
+ p.columnWidths={'["contract","field"]':250,'["contract","column:x"]':230};
+ const original=JSON.stringify(p);let rows,projected,number;
+ const element=()=>({children:[],appendChild(child){this.children.push(child);},querySelector(){return {};},setAttribute(){}});
+ const editor=definition.authoring.editor({document:{createElement:element},controls:{
+  number(value){number={value,disabled:false};return number;},
+  rows(key,items,shape,options){projected=items;rows=options;return element();},
+  block(label,control){return control;}
+ }});
+ for(const initial of [false,true]){
+  const field=editor.patchControl(['fieldWidth','num'],{panel:p,initial,value:190,commit(){throw new Error('render must not commit');}});
+  assert.equal(number.value,250);assert.equal(number.disabled,true);assert.match(field.children[1].textContent,/Edit or clear it in panel Setup/);
+  const columns=editor.patchControl(['columns','jsonArr'],{panel:p,initial,commit(){return true;}});
+  assert.equal(projected[0].width,230);assert.match(columns.children[1].textContent,/applies across steps/);
+  const locked={disabled:false},label={disabled:false},other={disabled:false};
+  rows.cell({base:projected[0],column:{k:'width'},input:locked});rows.cell({base:projected[0],column:{k:'label'},input:label});rows.cell({base:projected[1],column:{k:'width'},input:other});
+  assert.equal(locked.disabled,true);assert.equal(label.disabled,false);assert.equal(other.disabled,false);
+ }
+ assert.equal(JSON.stringify(p),original);
+ delete p.columnWidths;
+ editor.patchControl(['fieldWidth','num'],{panel:p,value:190,commit(){return true;}});assert.equal(number.disabled,false);assert.equal(number.value,190);
+});

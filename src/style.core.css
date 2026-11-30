@@ -4302,3 +4302,12 @@ rect.dv-metrics-outline[aria-expanded="true"]{stroke-width:7px;}
 
 .dv-metrics-query-link{color:var(--dtext);cursor:pointer;}
 .dv-metrics-query-link:focus{outline:2px solid var(--dv-metrics-blue,#2879d9);outline-offset:2px;}
+
+/* Table column controls are live in exported viewers and desktop authoring. */
+.pbody table.panel-columns-sized th,.pbody table.panel-columns-sized td{min-width:0;max-width:none;overflow-wrap:anywhere;white-space:normal;box-sizing:border-box}
+.pbody table.panel-columns thead th{position:relative;padding-right:18px}
+.pbody table.panel-columns-sized thead th{width:auto}
+.panel-column-resize{position:absolute;z-index:2;right:0;top:0;bottom:0;width:10px;min-width:0;padding:0;border:0;border-right:2px solid color-mix(in srgb,var(--dink) 30%,transparent);background:transparent;color:var(--dink);cursor:col-resize;touch-action:none}
+.panel-column-resize:hover,.panel-column-resize:focus-visible{background:color-mix(in srgb,var(--dink) 18%,transparent);outline:2px solid var(--dink);outline-offset:-2px}
+.pbody table.panel-columns-sized .truth-table-icons{min-width:0}
+@media print{.panel-column-resize{display:none}}

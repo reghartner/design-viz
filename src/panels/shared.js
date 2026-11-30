@@ -295,6 +295,7 @@ function panelAnimationFrame(host, callback) {
 function cancelPanelMotion(host) {
   /* Mounted renderers own external resources through this idempotent hook.
      Clear it first so cleanup can safely cancel nested presentation work. */
+  if (host._panelColumnsCleanup) host._panelColumnsCleanup();
   var cleanup = host._panelMotionCleanup;
   host._panelMotionCleanup = null;
   if (typeof cleanup === 'function') cleanup();
@@ -430,6 +431,7 @@ function tweenPanelBars(host, bars, animate) {
 /* Input is an absolute folded snapshot. Previous DOM values are presentation
    history only; they never participate in state folding or alternate paths. */
 function renderPanelBody(host, panel, state, skin, states, stepIdx, animatePresentation) {
+  host._columnPanel = panel; host._columnState = state;
   var render = PanelViews.get(panel.type),
     animate = animatePresentation !== false && !RM,
     hadResources = typeof host._panelMotionCleanup === 'function';
@@ -443,6 +445,7 @@ function renderPanelBody(host, panel, state, skin, states, stepIdx, animatePrese
     /* Settling can dispose a live Canvas/observer even when its markup stays
        identical. Re-establish the settled presentation in that case. */
     if (!animate && hadResources && result.mounted) result.mounted();
+    mountPanelColumns(host,panel,state);
     return;
   }
   if (animate) cancelPanelMotion(host);
@@ -450,6 +453,7 @@ function renderPanelBody(host, panel, state, skin, states, stepIdx, animatePrese
   host._lastHTML = result.baseline != null ? result.baseline : result.html;
   if (!patched) host.innerHTML = result.html;
   if (result.mounted) result.mounted();
+  mountPanelColumns(host,panel,state);
   if (animate && result.glide) {
     var subjects = panelGlideElements(host, result.glide),
       glideEpoch = host._ifEpoch;

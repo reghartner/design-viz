@@ -433,20 +433,24 @@ function initSectionLayoutEditor(opts){
     grid.style.minHeight=rect.height/scale+'px';
     handle.setPointerCapture(ev.pointerId);grid.classList.add('layout-dragging');
   },true);
-  life.listen(view,'pointermove',function(ev){
+  function updateGesture(ev){
     if(!drag||ev.pointerId!==drag.pointer)return;ev.preventDefault();
     var rect=drag.grid.getBoundingClientRect();
     var dy=(ev.clientY-drag.y+drag.top-rect.top)/drag.row,d=rawDiagram(drag.section);
     var dx=(ev.clientX-drag.x+drag.left-rect.left)/drag.cell;
     drag.next=drag.controlsTop?sectionLayoutResizeControlsTop(d,drag.items,dy):drag.controls?sectionLayoutResizeControls(d,drag.items,sectionLayoutControlsRows(d,drag.items)+dy):drag.edge?sectionLayoutEdgeGesture(drag.items,drag.key,dx,dy,drag.edge):sectionLayoutGesture(drag.items,drag.key,dx,dy,drag.resize);paint(drag.grid,drag.next);
-  },true);
+  }
+  life.listen(view,'pointermove',updateGesture,true);
   life.listen(view,'pointerup',function(ev){
-    if(!drag||ev.pointerId!==drag.pointer)return;ev.preventDefault();ev.stopPropagation();var finished=drag;cancel();
+    if(!drag||ev.pointerId!==drag.pointer)return;ev.preventDefault();ev.stopPropagation();
+    // Release can carry the final coordinates without a preceding pointermove.
+    // Re-read the grid origin too: scroll clamping can move it after preview.
+    updateGesture(ev);var finished=drag;cancel();
     if(finished.text!==opts.src.value){feedback('Source changed during the gesture; arrangement cancelled.');return;}
     if(JSON.stringify(finished.items)!==JSON.stringify(finished.next))persist(finished.section,finished.next);
     else fields(finished.handle.closest('.doc-sec'),rawDiagram(finished.section));
   },true);
-  ['pointercancel','lostpointercapture'].forEach(function(type){life.listen(view,type,cancel,true);});
+  ['pointercancel','lostpointercapture'].forEach(function(type){life.listen(view,type,function(ev){if(drag && ev.pointerId===drag.pointer)cancel();},true);});
   life.listen(view,'keydown',function(ev){
     if(editing!==null && ev.target.closest('.tabbar') && ['ArrowLeft','ArrowRight','Home','End'].indexOf(ev.key)>=0){closeArrangement();}
     if(ev.target.closest('[data-dv-detail-preview]'))return;

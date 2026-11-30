@@ -933,7 +933,9 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
   }
   function scrollKey(ev){if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].indexOf(ev.key)>=0 && ev.target===board)Promise.resolve().then(function(){if(!ev.defaultPrevented)scrollIntent();});}
   function cancel(){finish(true);}
-  function pointerEnd(ev){if(gesture && ev.pointerId===gesture.id && (ev.buttons&1)===0)finish(false);}
+  // Both window capture and shell release use the final sample, even when the
+  // browser coalesces the last move. The existing token still guards publishing.
+  function pointerEnd(ev){if(gesture && ev.pointerId===gesture.id && (ev.buttons&1)===0){pointerMove(ev);finish(false);}}
   function pointerCancel(ev){if(gesture && ev.pointerId===gesture.id)finish(true);}
   function captureLost(ev){
     if(!gesture || ev.pointerId!==gesture.id)return;

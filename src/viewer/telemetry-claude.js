@@ -149,6 +149,14 @@ function telemetryLokiEmpty(payload){
 }
 /* CloudWatch values are per-period statistics, never tool summary averages.
    Average needs the underlying SampleCount at each identical timestamp. */
+/* #1445: Grafana Cloud's query_cloudwatch wraps the same arrays in
+   {series:[{label,timestamps,values,statistics}],hints}. Exactly one series is
+   read; any other count is malformed so separate series are never summed. */
+function telemetryCloudwatchSeries(payload){
+  if(!payload || typeof payload!=='object' || !telemetryOwn(payload,'series') || payload.error || payload.status && payload.status!=='success')return payload;
+  var series=payload.series;
+  return Array.isArray(series) && series.length===1 && series[0] && typeof series[0]==='object' && !Array.isArray(series[0])?series[0]:null;
+}
 function telemetryGrafanaCloudwatchEmpty(payload){return !!payload && !payload.error && (!payload.status || payload.status==='success') && Array.isArray(payload.values) && Array.isArray(payload.timestamps) && !payload.values.length && !payload.timestamps.length;}
 function telemetryCloudwatchPoints(payload){
   if(!payload || payload.error || payload.status && payload.status!=='success' || !Array.isArray(payload.values) || !Array.isArray(payload.timestamps) || !payload.values.length || payload.values.length!==payload.timestamps.length || payload.values.length>1440)return null;
@@ -535,7 +543,7 @@ function createTelemetryGrafana(page,win,now,bound){
               dimensions:query.dimensions,statistic:query.statistic,start:anchoredRange.from,end:anchoredRange.to};
             try{input.period=telemetryCloudwatchPeriod(query,anchoredRange,clock());}catch(error){failed(rank,label,error.message);return;}
             started(job,entry);tasks.push(function(){return call('query_cloudwatch',input).then(function(result){
-              var payload=telemetryGrafanaPayload(result);
+              var payload=telemetryCloudwatchSeries(telemetryGrafanaPayload(result));
               if(telemetryGrafanaCloudwatchEmpty(payload) || telemetryCloudwatchAfterWindow(payload,anchoredRange)){
                 if(query.missingMeansZero===true){entry.value=0;entry.observedAt=anchoredRange.to;}
                 else{entry.empty=true;notices.push(label+': no data points yet');if(report && report.pending)progressNote();}
@@ -543,7 +551,7 @@ function createTelemetryGrafana(page,win,now,bound){
               }
               // A failed weight query leaves no series-only sample that could be
               // misread as the last bucket's Average for the whole window.
-              return (query.statistic==='Average'?call('query_cloudwatch',Object.assign({},input,{statistic:'SampleCount'})).then(telemetryGrafanaPayload):Promise.resolve(null)).then(function(weights){
+              return (query.statistic==='Average'?call('query_cloudwatch',Object.assign({},input,{statistic:'SampleCount'})).then(function(weights){return telemetryCloudwatchSeries(telemetryGrafanaPayload(weights));}):Promise.resolve(null)).then(function(weights){
                 var sample=telemetryGrafanaCloudwatch(payload,query.statistic,weights,anchoredRange,input.period);
                 if(!sample){entry.failed=true;failed(rank,label,'query_cloudwatch returned malformed observations or missing Average sample weights');return;}
                 entry.value=sample.value;entry.points=sample.series;entry.observedAt=sample.observedAt;entry.intervalMs=input.period*1000;

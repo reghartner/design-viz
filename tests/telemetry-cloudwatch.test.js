@@ -14,8 +14,9 @@ function importedPage(C,literal){
  if(literal)consumer.page.sections[0].diagram.nodes.local.telemetry.signals.matched.cloudwatch.accountId=literal;
  return C.normalize(C.FlowTopology.resolveSource(consumer,{version:1,id:'consumer',specs:[provider,consumer]}));
 }
-async function setup({answer=()=>sample(24114),tools=['query_cloudwatch'],literal,missingMeansZero}={}){
+async function setup({answer=()=>sample(24114),tools=['query_cloudwatch'],literal,missingMeansZero,statistic}={}){
  const C=context(),p=importedPage(C,literal),calls=[];
+ if(statistic!==undefined){const visit=v=>{if(!v || typeof v!=='object')return;if(v.cloudwatch && typeof v.cloudwatch==='object')v.cloudwatch.statistic=statistic;Object.values(v).forEach(visit);};visit(p);}
  if(missingMeansZero!==undefined){const visit=v=>{if(!v || typeof v!=='object')return;if(v.cloudwatch && typeof v.cloudwatch==='object')v.cloudwatch.missingMeansZero=missingMeansZero;Object.values(v).forEach(visit);};visit(p);}
  const adapter=C.createTelemetryProviders(p,{claude:{use:async()=>({listTools:async()=>[{server:'Grafana',tools}],callTool:async(server,tool,input,options)=>{calls.push({tool,input:plain(input),signal:options?.signal});return {payload:await answer(input,calls.length)};}})}});
  const carriers=fn=>C.sectionRecords(p).forEach(r=>{const d=r.section.diagram;Object.entries(d.nodes).forEach(([id,node])=>fn(node,id,p));d.edges.forEach(e=>fn(e,e.from+'->'+e.to,p));});
@@ -41,6 +42,18 @@ test('successful empty or malformed results clear obsolete samples; real zero re
  payload={timestamps:[],values:[],statistics:{sum:0},hints:['Specify accountId']};h.api.retry();await settle();assert.deepEqual(plain(h.api.snapshot().map),{});assert.match(h.api.status().note,/no data points yet/);assert.doesNotMatch(h.api.status().note,/failed/);
  payload=sample(0);h.api.retry();await settle();assert.equal(h.api.snapshot().map.local.signals.matched.value,0);assert.equal(h.api.status().note,'');
  payload={timestamps:[1793827860000],values:['bad'],statistics:{sum:0}};h.api.retry();await settle();assert.deepEqual(plain(h.api.snapshot().map),{});
+});
+test('Grafana Cloud series-wrapped replies: one series gives the value, an empty series is no data, two series stay malformed (#1445)',async t=>{
+ const T=1793827860000,series=(...entries)=>({series:entries,hints:[]});
+ let payload=series(sample(503));const h=await setup({answer:()=>payload});t.after(()=>h.close());h.api.setEnabled(true);await settle();
+ assert.equal(h.api.snapshot().map.local.signals.matched.value,503);assert.deepEqual(plain(h.api.snapshot().map.local.signals.matched.series),[[T,503]]);assert.equal(h.api.status().note,'');
+ payload={series:[{label:'TopicMatch',timestamps:[],values:[]}],hints:['No data found. Check the dimensions.']};h.api.retry();await settle();
+ assert.deepEqual(plain(h.api.snapshot().map),{});assert.match(h.api.status().note,/no data points yet/);assert.doesNotMatch(h.api.status().note,/failed/);
+ payload=series(sample(503),{...sample(7),label:'Other'});h.api.retry();await settle();
+ assert.deepEqual(plain(h.api.snapshot().map),{});assert.match(h.api.status().note,/malformed observations/);
+ const avg=await setup({statistic:'Average',answer:input=>series({label:'TopicMatch',timestamps:[T-3600000,T],values:input.statistic==='SampleCount'?[1,3]:[10,20]})});t.after(()=>avg.close());avg.api.setEnabled(true);await settle();
+ assert.ok(avg.calls.some(c=>c.input.statistic==='SampleCount'),'Average asks for its SampleCount weights');
+ assert.equal(avg.api.snapshot().map.local.signals.matched.value,17.5,'(10*1+20*3)/4 from series-wrapped values and weights');assert.equal(avg.api.status().note,'');
 });
 test('mapper requires observations before statistics and never substitutes zero for missing data',()=>{
  const C=context();assert.equal(C.telemetryGrafanaCloudwatch({statistics:{sum:24114}}),null);

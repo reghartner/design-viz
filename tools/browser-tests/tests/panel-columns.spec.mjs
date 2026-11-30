@@ -107,6 +107,18 @@ test('scaled reader tables use CSS widths and stationary clicks preserve legacy 
 });
 
 
+test('a mixed saved and unsaved table mounted while hidden sizes unsaved columns natively once shown (#1443)',async({page})=>{
+ await page.setContent('<div id="wrap" style="display:none"><div class="pbody" id="hidden" style="width:900px"></div></div><div class="pbody" id="shown" style="width:900px"></div>');await page.addStyleTag({content:readStyles('style.core.css')});await page.addScriptTag({content:readSource('validator.js')});
+ await page.evaluate(()=>{
+  const p={type:'table',columns:[{id:'a',label:'A'},{id:'b',label:'A considerably longer header label'},{id:'c',label:'C'}],showChange:false,columnWidths:{[JSON.stringify(['table','column:c'])]:260}};
+  for(const id of ['hidden','shown']){const h=document.getElementById(id);h.innerHTML=PanelRegistry.get('table').render(h,p,{rows:[{id:'one',cells:{a:'Short',b:'Value',c:'Wide'}}]}).html;mountPanelColumns(h,p,{});}
+ });
+ const heads=id=>page.locator('#'+id+' thead th').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
+ const expected=await heads('shown');expect(expected[2]).toBeCloseTo(260,0);expect(Math.abs(expected[1]-120)).toBeGreaterThan(20);
+ await page.locator('#wrap').evaluate(el=>el.style.display='block');
+ await expect.poll(()=>heads('hidden')).toEqual(expected);
+});
+
 test('automatic and mixed-width reader tables follow container resizing until a live override',async({page})=>{
  await page.setContent('<div class="pbody" id="host" style="width:400px"></div>');await page.addStyleTag({content:readStyles('style.core.css')});await page.addScriptTag({content:readSource('validator.js')});
  await page.evaluate(()=>{

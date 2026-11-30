@@ -15,7 +15,7 @@ function environment(){
    focus(){doc.activeElement=this;},getBoundingClientRect:()=>({width:120}),setPointerCapture(id){this.capture=id;},hasPointerCapture(id){return this.capture===id;},releasePointerCapture(){this.capture=null;}
  };}
  doc.createElement=el;doc.defaultView=el('window');
- function host(panel,options={}){const h=el('div'),table=el('table'),heads=[el('th'),el('th')];table.offsetWidth=240;table.getBoundingClientRect=()=>({width:240*(options.scale || 1)});heads.forEach((head,i)=>head.getBoundingClientRect=()=>({width:(parseFloat(table.querySelector('colgroup')?.children[i]?.style.width) || (i===1 && panel.columns[0].width) || options.width || 120)*(options.scale || 1)}));table.matches=s=>s==='.truth-table';
+ function host(panel,options={}){const h=el('div'),table=el('table'),heads=[el('th'),el('th')];table.offsetWidth=240;table.getBoundingClientRect=()=>({width:240*(options.scale || 1)});heads.forEach((head,i)=>head.getBoundingClientRect=()=>({width:options.layout && !options.layout.ready?0:(parseFloat(table.querySelector('colgroup')?.children[i]?.style.width) || (i===1 && panel.columns[0].width) || options.width || 120)*(options.scale || 1)}));table.matches=s=>s==='.truth-table';
   table.querySelectorAll=s=>s==='thead th'?heads:[];h.querySelectorAll=s=>s==='table'?[table]:[];
   const mount=()=>C.mountPanelColumns(h,panel,{});mount();return {h,table,heads,mount,handle:i=>heads[i].querySelector('.panel-column-resize')};}
  return {C,doc,host};
@@ -46,6 +46,18 @@ test('saved defaults, limits, malformed input, and legacy column widths are dete
  assert.deepEqual(JSON.parse(JSON.stringify(C.panelDataColumns([{id:'a',width:175},{id:'b',width:'bad'}]))),[{key:'column:a',label:'a',width:175},{key:'column:b',label:'b',width:null}]);
  assert.equal(C.panelColumnClamp(-1),40);assert.equal(C.panelColumnClamp(9999),1600);
  const huge=host(panel(),{width:2000}).handle(0);assert.equal(huge.getAttribute('aria-valuenow'),'2000');assert.equal(huge.getAttribute('aria-valuemax'),'2000');
+});
+test('a table not laid out at mount waits for layout before painting saved and natural widths (#1443)',()=>{
+ const {C,doc,host}=environment(),observers=[];
+ doc.defaultView.ResizeObserver=class{constructor(cb){this.cb=cb;this.targets=[];observers.push(this);}observe(t){this.targets.push(t);}disconnect(){this.targets=[];this.off=true;}};
+ const p=panel();p.columnWidths={[C.panelColumnKey('truth','case')]:245};
+ const layout={ready:false},a=host(p,{layout,width:150});
+ assert.equal(a.table.style.width,'','no fixed layout is painted from fallback widths');assert.equal(a.table.style.tableLayout,'');assert.equal(a.table.querySelector('colgroup'),null);
+ assert.equal(observers.length,1);assert.ok(observers[0].targets.includes(a.table),'waits on the table itself');
+ observers[0].cb([{target:a.table}]);assert.equal(a.table.style.width,'','a callback before layout keeps waiting');assert.ok(!observers[0].off);
+ layout.ready=true;observers[0].cb([{target:a.table}]);
+ assert.equal(a.table.style.width,'395px','unsaved column takes its measured 150px beside the saved 245px');assert.equal(a.table.style.tableLayout,'fixed');assert.ok(observers[0].off,'one-shot');
+ const b=host(p,{layout:{ready:false}}),waiting=observers[observers.length-1];b.h._panelColumnsCleanup();assert.ok(waiting.off,'teardown cancels the wait');
 });
 test('all tabular panel modules declare stable columns, including live Proof and log details',()=>{
  const {C}=environment();for(const type of ['truth-table','table','grid','data-contract','live-status'])assert.equal(typeof C.PanelRegistry.get(type).dataColumns,'function',type);

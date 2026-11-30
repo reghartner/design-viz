@@ -1988,24 +1988,27 @@ Build the standalone HTML with `python3 tools/build.py`, then inject your spec
 with `tools/inject.py`. When publishing with the Artifact tool, declare the
 viewer's connector by its **exact display name** as shown in claude.ai
 Settings → Connectors, together with the two Jira tools and the comments
-capability. For Atlassian's own connector that is:
+capability. Atlassian's own connector on claude.ai is named **Atlassian MCP**
+(#1441), so for it that is:
 
 ```js
-capabilities: {mcp: {servers: [{server: "Atlassian", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]}, comments: {"composer_only": true, "customAnchors": true}}
+capabilities: {mcp: {servers: [{server: "Atlassian MCP", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]}, comments: {"composer_only": true, "customAnchors": true}}
 ```
 
 For a custom connector (for example the mock server installed as
 `Mock-atlassian`) put that name in `server` instead. The name is free, with one
 rule: do not name a custom connector **Atlassian MCP**. That is the display
-name of Atlassian's directory connector on claude.ai, so a declaration or a
-connector under that name resolves to the directory connector and asks the
+name of Atlassian's own connector on claude.ai, so a declaration or a
+connector under that name resolves to Atlassian's connector and asks the
 viewer for an Atlassian login.
 
 The adapter does not match connectors by name. From the connectors the
 manifest exposes it takes any one that offers both
 `getAccessibleAtlassianResources` and `searchJiraIssuesUsingJql`, preferring
 **Atlassian MCP**, then **Atlassian**, then the first other qualifying
-connector. It then selects the resource matching `page.tracking.jira.site`
+connector. The site lookup reply may be a bare list of `{id, url}` or, from the
+**Atlassian MCP** connector, `{data: {resources: [{cloudId, url}]}}` (#1441).
+It then selects the resource matching `page.tracking.jira.site`
 (or the first resource when no site is specified), and watches batches of ten
 keys every 5 minutes. A second Flagged Impediment query detects blockers.
 Configured parent roots also get a key lookup watch for title, status and issue
@@ -2051,7 +2054,7 @@ GitHub connector described next; declare it as a second `servers` entry:
 
 ```js
 capabilities: {mcp: {servers: [
-  {server: "Atlassian", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]},
+  {server: "Atlassian MCP", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]},
   {server: "GitHub", tools: ["search_pull_requests", "pull_request_read"]}
 ]}, comments: {"composer_only": true, "customAnchors": true}}
 ```
@@ -2071,7 +2074,7 @@ the connector as one more `servers` entry, by its exact display name:
 
 ```js
 capabilities: {mcp: {servers: [
-  {server: "Atlassian", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql"]},
+  {server: "Atlassian MCP", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql"]},
   {server: "Grafana", tools: ["query_prometheus", "query_loki_logs"]}
 ]}, comments: {"composer_only": true, "customAnchors": true}}
 ```
@@ -2252,7 +2255,7 @@ file pages keep their existing declaration, and pages with neither Jira nor
 telemetry stay comments-only:
 
 ```js
-capabilities: {mcp: {servers: [{server: "Atlassian", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]},
+capabilities: {mcp: {servers: [{server: "Atlassian MCP", tools: ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]},
   comments: {"composer_only": true, "customAnchors": true}, artifact: {}, user: {scopes: ["profile"]}}
 ```
 

@@ -451,7 +451,7 @@ def agent_guide(spec: dict, commit: str | None, two_file: bool = False, topology
         grafana_tools += TRACE_TOOLS["tempo"]
     honeycomb_tools = HONEYCOMB_TOOLS + (TRACE_TOOLS["honeycomb"] if "honeycomb" in traces else [])
 
-    servers = ([{"server": "Atlassian", "tools": JIRA_TOOLS}] if tracked else []) + \
+    servers = ([{"server": "Atlassian MCP", "tools": JIRA_TOOLS}] if tracked else []) + \
         ([{"server": "Grafana", "tools": grafana_tools}] if grafana or log_lookups or "tempo" in traces else []) + \
         ([{"server": "Honeycomb", "tools": honeycomb_tools}] if honeycomb else [])
     for profile in direct.values():
@@ -555,7 +555,7 @@ def agent_guide(spec: dict, commit: str | None, two_file: bool = False, topology
     if tracked:
         lines += [
             "`server`: actual connector display name in claude.ai Settings > Connectors. "
-            "Atlassian is official; custom/mock names differ. Never use Atlassian MCP for a custom server.",
+            "Atlassian MCP is official; custom/mock names differ and must not be Atlassian MCP.",
         ]
     else:
         lines += [

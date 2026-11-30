@@ -641,6 +641,12 @@ test('P3 P4 connector preference, site host, resource cache and unavailable note
  await partial.start();assert.equal(partial.calls.length,0);assert.match(partial.view.querySelector('.dv-live-note').textContent,/Add the Atlassian connector/);
  const none=providerHarness();none.mcp.callTool=()=>Promise.resolve({payload:[]});await none.start();assert.equal(none.watches.length,0);assert.equal(none.view.querySelector('.dv-live-note').textContent,'No Atlassian site is available to this account.');
 });
+test('P3 the Atlassian MCP connector wraps its site list in data.resources and names the id cloudId (#1441)',async()=>{
+ const h=providerHarness();
+ h.mcp.callTool=(...args)=>{h.calls.push(plain(args));return Promise.resolve({payload:{data:{resources:[{cloudId:'wrong',url:'https://other.test'},{cloudId:'right',url:'https://jira.test/path'}]}}});};
+ await h.start();assert.equal(h.calls.length,1);assert.ok(h.watches.length>0);assert.ok(h.watches.every(w=>w.input.cloudId==='right'));assert.equal(h.view.querySelector('.dv-live-note').textContent,'');
+ const empty=providerHarness();empty.mcp.callTool=()=>Promise.resolve({payload:{data:{resources:[]}}});await empty.start();assert.equal(empty.watches.length,0);assert.equal(empty.view.querySelector('.dv-live-note').textContent,'No Atlassian site is available to this account.');
+});
 test('P5 P7 watches omit unanswered chunks, preserve cache age, pause applies and dispose',async()=>{
  const keys=Array.from({length:25},(_,i)=>'AA-'+i),h=providerHarness({nodes:{a:{tickets:keys}},rows:[['a']]});await h.start();assert.equal(h.watches.length,6);
  for(let i=0;i<6;i++){const w=h.watches[i];assert.equal(w.tool,'searchJiraIssuesUsingJql');assert.equal(w.input.maxResults,10);assert.deepEqual(w.input.fields,['summary','status','assignee','updated','issuelinks','parent','issuetype']);assert.deepEqual(w.opts,{refetchInterval:300000});assert.equal(w.input.jql,'key in ('+keys.slice(Math.floor(i/2)*10,Math.floor(i/2)*10+10).join(', ')+')'+(i%2?' AND Flagged = Impediment':''));}
@@ -674,7 +680,7 @@ test('P7 destruction before namespace or resource resolution abandons late work'
 });
 test('P8 publishing docs and skill declare the connector by its display name and comments',()=>{
  for(const file of ['docs/live-status.md','.claude/skills/hld-to-page/references/integrations.md']){
-  const text=fs.readFileSync(file,'utf8');assert.match(text,/server: "Atlassian"/);assert.match(text,/"getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"\]/);assert.match(text,/comments: \{"composer_only": true, "customAnchors": true\}/);
+  const text=fs.readFileSync(file,'utf8');assert.match(text,/server: "Atlassian MCP"/);assert.doesNotMatch(text,/server: "Atlassian"[,}]/);assert.match(text,/"getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"\]/);assert.match(text,/comments: \{"composer_only": true, "customAnchors": true\}/);
   assert.match(text,/exact display name/);assert.doesNotMatch(text,/name it exactly \*\*Atlassian MCP\*\*/);
  }
  assert.match(fs.readFileSync('deploy/cloudflare/mock-atlassian-mcp/README.md','utf8'),/directory connector/);

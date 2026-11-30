@@ -664,10 +664,12 @@ function wireLiveStatusClaude(ctl,page,win){
   function resources(result){
     if(stopped)return;
     var list=result && result.payload,desired=page && page.tracking && page.tracking.jira && page.tracking.jira.site;
+    // The Atlassian MCP connector (#1441) wraps the list as {data:{resources:[{cloudId,url}]}}.
+    if(!Array.isArray(list))list=list && list.data && list.data.resources;
     list=Array.isArray(list)?list:[];
-    var resource=desired?list.filter(function(item){return item && host(item.url) && host(item.url)===host(desired);})[0]:list[0];
-    if(!resource || !resource.id){api.note('No Atlassian site is available to this account.','warn');status({state:'disconnected',busy:false});stop();return;}
-    site=resource.url;cloudId=resource.id;syncWatches();status({busy:busy()});
+    var resource=desired?list.filter(function(item){return item && host(item.url) && host(item.url)===host(desired);})[0]:list[0],id=resource && (resource.id || resource.cloudId);
+    if(!id){api.note('No Atlassian site is available to this account.','warn');status({state:'disconnected',busy:false});stop();return;}
+    site=resource.url;cloudId=id;syncWatches();status({busy:busy()});
     if(historyOffered)api.setHistory({load:function(progress){
       if(stopped)return Promise.reject(new Error('Jira connection ended'));
       var issues=Object.create(null),flagged=Object.create(null);

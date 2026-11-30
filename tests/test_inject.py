@@ -407,7 +407,7 @@ class InjectTests(unittest.TestCase):
         # signals declares the Grafana connector beside Jira, with the five tools the
         # adapter picks it by; Honeycomb has its own run_query declaration.
         grafana_tools = ["query_prometheus"]
-        jira = {"server": "Atlassian", "tools": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}
+        jira = {"server": "Atlassian MCP", "tools": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}
         grafana = {"server": "Grafana", "tools": grafana_tools}
 
         def guide_for(page_extra=None, node_telemetry=None):
@@ -583,7 +583,7 @@ class InjectTests(unittest.TestCase):
         body = GUIDE_BLOCK.search(built)[1]
         self.assertLess(len(body.encode("utf-8")), 6 * 1024)
         permissions = json.loads(re.search(r"```json\n(.*?)\n```", body, re.S)[1])
-        self.assertEqual([entry["server"] for entry in permissions["mcp"]["servers"]], ["Atlassian", "Grafana", "Honeycomb"])
+        self.assertEqual([entry["server"] for entry in permissions["mcp"]["servers"]], ["Atlassian MCP", "Grafana", "Honeycomb"])
         self.assertEqual(permissions["user"], {"scopes": ["profile"]})
         self.assertIn("scoped Jira tickets", body)
         # a page with no telemetry anywhere, with or without a topology context
@@ -704,7 +704,7 @@ class InjectTests(unittest.TestCase):
                     self.assertLess(len(guide.encode("utf-8")), inject.GUIDE_LIMIT)
                     declaration = json.loads(re.search(r"```json\n(.*?)\n```", guide, re.S)[1])
                     self.assertEqual([entry["server"] for entry in declaration["mcp"]["servers"]],
-                                     ["Atlassian"] + (["Grafana"] if mixed else []) + ["Honeycomb"])
+                                     ["Atlassian MCP"] + (["Grafana"] if mixed else []) + ["Honeycomb"])
                     for text in ("scoped Jira tickets", "linked PR diffs", "queues/topics/pipes", "missing instrumentation",
                                  "imported/nested", "exact metric/query", "deployed environment", "never invented Jira/PRs",
                                  "never signed URLs", "Honeycomb uses run_query", "same URL", "node tools/validate.js"):
@@ -940,7 +940,7 @@ class InjectTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         two_file, guide = declaration(out)
         self.assertEqual(two_file, {
-            "mcp": {"servers": [{"server": "Atlassian", "tools": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]},
+            "mcp": {"servers": [{"server": "Atlassian MCP", "tools": ["getAccessibleAtlassianResources", "searchJiraIssuesUsingJql", "getJiraIssue"]}]},
             "comments": {"composer_only": True, "customAnchors": True},
             "artifact": {},
             "user": {"scopes": ["profile"]},

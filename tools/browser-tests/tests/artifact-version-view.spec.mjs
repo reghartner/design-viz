@@ -151,3 +151,37 @@ test('a fresh artifact without history.json offers no version picker',async({pag
   await expect(parts(editor).view).toContainText('Artifact inbox');
   await expect(picker).toBeHidden();
 });
+
+/* Review (cycle 1): nothing may cover the not-latest banner, including a pending "changes since
+   you last looked" notice, at a small desktop window. Hit-tested at the centers of the banner's
+   text and its Back to latest button, and checked against every clipping ancestor. */
+test('the not-latest banner stays uncovered while a since-you-last-looked notice is pending',async({page,server,audit})=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=await stored();await serve(page,server,state);
+  const {editor}=await openArtifact(page,server,audit,{claude:{canEdit:false,profiles:PROFILES}});
+  const SEEN='flowview-artifact-seen:/artifact/index.html',frame=()=>page.frame({url:server.origin+'/artifact/index.html'});
+  await expect.poll(()=>frame().evaluate(key=>localStorage.getItem(key),SEEN)).toBe('5');
+  await frame().evaluate(key=>localStorage.setItem(key,'4'),SEEN);
+  await page.reload();
+  await expect(editor.locator('#artifact-since')).toContainText('1 change since you last looked');
+  const {picker,banner}=parts(editor);
+  await picker.selectOption('4');
+  await expect(banner).toContainText('This is not the latest version.');
+  await expect(editor.locator('#artifact-since')).toBeVisible();
+  for(const [name,target] of [['banner text',banner.locator('> span').first()],['Back to latest',banner.getByRole('button',{name:'Back to latest',exact:true})]]){
+    await expect(target,name).toBeVisible();
+    const result=await target.evaluate(element=>{
+      const rect=element.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2,hit=document.elementFromPoint(x,y);
+      const clipped=[];
+      for(let node=element.parentElement;node;node=node.parentElement){
+        const style=getComputedStyle(node);
+        if(style.overflowX==='visible' && style.overflowY==='visible')continue;
+        const box=node.getBoundingClientRect();
+        if(rect.left<box.left-0.5 || rect.right>box.right+0.5 || rect.top<box.top-0.5 || rect.bottom>box.bottom+0.5)clipped.push(node.id || node.className || node.tagName);
+      }
+      const inside=rect.left>=0 && rect.top>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight;
+      return {hit:!!hit && (hit===element || element.contains(hit)),by:hit?(hit.id || hit.className || hit.tagName):null,clipped,inside};
+    });
+    expect(result,name+' is not covered or clipped').toEqual({hit:true,by:result.by,clipped:[],inside:true});
+  }
+});

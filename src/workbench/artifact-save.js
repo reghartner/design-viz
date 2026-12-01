@@ -6,7 +6,8 @@
    the shell reloads this view to the winner. The draft is written to browser storage before every
    publish; the reloaded page opens the newer flowspec.json and offers the draft back (offerDraft).
    After a successful files publish this view keeps running and relative URLs still serve the
-   version it loaded, so the saved history stays in page state for later Saves. */
+   version it loaded, so the saved history and copies stay in the version store
+   (createArtifactVersionStore, workbench/artifact-history.js) for later Saves and History. */
 var ARTIFACT_SAVE_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
 function artifactChangeCounts(before,after){
@@ -19,11 +20,12 @@ function artifactChangeCounts(before,after){
   }catch(ex){return null;}
 }
 
-/* opts: {document, window, builder, published (the flowspec.json text this view loaded)}.
-   builder: the Workbench builder; its artifactDocument accessors read and mark the session. */
+/* opts: {document, window, builder, store, published (the flowspec.json text this view loaded),
+   saved(history) after each successful Save}. builder: the Workbench builder; its
+   artifactDocument accessors read and mark the session. store: the shared version store. */
 function initWorkbenchArtifactSave(opts){
-  var doc=opts.document,win=opts.window,builder=opts.builder,source=builder.artifactDocument;
-  var state={published:opts.published,history:undefined,newest:undefined},artifact=null,user=null,busy=false,closed=false;
+  var doc=opts.document,win=opts.window,builder=opts.builder,source=builder.artifactDocument,store=opts.store;
+  var state={published:opts.published},artifact=null,user=null,busy=false,closed=false;
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var bar=el('div',{className:'artifact-save'});
   var host=doc.querySelector('.workspace-save');if(host)host.insertBefore(bar,host.firstChild);else doc.body.appendChild(bar);
@@ -58,24 +60,13 @@ function initWorkbenchArtifactSave(opts){
     form.addEventListener('submit',function(event){event.preventDefault();save(function(){show(false);});});
     refresh();
   }
-  function fetchText(path){
-    return win.fetch(path,{cache:'no-store'}).then(function(response){
-      if(response.status===404)return null;
-      if(!response.ok)throw Error(path+' could not be read (HTTP '+response.status+')');
-      return response.text();
-    });
-  }
-  // The history this view loaded; read once, then kept in page state.
+  // The history and the newest stored copy, as this view knows them.
   function loadHistory(){
-    if(state.history!==undefined)return Promise.resolve();
-    return fetchText('history.json').then(function(text){
-      var history=null;
-      if(text!=null){try{history=JSON.parse(text);}catch(ex){throw Error('history.json is not valid JSON');}}
+    return store.load().then(function(history){
       var versions=artifactHistoryVersions(history);
-      if(!versions)throw Error('history.json is not a version history this editor can extend');
       if(!versions.length)return {history:history,newest:null};
-      return fetchText(artifactVersionPath(versions[versions.length-1].n)).catch(function(){return null;}).then(function(newest){return {history:history,newest:newest};});
-    }).then(function(loaded){state.history=loaded.history;state.newest=loaded.newest;});
+      return store.copy(versions[versions.length-1].n).catch(function(){return null;}).then(function(newest){return {history:history,newest:newest};});
+    });
   }
   function save(done){
     if(busy || closed || !artifact || !unsaved())return;
@@ -86,19 +77,25 @@ function initWorkbenchArtifactSave(opts){
     // A conflict reloads this view: the draft must already be in browser storage.
     source.keepDraft();
     var noteText=note?note.value:'';
-    loadHistory().then(function(){
+    var loaded=null;
+    loadHistory().then(function(value){
+      loaded=value;
       return Promise.resolve(user && typeof user.id==='function'?user.id():null).catch(function(){return null;});
     }).then(function(by){
-      var plan=planArtifactSave({history:state.history,published:state.published,newest:state.newest,text:text,note:noteText,
+      var plan=planArtifactSave({history:loaded.history,published:state.published,newest:loaded.newest,text:text,note:noteText,
         by:typeof by==='string' && by?by:null,at:new Date().toISOString(),
-        changes:{outside:artifactChangeCounts(state.newest,state.published),edit:artifactChangeCounts(state.published,text)}});
+        changes:{outside:artifactChangeCounts(loaded.newest,state.published),edit:artifactChangeCounts(state.published,text)}});
       if(plan.error)throw {code:'plan',message:plan.error};
       return Promise.resolve(artifact.publish(plan.files)).then(function(){return plan;});
     }).then(function(plan){
-      busy=false;state.history=plan.history;state.newest=text;state.published=text;
+      // The copies this Save added: the outside publish (if any), then the edit.
+      var copies={};plan.added.forEach(function(n){copies[n]=n===plan.number?text:state.published;});
+      store.saved(plan.history,copies);
+      busy=false;state.published=text;
       if(note)note.value='';
       if(source.text()===text)source.markSaved();
       say('Saved version '+plan.number+'.','saved');refresh();if(done)done();
+      if(opts.saved)opts.saved(plan.history);
     },function(error){
       busy=false;var code=error && error.code;
       if(code==='conflict'){say('Someone saved a newer version first. Loading it; your changes stay in this browser.','warn');refresh();return;}
@@ -136,5 +133,5 @@ function initWorkbenchArtifactSave(opts){
       if(canEdit===false)readOnly();else offer();
     });
   }
-  return {refresh:refresh,offerDraft:offerDraft};
+  return {refresh:refresh,offerDraft:offerDraft,bar:bar,pop:pop};
 }

@@ -101,6 +101,16 @@ function initWorkbenchArtifactHistory(opts){
     return [['added','added'],['removed','removed'],['modified','changed']].filter(function(pair){return changes[pair[0]]>0;})
       .map(function(pair){return changes[pair[0]]+' '+pair[1];}).join(', ');
   }
+  /* #1460: counts for an entry stored without them, from the stored copies (n-1 against n);
+     null for the oldest or when a copy is missing or unreadable. Display only. */
+  var computed=new Map();
+  function computedChanges(entry){
+    var need=artifactCountsNeeded(versions).filter(function(item){return item.n===entry.n;})[0];
+    if(!need)return Promise.resolve(null);
+    if(!computed.has(entry.n))computed.set(entry.n,Promise.all([store.copy(need.from),store.copy(need.n)])
+      .then(function(texts){return artifactEntryChanges(entry,texts[0],texts[1]);},function(){return null;}));
+    return computed.get(entry.n);
+  }
   function when(at){var date=new Date(at);return Number.isFinite(date.getTime())?date.toLocaleString():'';}
   function renderList(history){
     var shown=artifactHistoryRows(history),token=++listRun;
@@ -124,6 +134,9 @@ function initWorkbenchArtifactHistory(opts){
         el('span',{className:'artifact-history-who',textContent:saver},button);
         if(entry.note && entry.note!==saver)el('span',{className:'artifact-history-text',textContent:entry.note},button);
         var changed=counts(entry.changes);if(changed)el('span',{className:'artifact-history-counts',textContent:changed},button);
+        else if(!entry.changes || typeof entry.changes!=='object')computedChanges(entry).then(function(found){
+          var text=counts(found);if(text && token===listRun && button.isConnected)el('span',{className:'artifact-history-counts',textContent:text},button);
+        });
         button.addEventListener('click',function(){compare(artifactComparePair(versions,entry.n));});
         // #1458: the read-only view opens a version on its own (not offered in the editor).
         if(viewer){

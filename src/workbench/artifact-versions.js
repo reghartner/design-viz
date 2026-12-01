@@ -29,6 +29,33 @@ function artifactUtf8Bytes(text){
 
 function artifactVersionPath(n){return 'versions/'+n+'.spec.json';}
 
+/* Change counts between two diagram texts, as compareDocuments reports them; null when either
+   side is missing or cannot be read. Save records them (#1449); History computes them for
+   entries without them (#1460). Needs the validator bundle (normalize, compareDocuments). */
+function artifactChangeCounts(before,after){
+  if(typeof before!=='string')return null;
+  try{
+    var side=function(text){return {authored:normalize(JSON.parse(text)),resolved:normalize(JSON.parse(text)),ledger:null};};
+    var counts={added:0,removed:0,modified:0};
+    compareDocuments(side(before),side(after)).forEach(function(entry){if(counts[entry.status]!=null)counts[entry.status]++;});
+    return counts;
+  }catch(ex){return null;}
+}
+
+/* #1460: entries whose changes are null or missing (a history an agent wrote, for example) get
+   counts computed from the stored copies, the version before against this one. The oldest has
+   no earlier copy. Display only: nothing writes history.json from viewing. */
+function artifactCountsNeeded(versions){
+  var out=[];
+  for(var i=1;i<versions.length;i++){var changes=versions[i].changes;if(!changes || typeof changes!=='object')out.push({n:versions[i].n,from:versions[i-1].n});}
+  return out;
+}
+function artifactEntryChanges(entry,previous,text){
+  if(entry.changes && typeof entry.changes==='object')return entry.changes;
+  if(typeof previous!=='string' || typeof text!=='string')return null;
+  return artifactChangeCounts(previous,text);
+}
+
 /* history: the parsed history.json, or null when the artifact has none. Returns the entries
    oldest first, or null when it is not a version history this page wrote. */
 function artifactHistoryVersions(history){

@@ -483,10 +483,11 @@ initWorkbenchOnboarding({source:workbenchPristine,welcome:welcome});
 if(workbenchArtifact)openWorkbenchArtifact(workbenchBuilder,welcome);
 }
 
-/* #1448: an artifact page opens the diagram Claude published beside it as the saved baseline.
-   A browser draft of that same published diagram resumes instead; a draft made on an earlier
-   version (a Save conflict, or Claude republished it) stays in browser recovery and is offered
-   back (#1449). A file that cannot be opened is reported in the page, never a blank editor. */
+/* #1448/#1456: an artifact page opens the diagram Claude published beside it read-only for
+   every viewer, with History (#1450). Edit (editors only) opens the editor on it as the saved
+   baseline: a browser draft of that same published diagram resumes there; a draft made on an
+   earlier version (a Save conflict, or Claude republished it) stays in browser recovery and is
+   offered back (#1449). A file that cannot be opened is reported in the page, never blank. */
 function openWorkbenchArtifact(builder,welcome){
   var name='flowspec.json';
   try{name=JSON.parse(document.getElementById('flowview-artifact-host').textContent).document || name;}catch(ex){}
@@ -502,19 +503,26 @@ function openWorkbenchArtifact(builder,welcome){
     if(!response.ok)throw Error('the server answered HTTP '+response.status+'.');
     return response.text();
   }).then(function(text){
-    var draft=builder.draft(),draftBaseline=builder.draftBaseline(),earlier=null;
-    if(!(draft && draftBaseline===text && builder.restoreDraft())){
-      if(draft && draft.text!==text && draft.text!==draftBaseline)earlier=draft.text;
-      builder.loadText(text);
-    }
-    welcome.openWorkspace();
+    var raw;
+    try{raw=JSON.parse(text);}catch(ex){throw Error('JSON parse: '+ex.message);}
+    var findings=validate(normalize(raw));if(findings.errors.length)throw Error(findings.errors.join('\n'));
     // #1450: one version store for Save and History; History is open to every viewer.
-    var versionStore=createArtifactVersionStore(window),history=null;
-    workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,store:versionStore,published:text,
-      saved:function(next){if(history)history.saved(next);}});
-    history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,bar:workbenchArtifactSave.bar,pop:workbenchArtifactSave.pop,
+    var versionStore=createArtifactVersionStore(window);
+    var history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,
       skin:function(){return currentSkin(workbenchPreview.page());}});
-    if(earlier)workbenchArtifactSave.offerDraft(earlier);
+    function edit(){
+      var draft=builder.draft(),draftBaseline=builder.draftBaseline(),earlier=null;
+      if(!(draft && draftBaseline===text && builder.restoreDraft())){
+        if(draft && draft.text!==text && draft.text!==draftBaseline)earlier=draft.text;
+        builder.loadText(text);
+      }
+      welcome.openWorkspace();
+      workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,store:versionStore,published:text,
+        saved:function(next){history.saved(next);}});
+      history.mount(workbenchArtifactSave.bar);
+      if(earlier)workbenchArtifactSave.offerDraft(earlier);
+    }
+    initWorkbenchArtifactReader({document:document,window:window,text:text,history:history,edit:edit,skin:currentSkin});
   }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }
 

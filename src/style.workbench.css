@@ -61,6 +61,13 @@ html[data-flowview-host="artifact"] :is(#workspace-export,#file-show-exports,#wo
 .artifact-compare-controls{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line,#d7dbe6);font-size:13px;}
 .artifact-history-main>.artifact-history-note{margin:6px 12px;}
 .artifact-compare{flex:1;min-height:0;}
+/* #1456 artifact read-only view: the saved diagram with History (and Edit for editors) in its
+   own bar; the editor and its header stay hidden until Edit. */
+body.artifact-reading .workbench-header{display:none;}
+.artifact-reader-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d7dbe6);}
+.artifact-reader-title{flex:1;min-width:0;margin:0;font:600 18px 'Sora',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.artifact-reader-actions{display:flex;align-items:center;gap:8px;}
+.artifact-history-group{position:relative;display:inline-flex;align-items:center;}
 .workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
 .workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}
 .workbench-artifact-error p{margin:0;white-space:pre-wrap;}

@@ -41,8 +41,9 @@ function createArtifactVersionStore(win){
   };
 }
 
-/* opts: {document, window, store, bar, pop (the artifact toolbar group and its popover stack),
-   skin() (the current preview skin)}. */
+/* opts: {document, window, store, skin() (the current preview skin)}. History's button and
+   its "since you last looked" offer form one group; mount(host) places it in the read-only view
+   or the editor toolbar (#1456). */
 function initWorkbenchArtifactHistory(opts){
   var doc=opts.document,win=opts.window,store=opts.store,user=null,view=null,listRun=0,compareRun=0,versions=[];
   var seenKey='flowview-artifact-seen:'+String(win.location && win.location.pathname || '');
@@ -60,8 +61,10 @@ function initWorkbenchArtifactHistory(opts){
     if(since.banner)offerSince(since.banner);
   }
 
-  var open=el('button',{type:'button',id:'artifact-history-open',className:'bbtn',textContent:'History',title:'Saved versions of this diagram'});
-  open.setAttribute('aria-controls','artifact-history');opts.bar.insertBefore(open,opts.bar.firstChild);
+  var group=el('span',{className:'artifact-history-group'});
+  var open=el('button',{type:'button',id:'artifact-history-open',className:'bbtn',textContent:'History',title:'Saved versions of this diagram'},group);
+  open.setAttribute('aria-controls','artifact-history');
+  var pop=el('div',{className:'artifact-save-pop'},group);
   var panel=el('section',{id:'artifact-history',className:'artifact-history',hidden:true},doc.body);
   panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','artifact-history-title');
   var head=el('header',{className:'artifact-history-head'},panel);
@@ -154,7 +157,7 @@ function initWorkbenchArtifactHistory(opts){
   });
 
   function offerSince(banner){
-    var box=sinceBox=el('div',{id:'artifact-since',className:'artifact-draft-offer artifact-since'},opts.pop);box.setAttribute('role','status');
+    var box=sinceBox=el('div',{id:'artifact-since',className:'artifact-draft-offer artifact-since'},pop);box.setAttribute('role','status');
     var text=banner.count===1?'1 change since you last looked.':banner.count+' changes since you last looked.';
     if(banner.pruned)text+=' Versions before '+banner.from+' were removed; showing the changes since version '+banner.from+'.';
     el('span',{textContent:text},box);
@@ -172,6 +175,7 @@ function initWorkbenchArtifactHistory(opts){
   if(claude && typeof claude.use==='function')
     Promise.resolve().then(function(){return claude.use('user');}).then(function(found){user=found || null;if(!panel.hidden)store.load().then(renderList,function(){});},function(){});
   return {
+    mount:function(host){host.insertBefore(group,host.firstChild);},
     // This view saved: it has looked at its own version.
     saved:function(history){var all=artifactHistoryVersions(history) || [];if(all.length)remember(all[all.length-1].n);if(!panel.hidden)renderList(history);}
   };

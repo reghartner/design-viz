@@ -54,3 +54,20 @@ for(const [label,serve,status] of [
     expect(await probe(frame),'no dialog, picker or download call, and no page error in the frame').toEqual({calls:[],errors:[]});
   });
 }
+
+/* Combined review of the artifact Workbench: extracting selected nodes into a separate document
+   ends in "Download destination JSON", which the artifact frame cannot do. Only Local zoom is
+   offered there. */
+test('extracting selected nodes offers only Local zoom in the artifact page, never a download',async({page,server,audit})=>{
+  const {editor,frame}=await openArtifact(page,server,audit);
+  const canvas=editor.locator('#docview');
+  await canvas.locator('.node[data-dv-node=inbox]').click();
+  await canvas.locator('.node[data-dv-node=sorter]').click({modifiers:['Shift']});
+  await editor.getByRole('button',{name:'Create domain from selected nodes',exact:true}).click();
+  const preview=editor.locator('.extraction-preview');await expect(preview).toBeVisible();
+  const destination=preview.getByRole('combobox',{name:'Destination',exact:true});
+  await expect(destination).toHaveValue('local');
+  await expect(destination.locator('option')).toHaveText(['Local zoom']);
+  await expect(preview.getByRole('button',{name:'Download destination JSON',exact:true})).toBeHidden();
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});

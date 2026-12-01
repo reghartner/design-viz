@@ -489,10 +489,13 @@ if(workbenchArtifact)openWorkbenchArtifact(workbenchBuilder,welcome);
    earlier version (a Save conflict, or Claude republished it) stays in browser recovery and is
    offered back (#1449). A file that cannot be opened is reported in the page, never blank. */
 function openWorkbenchArtifact(builder,welcome){
+  // Nothing editable shows before the read-only view decides (#1456): Welcome opened the
+  // editor workspace synchronously, so hide it and the editor header before fetching.
+  document.getElementById('workbench-workspace').hidden=true;document.body.classList.add('artifact-reading');
   var name='flowspec.json';
   try{name=JSON.parse(document.getElementById('flowview-artifact-host').textContent).document || name;}catch(ex){}
   function fail(reason){
-    document.getElementById('workbench-workspace').hidden=true;
+    document.getElementById('workbench-workspace').hidden=true;document.body.classList.add('artifact-reading');
     var box=document.createElement('section'),heading=document.createElement('h1'),detail=document.createElement('p');
     box.className='workbench-artifact-error';box.setAttribute('role','alert');
     heading.textContent='This diagram could not be opened';

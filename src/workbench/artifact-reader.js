@@ -25,10 +25,18 @@ function initWorkbenchArtifactReader(opts){
   var ctl=null,canvas=null;
   try{ctl=renderPage(view,page,skin,null,{autoplay:false});canvas=initViewerExploreCanvas(ctl,view,{});}
   catch(ex){if(ctl)ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');throw ex;}
+  // The viewer's fixed document navigation and full-window canvas start below this bar, as the
+  // Canon library reader places them below its header (library.workbench.js).
+  function barSize(){
+    var height=Math.ceil(bar.getBoundingClientRect().height),nav=view.querySelector('.explore-navigation');
+    view.style.setProperty('--flowview-navigation-top',height+'px');
+    if(nav)view.style.setProperty('--flowview-navigation-bottom',Math.ceil(height+nav.getBoundingClientRect().height+8)+'px');
+  }
+  barSize();var barObserver=new ResizeObserver(barSize);barObserver.observe(bar);
 
   function destroy(){
     if(closed)return;closed=true;
-    canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
+    barObserver.disconnect();canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
   }
   function offerEdit(){
     var edit=el('button',{type:'button',id:'artifact-edit',className:'rbtn',textContent:'Edit',title:'Edit this diagram; Save stores a new version'},actions);

@@ -32,6 +32,18 @@ html.workbench-booting:not([data-flowview-practice]) body{visibility:hidden;}
    downloads or local agent, so exports, working files and folders, local repositories and agent
    pairing are not offered. */
 html[data-flowview-host="artifact"] :is(#workspace-export,#file-show-exports,#workbench-working-status,#working-file-open,#working-folder-open,#working-file-retry,#local-sources-select,#local-sources-refresh,#local-sources-site,#local-sources-status,#editor-tab-agent,#editor-agent,#welcome-agent,#welcome-new-agent,#welcome-agent-live,#workbench-draft-recovery-download,#welcome-recovery-confirm-download,.welcome-earlier-export,.story-brief-download){display:none!important;}
+/* #1449 artifact Save: Save… opens a note form below the toolbar; a draft from an earlier
+   version is offered back there too. */
+.artifact-save{position:relative;display:flex;align-items:center;gap:6px;}
+.artifact-save-status,.artifact-save-readonly{font-size:12px;color:var(--muted,#5b6475);max-width:340px;}
+.artifact-save-status[data-kind="error"]{color:#b42318;}
+.artifact-save-status[data-kind="warn"]{color:#8a5a00;}
+.artifact-save-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+.artifact-save-form{display:grid;gap:6px;width:300px;padding:12px;background:#fff;color:#1d2433;border:1px solid var(--line,#d7dbe6);border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.16);font-size:13px;}
+.artifact-save-form[hidden]{display:none;}
+.artifact-save-form input{font:inherit;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;}
+.artifact-save-actions{display:flex;gap:6px;justify-content:flex-end;}
+.artifact-draft-offer{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:360px;padding:10px 12px;background:#fff8e6;color:#1d2433;border:1px solid #f0c36d;border-radius:8px;font-size:13px;}
 .workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
 .workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}
 .workbench-artifact-error p{margin:0;white-space:pre-wrap;}

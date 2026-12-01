@@ -53,3 +53,31 @@ test('"since you last looked" treats unusable remembered values as a first visit
   for(const value of [undefined,'4',4.5,-1,0,99])assert.deepEqual(since(versions,value),{remember:4,banner:null},String(value));
   assert.deepEqual(since([],null),{remember:null,banner:null},'no versions yet');
 });
+
+/* Review ruling (cycle 1): the remembered version only moves forward. Every write is
+   max(remembered, candidate): (a) opening any comparison remembers its newer version, (b)
+   dismissing the banner remembers the newest stored version, (c) this viewer's Save remembers
+   the version it created. After each write the banner is recomputed from the new value. */
+test('the remembered version only moves forward',()=>{
+  const remember=context.artifactRememberVersion;
+  assert.equal(remember(null,5),5,'first write');
+  assert.equal(remember(3,5),5);assert.equal(remember(5,3),5,'never back to an older version');assert.equal(remember(5,5),5);
+  for(const unusable of [undefined,'4',4.5,-1,0,NaN])assert.equal(remember(unusable,4),4,String(unusable));
+  for(const candidate of [null,undefined,'7',0,2.5])assert.equal(remember(5,candidate),5,'ignores '+String(candidate));
+});
+
+test('opening a comparison, dismissing the banner or saving moves the remembered version forward and recomputes the banner',()=>{
+  const versions=history(entry(3),entry(4),entry(5),entry(6)).versions,remember=context.artifactRememberVersion;
+  // A banner from 3 to 6 is pending.
+  assert.deepEqual(since(versions,3).banner,{from:3,to:6,count:3,pruned:false});
+  // (a) Opening 4 → 5 from History: remembered 5, the banner now offers only version 6.
+  const opened=remember(3,5);assert.equal(opened,5);
+  assert.deepEqual(since(versions,opened),{remember:null,banner:{from:5,to:6,count:1,pruned:false}});
+  // Opening an older comparison afterwards keeps 5.
+  assert.equal(remember(opened,4),5);
+  // (c) This viewer saves version 7: remembered 7, no banner for their own Save.
+  const saved=remember(opened,7),after=history(entry(3),entry(4),entry(5),entry(6),entry(7)).versions;
+  assert.deepEqual(since(after,saved),{remember:null,banner:null});
+  // (b) The banner that was pending before the Save is dismissed later: still 7, not 6.
+  assert.equal(remember(saved,6),7);
+});

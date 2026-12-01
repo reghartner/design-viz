@@ -114,3 +114,44 @@ test('when the remembered version was pruned, the changes are shown from the old
   await expect(items(editor).filter({hasText:'Added · Node Audit log'})).toHaveCount(1);
   await expect.poll(()=>seen(page,server)).toBe('5');
 });
+
+/* Review ruling (cycle 1): the remembered version only moves forward. Opening any comparison
+   remembers its newer version, dismissing remembers the newest, this viewer's Save remembers the
+   version it created, and the banner is recomputed after each; a reload never moves it back. */
+test('opening a comparison from History is remembered, so a reload offers only what was not opened',async({page,server,audit})=>{
+  const state=await stored();await serve(page,server,state);
+  const {editor}=await openArtifact(page,server,audit,{claude:{}});
+  await expect.poll(()=>seen(page,server)).toBe('5');
+  addVersion(state,6,'Deep archive');addVersion(state,7,'Cold storage');
+  await page.reload();
+  const banner=editor.locator('#artifact-since');await expect(banner).toContainText('2 changes since you last looked');
+  const panel=await openHistory(editor),row=n=>panel.locator('#artifact-history-list button.artifact-history-row[data-version="'+n+'"]');
+  await row(6).click();await expect(items(editor).filter({hasText:'Modified · Node Deep archive · title'})).toHaveCount(1);
+  await expect.poll(()=>seen(page,server)).toBe('6');
+  await expect(banner).toContainText('1 change since you last looked');
+  // An older comparison does not move it back.
+  await row(4).click();await expect(items(editor).filter({hasText:'Modified · Node Sorting hub · title'})).toHaveCount(1);
+  expect(await seen(page,server)).toBe('6');
+  await row(7).click();await expect(items(editor).filter({hasText:'Modified · Node Cold storage · title'})).toHaveCount(1);
+  await expect.poll(()=>seen(page,server)).toBe('7');await expect(banner).toBeHidden();
+  await page.reload();await openHistory(editor);await expect(banner).toBeHidden();expect(await seen(page,server)).toBe('7');
+});
+
+test('this viewer\'s Save is remembered, hides the pending banner, and nothing moves it back',async({page,server,audit})=>{
+  const state=await stored();await serve(page,server,state);
+  const {editor}=await openArtifact(page,server,audit,{claude:{}});
+  await expect.poll(()=>seen(page,server)).toBe('5');
+  await frameOf(page,server).evaluate(key=>localStorage.setItem(key,'4'),SEEN);
+  await page.reload();
+  const banner=editor.locator('#artifact-since');await expect(banner).toContainText('1 change since you last looked');
+  // Save version 6.
+  await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill('Cold archive');
+  await editor.locator('.outline-item').filter({hasText:'Cold archive'}).click();await editor.locator('#outline-inspect').click();
+  const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill('Deep archive');await name.press('Enter');
+  await editor.locator('#artifact-save').click();
+  await editor.locator('#artifact-save-form').getByRole('button',{name:'Save version',exact:true}).click();
+  await expect(editor.locator('#artifact-save-status')).toContainText('Saved version 6');
+  await expect.poll(()=>seen(page,server)).toBe('6');await expect(banner).toBeHidden();
+  // The page beside this view still serves version 5 (the stub publishes nowhere): a reload must not move it back.
+  await page.reload();await openHistory(editor);await expect(banner).toBeHidden();expect(await seen(page,server)).toBe('6');
+});

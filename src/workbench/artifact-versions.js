@@ -101,7 +101,7 @@ function artifactComparePair(versions,a,b){
 /* "N changes since you last looked". remembered: the newest version number this browser has
    looked at, or null. First visits (and unusable values) only remember the newest; a later
    visit offers the newer versions, from the oldest stored one when the remembered version
-   was pruned. The caller remembers banner.to when the viewer opens or dismisses it. */
+   was pruned. The caller writes through artifactRememberVersion and recomputes. */
 function artifactSinceLastLooked(versions,remembered){
   if(!versions.length)return {remember:null,banner:null};
   var newest=versions[versions.length-1].n;
@@ -111,4 +111,13 @@ function artifactSinceLastLooked(versions,remembered){
   var from=stored?remembered:versions.filter(function(entry){return entry.n>remembered;})[0].n;
   if(from===newest)return {remember:newest,banner:null};
   return {remember:null,banner:{from:from,to:newest,count:newest-remembered,pruned:!stored}};
+}
+
+/* The remembered version only moves forward: every write is max(remembered, candidate).
+   Candidates: the newer version of any comparison the viewer opens, the newest stored version
+   when they dismiss the banner, and the version their own Save created. */
+function artifactRememberVersion(remembered,candidate){
+  function usable(value){return Number.isInteger(value) && value>=1;}
+  if(!usable(candidate))return usable(remembered)?remembered:null;
+  return usable(remembered)?Math.max(remembered,candidate):candidate;
 }

@@ -48,7 +48,17 @@ function initWorkbenchArtifactHistory(opts){
   var seenKey='flowview-artifact-seen:'+String(win.location && win.location.pathname || '');
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   function remembered(){try{var raw=win.localStorage.getItem(seenKey);return raw==null?null:Number(raw);}catch(ex){return null;}}
-  function remember(n){try{win.localStorage.setItem(seenKey,String(n));}catch(ex){}}
+  function write(n){try{win.localStorage.setItem(seenKey,String(n));}catch(ex){}}
+  var sinceBox=null;
+  function stored(){return artifactHistoryVersions(store.history()) || [];}
+  // Forward only (artifactRememberVersion), then the banner follows the new value.
+  function remember(candidate){
+    var before=remembered(),next=artifactRememberVersion(before,candidate);
+    if(next!=null && next!==before)write(next);
+    var since=artifactSinceLastLooked(stored(),remembered());
+    if(sinceBox){sinceBox.remove();sinceBox=null;}
+    if(since.banner)offerSince(since.banner);
+  }
 
   var open=el('button',{type:'button',id:'artifact-history-open',className:'bbtn',textContent:'History',title:'Saved versions of this diagram'});
   open.setAttribute('aria-controls','artifact-history');opts.bar.insertBefore(open,opts.bar.firstChild);
@@ -111,6 +121,7 @@ function initWorkbenchArtifactHistory(opts){
   function documentSide(text){return text==null?null:workbenchAgentReviewEngineSide(text,null,null,null);}
   function compare(pair){
     if(!pair)return;
+    remember(pair.to);
     var token=++compareRun;
     if(view){view.destroy();view=null;}host.replaceChildren();
     from.value=String(pair.from==null?pair.to:pair.from);to.value=String(pair.to);
@@ -143,26 +154,25 @@ function initWorkbenchArtifactHistory(opts){
   });
 
   function offerSince(banner){
-    var box=el('div',{id:'artifact-since',className:'artifact-draft-offer artifact-since'},opts.pop);box.setAttribute('role','status');
+    var box=sinceBox=el('div',{id:'artifact-since',className:'artifact-draft-offer artifact-since'},opts.pop);box.setAttribute('role','status');
     var text=banner.count===1?'1 change since you last looked.':banner.count+' changes since you last looked.';
     if(banner.pruned)text+=' Versions before '+banner.from+' were removed; showing the changes since version '+banner.from+'.';
     el('span',{textContent:text},box);
     var showChanges=el('button',{type:'button',className:'bbtn',textContent:'Show changes'},box);
     var dismiss=el('button',{type:'button',className:'bbtn',textContent:'Dismiss'},box);
-    showChanges.addEventListener('click',function(){remember(banner.to);box.remove();show({from:banner.from,to:banner.to});});
-    dismiss.addEventListener('click',function(){remember(banner.to);box.remove();});
+    showChanges.addEventListener('click',function(){show({from:banner.from,to:banner.to});});
+    dismiss.addEventListener('click',function(){var all=stored();if(all.length)remember(all[all.length-1].n);});
   }
-  // On load: remember the newest version on a first visit, or offer the newer ones.
-  store.load().then(function(history){
-    var since=artifactSinceLastLooked(artifactHistoryVersions(history),remembered());
-    if(since.remember)remember(since.remember);
-    if(since.banner)offerSince(since.banner);
+  // On load: a first visit remembers the newest version (never backwards); later visits offer the newer ones.
+  store.load().then(function(){
+    var since=artifactSinceLastLooked(stored(),remembered());
+    if(since.remember)remember(since.remember);else if(since.banner)offerSince(since.banner);
   },function(){});
   var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
   if(claude && typeof claude.use==='function')
     Promise.resolve().then(function(){return claude.use('user');}).then(function(found){user=found || null;if(!panel.hidden)store.load().then(renderList,function(){});},function(){});
   return {
     // This view saved: it has looked at its own version.
-    saved:function(history){var all=artifactHistoryVersions(history);if(all.length)remember(all[all.length-1].n);if(!panel.hidden)renderList(history);}
+    saved:function(history){var all=artifactHistoryVersions(history) || [];if(all.length)remember(all[all.length-1].n);if(!panel.hidden)renderList(history);}
   };
 }

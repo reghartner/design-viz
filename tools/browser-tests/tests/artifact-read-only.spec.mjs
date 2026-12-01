@@ -67,3 +67,24 @@ test('a browser draft of the saved version resumes only in the editor, never as 
   await expect(editor.locator('#docview .node[data-dv-node=sorter]')).toContainText('Renamed sorter');
   await expect(editor.locator('#artifact-save')).toBeEnabled();
 });
+
+/* Review (cycle 1): until the page has flowspec.json and decides on the read-only view, nothing
+   editable shows, however slow the response. */
+test('nothing editable shows while flowspec.json is still loading',async({page,server,audit})=>{
+  const url=server.origin+'/artifact/flowspec.json';
+  let release,requested;const held=new Promise(resolve=>{release=resolve;}),asked=new Promise(resolve=>{requested=resolve;});
+  await page.context().route(url,async route=>{requested();await held;await route.continue();});
+  const {editor}=await openArtifact(page,server,audit,{claude:{}});
+  await asked;
+  await expect(editor.locator('html')).not.toHaveClass(/workbench-booting/);
+  await expect(editor.locator('#workbench-workspace')).toBeHidden();
+  for(const id of ['diagram-add','editor-tab-inspect','editor-tab-json','undo-builder','open-page-preview','src'])await expect(editor.locator('#'+id),id).toBeHidden();
+  await expect(editor.locator('#artifact-reader')).toHaveCount(0);
+  release();
+  await expect(editor.locator('#artifact-reader-view .node[data-dv-node=inbox]')).toContainText('Artifact inbox');
+  await expect(editor.locator('#workbench-workspace')).toBeHidden();
+  // Edit still reveals the editor.
+  await editor.locator('#artifact-reader').getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(editor.locator('#workbench-workspace')).toBeVisible();
+  await expect(editor.locator('#diagram-add')).toBeVisible();
+});

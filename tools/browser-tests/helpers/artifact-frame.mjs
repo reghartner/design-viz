@@ -81,5 +81,10 @@ export function artifactHost(test){
   }
   return {openArtifact};
 }
+// #1456: the page opens read-only; an editor chooses Edit to open the Workbench editor.
+export async function editArtifact(editor){
+  await editor.locator('#artifact-reader').getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(editor.locator('#workbench-workspace')).toBeVisible();
+}
 export async function probe(frame){return frame.evaluate(()=>window.__artifactProbe);}
 export async function publishes(frame){return frame.evaluate(()=>JSON.parse(sessionStorage.getItem('artifact-stub-publishes') || '[]'));}

@@ -167,8 +167,10 @@ Backstage vendoring script build this page in another checkout and ship it
 beside a company's own library and catalog. Both combine with either config option.
 `--artifact` also writes `workbench/artifact.html`, the Workbench that Claude
 publishes as a claude.ai artifact with the diagram beside it as `flowspec.json`.
-On boot it opens that file as the saved baseline instead of showing Home, and
-reports a missing or invalid file in the page. Its sandboxed frame allows no file
+On boot every viewer gets a read-only view of that file instead of Home, and a
+missing or invalid file is reported in the page. **Edit** appears only when the
+artifact runtime can publish and the viewer can edit; it opens the editor with
+the file as the saved baseline. Its sandboxed frame allows no file
 pickers, downloads or dialogs, so this page hides the library, catalog,
 exports, working files and folders, local repositories and agent pairing. File
 import uses the file input and drag and drop. The normal Workbench page is unchanged.
@@ -188,8 +190,8 @@ The first Save, or any Save after Claude republished `flowspec.json`, first
 records the published file as its own version. Saves keep at most 100 copies and
 20 MB of copies and delete the oldest first. The call has no `ifMatch`, so it is
 compare-and-set on the whole version: when someone saved first it rejects
-`conflict`, and the page reopens on their version and offers the browser draft
-back. Viewers who cannot edit get no Save.
+`conflict`, and the page reopens on their version; Edit then offers the browser
+draft back. Viewers who cannot edit get no Edit and no Save.
 
 **History**, open to every viewer, lists the stored versions newest first:
 number, time, saver name (resolved from the stored id, "Someone" when it does

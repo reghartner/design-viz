@@ -1,16 +1,17 @@
 import {readFile} from 'node:fs/promises';
 import {test,expect} from '../helpers/test.mjs';
-import {artifactHost,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
+import {artifactHost,editArtifact,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
 
-/* #1448 Artifact Workbench host mode: the editor page opens the flowspec.json published beside
-   it inside the emulated claude.ai artifact frame (helpers/artifact-frame.mjs). */
+/* #1448 Artifact Workbench host mode: the page opens the flowspec.json published beside it
+   inside the emulated claude.ai artifact frame (helpers/artifact-frame.mjs). Since #1456 it opens
+   read-only; these editing contracts choose Edit first (editArtifact). */
 const {openArtifact}=artifactHost(test);
 
 test('the artifact editor opens flowspec.json from beside it in a sandboxed cross-origin frame and edits it',async({page,server,audit})=>{
-  const {editor,frame}=await openArtifact(page,server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   expect(await probe(frame),'the sandbox recorder ran in the editor frame').toEqual({calls:[],errors:[]});
   const canvas=editor.locator('#docview');
-  // Opened straight into the editor: the fixture's nodes, not Home.
+  // Edit opened the editor on the fixture's nodes, not Home.
   await expect(editor.locator('#workbench-workspace')).toBeVisible();
   await expect(editor.locator('#workbench-welcome')).toBeHidden();
   await expect(canvas.locator('.node[data-dv-node=inbox]')).toContainText('Artifact inbox');
@@ -59,7 +60,7 @@ for(const [label,serve,status] of [
    ends in "Download destination JSON", which the artifact frame cannot do. Only Local zoom is
    offered there. */
 test('extracting selected nodes offers only Local zoom in the artifact page, never a download',async({page,server,audit})=>{
-  const {editor,frame}=await openArtifact(page,server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   const canvas=editor.locator('#docview');
   await canvas.locator('.node[data-dv-node=inbox]').click();
   await canvas.locator('.node[data-dv-node=sorter]').click({modifiers:['Shift']});

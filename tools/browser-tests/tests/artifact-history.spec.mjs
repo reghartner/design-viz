@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {test,expect} from '../helpers/test.mjs';
-import {artifactHost,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
+import {artifactHost,editArtifact,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
 
 /* #1450 Artifact Workbench history: History lists the versions #1449 stores (history.json and
    versions/<n>.spec.json beside the page) newest first, and compares any two with the shared
@@ -53,7 +53,8 @@ async function closeHistory(editor){
 test('a read-only viewer lists the stored versions newest first and compares any two',async({page,server,audit})=>{
   const state=await stored();await serve(page,server,state);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false,profiles:{'user-ann':'Ann'}}});
-  await expect(editor.locator('#docview')).toContainText('Audit log');
+  // #1456: a read-only viewer reads the diagram; History works from that view.
+  await expect(editor.locator('#artifact-reader-view')).toContainText('Audit log');
   const panel=await openHistory(editor),rows=panel.locator('#artifact-history-list > li');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Version 5');await expect(rows.nth(0)).toContainText('Someone');
@@ -144,7 +145,8 @@ test('this viewer\'s Save is remembered, hides the pending banner, and nothing m
   await frameOf(page,server).evaluate(key=>localStorage.setItem(key,'4'),SEEN);
   await page.reload();
   const banner=editor.locator('#artifact-since');await expect(banner).toContainText('1 change since you last looked');
-  // Save version 6.
+  // Save version 6 (#1456: from the editor, which Edit opens).
+  await editArtifact(editor);await expect(banner).toContainText('1 change since you last looked');
   await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill('Cold archive');
   await editor.locator('.outline-item').filter({hasText:'Cold archive'}).click();await editor.locator('#outline-inspect').click();
   const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill('Deep archive');await name.press('Enter');

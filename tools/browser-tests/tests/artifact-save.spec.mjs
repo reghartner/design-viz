@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {test,expect} from '../helpers/test.mjs';
-import {artifactHost,probe,publishes,FIXTURE} from '../helpers/artifact-frame.mjs';
+import {artifactHost,editArtifact,probe,publishes,FIXTURE} from '../helpers/artifact-frame.mjs';
 
 /* #1449 Artifact Workbench: edits stay a draft until Save, and each Save stores a version with
    one artifact.publish(files) call: flowspec.json, versions/<n>.spec.json and history.json.
@@ -34,7 +34,7 @@ const history=call=>JSON.parse(content(call['history.json']));
 
 test('Save is offered only for unsaved edits, and the first Save of a fresh artifact stores versions 1 and 2',async({page,server,audit})=>{
   freshArtifact(server,audit);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   const published=await fixture(),button=editor.locator('#artifact-save'),status=editor.locator('#artifact-save-status');
   await expect(editor.locator('#docview')).toContainText('Sorting service');
   await expect(button).toBeVisible();await expect(button).toBeDisabled();
@@ -67,7 +67,7 @@ test('Save is offered only for unsaved edits, and the first Save of a fresh arti
 
 test('a Save on a diagram republished from outside the editor records that file first',async({page,server,audit})=>{
   const u=urls(server);await serve(page,u.history,stored([entry(4,10),entry(5,10)]));await serve(page,u.version(5),'{"older":"copy"}');
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{userId:'user-7'}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{userId:'user-7'}});await editArtifact(editor);
   await rename(editor,'Sorting service','Renamed sorter');await save(editor);
   await expect(editor.locator('#artifact-save-status')).toContainText('Saved version 7');
   const [call]=await publishes(frame);
@@ -79,7 +79,7 @@ test('a Save on a diagram republished from outside the editor records that file 
 test('Save prunes to 100 copies and to 20 MB of copies in the same publish, oldest first',async({page,server,audit})=>{
   const u=urls(server),published=await fixture();
   await serve(page,u.history,stored(Array.from({length:100},(_,i)=>entry(i+1,10))));await serve(page,u.version(100),published);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   await rename(editor,'Sorting service','Renamed sorter');await save(editor);
   await expect(editor.locator('#artifact-save-status')).toContainText('Saved version 101');
   const [call]=await publishes(frame);
@@ -91,7 +91,7 @@ test('Save prunes to 100 copies and to 20 MB of copies in the same publish, olde
 test('Save prunes version copies above 20 MB, oldest first',async({page,server,audit})=>{
   const u=urls(server),published=await fixture();
   await serve(page,u.history,stored([entry(1,9*MB),entry(2,9*MB),entry(3,2*MB)]));await serve(page,u.version(3),published);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   await rename(editor,'Sorting service','Renamed sorter');await save(editor);
   await expect(editor.locator('#artifact-save-status')).toContainText('Saved version 4');
   const [call]=await publishes(frame);
@@ -101,11 +101,15 @@ test('Save prunes version copies above 20 MB, oldest first',async({page,server,a
 
 test('a conflicting Save keeps the draft: the editor reopens on the newer version and offers the draft back',async({page,server,audit})=>{
   freshArtifact(server,audit);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'conflict',once:true}}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'conflict',once:true}}});await editArtifact(editor);
   await rename(editor,'Sorting service','Renamed sorter');const draft=await editor.locator('#src').inputValue();
   // Someone else's Save wins first: the shell reloads this view to their flowspec.json.
   const theirs=(await fixture()).replace('Cold archive','Their archive');await serve(page,urls(server).flowspec,theirs);
   await save(editor);
+  // The reload opens the read-only view of their version, never the draft; Edit opens the editor.
+  await expect(editor.locator('#artifact-reader-view')).toContainText('Their archive');
+  await expect(editor.locator('#artifact-reader-view')).not.toContainText('Renamed sorter');
+  await editArtifact(editor);
   await expect(editor.locator('#docview')).toContainText('Their archive');
   await expect(editor.locator('#docview')).not.toContainText('Renamed sorter');
   expect(await editor.locator('#src').inputValue(),'the newer version opens, the draft is not applied').toBe(theirs);
@@ -121,15 +125,17 @@ test('a conflicting Save keeps the draft: the editor reopens on the newer versio
 
 test('a viewer without write access has no Save control and is told saving is not available',async({page,server,audit})=>{
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
-  await expect(editor.locator('#artifact-readonly')).toContainText('Saving is not available to you');
-  await rename(editor,'Sorting service','Renamed sorter');
+  // #1456: such a viewer reads the diagram; there is no editor and no Edit.
+  const reader=editor.locator('#artifact-reader');await expect(reader).toHaveAttribute('data-access','read');
+  await expect(reader).toContainText('Read only');
+  await expect(editor.locator('#artifact-edit')).toHaveCount(0);await expect(editor.locator('#workbench-workspace')).toBeHidden();
   await expect(editor.locator('#artifact-save')).toHaveCount(0);
   expect(await publishes(frame)).toEqual([]);
 });
 
 test('a not_writer rejection removes Save and keeps the edit',async({page,server,audit})=>{
   freshArtifact(server,audit);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'not_writer'}}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'not_writer'}}});await editArtifact(editor);
   await rename(editor,'Sorting service','Renamed sorter');const draft=await editor.locator('#src').inputValue();
   await save(editor);
   await expect(editor.locator('#artifact-readonly')).toContainText('Saving is not available to you');
@@ -140,7 +146,8 @@ test('a not_writer rejection removes Save and keeps the edit',async({page,server
 
 test('without the artifact runtime the page offers no Save',async({page,server,audit})=>{
   const {editor}=await openArtifact(page,server,audit,{claude:{artifact:false}});
-  await expect(editor.locator('#docview')).toContainText('Sorting service');
-  await rename(editor,'Sorting service','Renamed sorter');
-  await expect(editor.locator('#artifact-save')).toHaveCount(0);
+  // #1456: read-only view only; no Edit, so no editor and no Save.
+  const reader=editor.locator('#artifact-reader');await expect(reader).toHaveAttribute('data-access','read');
+  await expect(editor.locator('#artifact-reader-view')).toContainText('Sorting service');
+  await expect(editor.locator('#artifact-edit')).toHaveCount(0);await expect(editor.locator('#artifact-save')).toHaveCount(0);
 });

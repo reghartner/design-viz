@@ -7,6 +7,9 @@ import {artifactHost,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
    rows offer "View this version". While an older version is shown a high-contrast banner under
    the bar says so and offers Back to latest; it cannot be dismissed or scrolled away, and Edit
    is not offered. A missing or invalid version file is reported and the latest diagram stays.
+   Latest is flowspec.json: when it is the newest stored copy that version is listed once, as
+   Latest; when Claude republished it without a Save, Latest is "not yet saved as a version" and
+   the newest stored version is listed (and marked not latest) on its own.
    Runs in the emulated claude.ai artifact frame (helpers/artifact-frame.mjs). Desktop only. */
 const {openArtifact}=artifactHost(test);
 const AT=n=>'2026-11-2'+n+'T09:00:00.000Z';
@@ -24,7 +27,8 @@ async function stored(){
 async function serve(page,server,state){
   const base=server.origin+'/artifact/',json=body=>({status:200,contentType:'application/json',body});
   await page.context().route(base+'history.json',route=>route.fulfill(json(JSON.stringify({version:1,versions:state.versions}))));
-  await page.context().route(base+'flowspec.json',route=>route.fulfill(json(state.copies[5])));
+  // flowspec.json is the newest stored copy unless Claude republished it (state.flowspec).
+  await page.context().route(base+'flowspec.json',route=>route.fulfill(json(state.flowspec || state.copies[5])));
   await page.context().route(base+'versions/*.spec.json',route=>{
     const n=Number(/versions\/(\d+)\.spec\.json$/.exec(route.request().url())[1]);
     return state.copies[n]?route.fulfill(json(state.copies[n])):route.fulfill({status:404,body:'missing'});
@@ -63,17 +67,37 @@ test('a read-only viewer picks an older version, sees it is not the latest, and 
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false,profiles:PROFILES}});
   const {picker,banner}=parts(editor);
   await expectLatest(editor);
+  // flowspec.json is the stored version 5: it is listed once, as Latest.
   const options=picker.locator('option');
-  await expect(options).toHaveCount(4);
-  await expect(options.nth(0)).toHaveText(/^Latest/);
-  await expect(options.nth(1)).toContainText('Version 5');await expect(options.nth(1)).toContainText('Someone');
-  await expect(options.nth(2)).toContainText('Version 4');await expect(options.nth(2)).toContainText('Ann');await expect(options.nth(2)).toContainText('Rename the sorter');
-  await expect(options.nth(3)).toContainText('Version 3');await expect(options.nth(3)).toContainText('Published outside the editor');
+  await expect(options).toHaveCount(3);
+  await expect(options.nth(0)).toHaveText(/^Latest · Version 5 · /);await expect(options.nth(0)).toContainText('Someone');
+  await expect(options.nth(1)).toContainText('Version 4');await expect(options.nth(1)).toContainText('Ann');await expect(options.nth(1)).toContainText('Rename the sorter');
+  await expect(options.nth(2)).toContainText('Version 3');await expect(options.nth(2)).toContainText('Published outside the editor');
   await picker.selectOption('4');
   await expectVersion4(editor);
   await banner.getByRole('button',{name:'Back to latest',exact:true}).click();
   await expectLatest(editor);
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+test('when flowspec.json was republished without a Save, Latest is not yet a version and stored version 5 is not the latest',async({page,server,audit})=>{
+  const state=await stored();
+  state.flowspec=state.copies[5].replace('Cold archive','Republished archive');
+  await serve(page,server,state);
+  const {editor}=await openArtifact(page,server,audit,{claude:{canEdit:false,profiles:PROFILES}});
+  const {view,picker,banner}=parts(editor),options=picker.locator('option');
+  await expect(view).toContainText('Republished archive');
+  await expect(options).toHaveCount(4);
+  await expect(options.nth(0)).toHaveText('Latest · not yet saved as a version');
+  await expect(options.nth(1)).toContainText('Version 5');await expect(options.nth(1)).toContainText('Someone');
+  await picker.selectOption('5');
+  await expect(view).toContainText('Cold archive');await expect(view).not.toContainText('Republished archive');
+  await expect(banner).toContainText('You are viewing version 5 of 5');
+  await expect(banner).toContainText('This is not the latest version.');
+  await expect(picker).toHaveAttribute('data-latest','false');
+  await banner.getByRole('button',{name:'Back to latest',exact:true}).click();
+  await expect(view).toContainText('Republished archive');await expect(banner).toBeHidden();
+  await expect(picker).toHaveValue('latest');
 });
 
 test('an editor gets no Edit while an older version is shown, and Edit again on Latest',async({page,server,audit})=>{

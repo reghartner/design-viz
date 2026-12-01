@@ -63,10 +63,21 @@ test('pruning keeps the version copies within 20 MB, oldest first, and never del
   const alone=plan({history:history(entry(1,2*MB)),published:'X',newest:'X',text:big,at:AT,limits:{publishBytes:64*MB}});
   assert.deepEqual(alone.history.versions.map(v=>v.n),[2]);assert.deepEqual(alone.deleted,[1]);
   assert.equal(alone.history.versions[0].bytes,21*MB);
-  // Within a single Save an outside version can be pruned again; it is then never written.
-  const outside=plan({history:null,published:big,newest:null,text:'Y',at:AT,limits:{publishBytes:64*MB}});
-  assert.deepEqual(outside.history.versions.map(v=>v.n),[2]);assert.deepEqual(outside.added,[2]);
-  assert.deepEqual(Object.keys(outside.files).sort(),['flowspec.json','history.json','versions/2.spec.json']);
+});
+
+test('the copies one Save adds are never pruned by that Save, even above 20 MB (review ruling)',()=>{
+  const big='x'.repeat(18*MB),huge='x'.repeat(21*MB),limits={publishBytes:64*MB};
+  // Older copies go first; the outside publish and the edit recorded by this Save both stay.
+  const out=plan({history:history(entry(1,5*MB)),published:big,newest:'old',text:'Y',at:AT,limits});
+  assert.deepEqual(out.history.versions.map(v=>[v.n,v.note]),[[2,'Published outside the editor'],[3,'']]);
+  assert.deepEqual(out.added,[2,3]);assert.deepEqual(out.deleted,[1]);
+  assert.deepEqual(out.files['versions/2.spec.json'],json(big));assert.equal(out.files['versions/1.spec.json'],null);
+  // When this Save's own copies alone exceed 20 MB they are kept anyway.
+  const alone=plan({history:null,published:huge,newest:null,text:'Y',at:AT,limits});
+  assert.deepEqual(alone.history.versions.map(v=>v.n),[1,2]);assert.deepEqual(alone.added,[1,2]);
+  assert.deepEqual(Object.keys(alone.files).sort(),['flowspec.json','history.json','versions/1.spec.json','versions/2.spec.json']);
+  // The size one publish accepts still refuses such a Save before anything is published.
+  assert.match(plan({history:null,published:huge,newest:null,text:'Y',at:AT}).error,/too large to save here/);
 });
 
 test('one publish never names more than 256 paths; the rest is pruned by later Saves',()=>{

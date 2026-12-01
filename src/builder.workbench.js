@@ -1933,7 +1933,7 @@ function initWorkbenchBuilder(opts){
     beforePreviewReplace:life.guard(beforePreviewReplace),previewRendered:life.guard(previewRendered),
     dropTicket:life.guard(dropTicket),
     isProjectOpen:session.isProjectOpen,
-    draft:session.draft,
+    draft:session.draft,draftBaseline:session.draftBaseline,
     draftInfo:function(){
       var initialDraft=session.draft();
       if (!initialDraft) return null;

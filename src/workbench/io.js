@@ -265,6 +265,7 @@ function createBuilderIO(opts){
   }
   function downloadTextFile(name,contents,mime){
     if(disposed)return;
+    if(browser.downloads===false)throw Error('Downloads are not available in this artifact.');
     var url=browser.objectUrl(contents,mime),a=document.createElement('a');
     urls.set(url,null);a.href=url;a.download=name;
     try{document.body.appendChild(a);a.click();}

@@ -28,6 +28,13 @@
    copy has its own startup concealment (workbenchPracticeSource), and its lessons measure
    controls during boot, so this rule leaves it alone. */
 html.workbench-booting:not([data-flowview-practice]) body{visibility:hidden;}
+/* #1448 claude.ai artifact (tools/build.py --artifact): its sandboxed frame has no file pickers,
+   downloads or local agent, so exports, working files and folders, local repositories and agent
+   pairing are not offered. */
+html[data-flowview-host="artifact"] :is(#workspace-export,#file-show-exports,#workbench-working-status,#working-file-open,#working-folder-open,#working-file-retry,#local-sources-select,#local-sources-refresh,#local-sources-site,#local-sources-status,#editor-tab-agent,#editor-agent,#welcome-agent,#welcome-new-agent,#welcome-agent-live,#workbench-draft-recovery-download,#welcome-recovery-confirm-download,.welcome-earlier-export,.story-brief-download){display:none!important;}
+.workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
+.workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}
+.workbench-artifact-error p{margin:0;white-space:pre-wrap;}
 /* The welcome surface has its own quiet palette; project skins remain in the editor. */
 body.welcome-active{background:#f7f8fc;margin:0;}
 .workbench-header{display:flex;align-items:center;justify-content:space-between;max-width:1676px;margin:auto;padding:21px 30px;border-bottom:1px solid var(--line);gap:20px;}

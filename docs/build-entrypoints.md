@@ -165,6 +165,13 @@ Default builds keep every entry. Both are explicit choices, never inferred from
 `workbench/diagrams.json` or `workbench/catalog.json`: packagers such as the
 Backstage vendoring script build this page in another checkout and ship it
 beside a company's own library and catalog. Both combine with either config option.
+`--artifact` also writes `workbench/artifact.html`, the Workbench that Claude
+publishes as a claude.ai artifact with the diagram beside it as `flowspec.json`.
+On boot it opens that file as the saved baseline instead of showing Home, and
+reports a missing or invalid file in the page. Its sandboxed frame allows no file
+pickers, downloads or dialogs, so this page hides the library, catalog,
+exports, working files and folders, local repositories and agent pairing. File
+import uses the file input and drag and drop. The normal Workbench page is unchanged.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

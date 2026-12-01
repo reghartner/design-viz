@@ -10,16 +10,6 @@
    (createArtifactVersionStore, workbench/artifact-history.js) for later Saves and History. */
 var ARTIFACT_SAVE_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
-function artifactChangeCounts(before,after){
-  if(typeof before!=='string')return null;
-  try{
-    var side=function(text){return {authored:normalize(JSON.parse(text)),resolved:normalize(JSON.parse(text)),ledger:null};};
-    var counts={added:0,removed:0,modified:0};
-    compareDocuments(side(before),side(after)).forEach(function(entry){if(counts[entry.status]!=null)counts[entry.status]++;});
-    return counts;
-  }catch(ex){return null;}
-}
-
 /* opts: {document, window, builder, store, published (the flowspec.json text this view loaded),
    saved(history) after each successful Save}. builder: the Workbench builder; its
    artifactDocument accessors read and mark the session. store: the shared version store. */

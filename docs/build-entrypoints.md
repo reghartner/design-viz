@@ -195,7 +195,9 @@ draft back. Viewers who cannot edit get no Edit and no Save.
 
 **History**, open to every viewer, lists the stored versions newest first:
 number, time, saver name (resolved from the stored id, "Someone" when it does
-not resolve), note and change counts. It also says how many older versions were
+not resolve), note and change counts. An entry written without counts (for
+example by an agent backfilling `history.json`) shows counts computed from the
+stored copies; viewing never writes `history.json`. It also says how many older versions were
 removed. Choosing a version compares it with the one before it in the shared
 compare view; any two versions can be compared. Each browser remembers the
 newest version it has looked at, and later offers "N changes since you last

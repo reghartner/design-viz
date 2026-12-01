@@ -272,6 +272,8 @@ var workbenchPractice=!!document.documentElement.dataset.flowviewPractice;
 var workbenchPristine=workbenchPractice?null:'<!doctype html>'+document.documentElement.outerHTML;
 var workbenchPracticeAgent=workbenchPractice?createWorkbenchPracticeAgent(WORKBENCH_ONBOARDING):null;
 if(!workbenchPractice)installWorkbenchTourKeyGuard(window);
+var workbenchArtifact=!workbenchPractice && workbenchArtifactHost(document);
+if(workbenchArtifact)document.documentElement.dataset.flowviewHost='artifact';
 var view = document.getElementById('docview');
 var src = document.getElementById('src');
 var msgs = document.getElementById('msgs');
@@ -467,9 +469,10 @@ if(workbenchPractice){
   initWorkbenchPractice({builder:workbenchBuilder,workspace:workspace,controller:workbenchPreview.controller,agent:workbenchPracticeAgent});
 }else{
 welcome=initWorkbenchWelcome({src:src,builder:workbenchBuilder,templates:WORKBENCH_TEMPLATES,canon:WORKBENCH_CANON,
-  workspace:workspace,skin:currentSkin,skipWelcome:new URLSearchParams(location.search).has('canon'),
+  workspace:workspace,skin:currentSkin,skipWelcome:workbenchArtifact || new URLSearchParams(location.search).has('canon'),
   demoLiveStatus:workbenchPreview.setDemoLiveStatus});
-canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location.hash),catalogChanged:function(){workbenchBuilder.refreshCatalog();},loadSpec:function(raw,topologyContext){
+// An artifact edits diagrams built on the hosted Workbench: no Canon library or catalog (#1447).
+if(!workbenchArtifact)canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location.hash),catalogChanged:function(){workbenchBuilder.refreshCatalog();},loadSpec:function(raw,topologyContext){
   loadingCanon=true;
   try{var result=workbenchBuilder.loadSpec(raw,null,topologyContext);if(result)welcome.canonicalLoaded();return result;}
   finally{loadingCanon=false;}
@@ -477,10 +480,34 @@ canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location
 
 initWorkbenchHumanGuide();
 initWorkbenchOnboarding({source:workbenchPristine,welcome:welcome});
+if(workbenchArtifact)openWorkbenchArtifact(workbenchBuilder,welcome);
+}
+
+/* #1448: an artifact page opens the diagram Claude published beside it as the saved baseline.
+   A browser draft of that same published diagram resumes instead; any other draft stays in
+   browser recovery. A file that cannot be opened is reported in the page, never a blank editor. */
+function openWorkbenchArtifact(builder,welcome){
+  var name='flowspec.json';
+  try{name=JSON.parse(document.getElementById('flowview-artifact-host').textContent).document || name;}catch(ex){}
+  function fail(reason){
+    document.getElementById('workbench-workspace').hidden=true;
+    var box=document.createElement('section'),heading=document.createElement('h1'),detail=document.createElement('p');
+    box.className='workbench-artifact-error';box.setAttribute('role','alert');
+    heading.textContent='This diagram could not be opened';
+    detail.textContent=name+' could not be opened: '+reason;
+    box.append(heading,detail);document.querySelector('.workbench-header').after(box);
+  }
+  fetch(name,{cache:'no-store'}).then(function(response){
+    if(!response.ok)throw Error('the server answered HTTP '+response.status+'.');
+    return response.text();
+  }).then(function(text){
+    if(!(builder.draft() && builder.draftBaseline()===text && builder.restoreDraft()))builder.loadText(text);
+    welcome.openWorkspace();
+  }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }
 
 // Opt-in hosting configuration is injected only by the AWS/mock packager.
 // Ordinary portable builds make no cloud requests and show no cloud controls.
-if(!workbenchPractice && document.getElementById('flowview-cloud-config')){
+if(!workbenchPractice && !workbenchArtifact && document.getElementById('flowview-cloud-config')){
   initFlowviewCloud({builder:workbenchBuilder,welcome:welcome,workspace:workspace});
 }

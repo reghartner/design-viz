@@ -17,13 +17,17 @@ export default async function prepare(){
   try{browser=await chromium.launch();console.log('Required Chromium: '+browser.version());}
   catch(error){throw new Error('Required Chromium could not launch. Run npm run install:browser --prefix tools/browser-tests (CI: playwright install --with-deps chromium).',{cause:error});}
   finally{if(browser)await browser.close();}
-  execFileSync('python3',[path.join(repo,'tools/build.py'),'--no-config'],{stdio:'inherit'});
+  execFileSync('python3',[path.join(repo,'tools/build.py'),'--no-config','--artifact'],{stdio:'inherit'});
   execFileSync(process.execPath,[path.join(repo,'apps/backstage/build-viewer.mjs')],{stdio:'inherit'});
   const output=await mkdtemp(path.join(tmpdir(),'flowview-browser-'));
   process.env.FLOWVIEW_BROWSER_ROOT=output;
   try {
     await cp(path.join(repo,'workbench/flowspec.html'),path.join(output,'workbench.html'));
     await cp(path.join(repo,'workbench/status-colors.html'),path.join(output,'status-colors.html'));
+    // #1448: a claude.ai artifact publishes the editor page with flowspec.json beside it.
+    await mkdir(path.join(output,'artifact'));
+    await cp(path.join(repo,'workbench/artifact.html'),path.join(output,'artifact/index.html'));
+    await cp(fixture('artifact-flowspec.json'),path.join(output,'artifact/flowspec.json'));
     await mkdir(path.join(output,'template'));
     await cp(path.join(repo,'template/flowview.html'),path.join(output,'template/flowview.html'));
     await prepareLanding(repo,output);

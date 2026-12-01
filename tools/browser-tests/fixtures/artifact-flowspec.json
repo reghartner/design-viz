@@ -1,0 +1,28 @@
+{
+  "page": {
+    "title": "Artifact fixture",
+    "blocks": [
+      {
+        "heading": "Inbox flow",
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "inbox": {"title": "Artifact inbox"},
+            "sorter": {"title": "Sorting service"},
+            "archive": {"title": "Cold archive"}
+          },
+          "rows": [["inbox", "sorter", "archive"]],
+          "edges": [
+            {"from": "inbox", "to": "sorter", "kind": "https"},
+            {"from": "sorter", "to": "archive", "kind": "int"}
+          ],
+          "steps": [
+            {"id": "arrive", "edge": "inbox->sorter", "text": "Mail arrives"},
+            {"id": "file", "edge": "sorter->archive", "text": "Filed away"}
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -298,7 +298,7 @@ function initWorkbenchWelcome(opts){
       var button=document.createElement('button');button.type='button';button.className='welcome-button';
       button.textContent=name+' · '+new Date(entry.at).toLocaleString();
       button.addEventListener('click',function(){try{if(builder.restoreEarlierDraft(entry))enterEditor();}catch(ex){recoveryError(ex);}});
-      var exportButton=textButton('Export',name),deleteButton=textButton('Delete',name);
+      var exportButton=textButton('Export',name),deleteButton=textButton('Delete',name);exportButton.classList.add('welcome-earlier-export');
       exportButton.addEventListener('click',function(){
         try{builder.recovery.exportEarlierDraft(entry);}
         catch(ex){recoveryError('The earlier draft could not be exported: '+(ex.message || ex));}

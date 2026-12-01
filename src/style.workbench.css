@@ -66,13 +66,24 @@ html[data-flowview-host="artifact"] :is(#workspace-export,#file-show-exports,#wo
 body.artifact-reading .workbench-header{display:none;}
 /* The bar stays above the viewer's own fixed chrome (document navigation 100, contents 103-104,
    full-window canvas 80), like the Canon reader's header (110); its height offsets that chrome. */
-.artifact-reader-bar{position:sticky;top:0;z-index:110;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d7dbe6);}
+.artifact-reader-top{position:sticky;top:0;z-index:110;}
+.artifact-reader-bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d7dbe6);}
 .artifact-reader-title{flex:1;min-width:0;margin:0;font:600 18px 'Sora',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .artifact-reader-actions{display:flex;align-items:center;gap:8px;}
 .artifact-history-group{position:relative;display:inline-flex;align-items:center;}
 /* A claude.ai artifact frame never receives the URL #fragment, so the viewer's copy-link chips
    (embed, step, tab, contract) cannot work in the read-only view. */
 #artifact-reader-view .copychip{display:none!important;}
+/* #1458 an older version is shown: a full-width, high-contrast banner under the bar (in the same
+   sticky top, so it never scrolls away) and a picker marked as not the latest. */
+.artifact-version-picker{max-width:340px;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;background:#fff;color:#1d2433;font:inherit;font-size:13px;}
+.artifact-version-picker[data-latest="false"]{border:2px solid #9a3412;background:#fff1e6;color:#7c2d12;font-weight:700;}
+.artifact-version-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 16px;background:#9a3412;color:#fff;font-size:14px;font-weight:600;}
+.artifact-version-banner[hidden],.artifact-version-error[hidden]{display:none;}
+.artifact-version-back{flex:none;padding:6px 12px;border:0;border-radius:6px;background:#fff;color:#7c2d12;font:inherit;font-weight:700;cursor:pointer;}
+.artifact-reader-notices .artifact-save-pop{position:static;align-items:stretch;gap:0;}
+.artifact-reader-notices .artifact-draft-offer{width:auto;border-width:0 0 1px;border-radius:0;padding:8px 16px;}
+.artifact-version-error{margin:0;padding:8px 16px;background:#fef3c7;color:#78350f;border-bottom:1px solid #f0c36d;font-size:13px;}
 .workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
 .workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}
 .workbench-artifact-error p{margin:0;white-space:pre-wrap;}

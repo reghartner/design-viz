@@ -201,6 +201,14 @@ compare view; any two versions can be compared. Each browser remembers the
 newest version it has looked at, and later offers "N changes since you last
 looked" until the viewer opens or dismisses it.
 
+The read-only view's **Version** picker, and **View this version** in History,
+open any stored version on its own. Latest is `flowspec.json`: when it is the
+newest stored version it is listed once, as Latest; after a republish without a
+Save it is "not yet saved as a version". While an older version is shown, a
+high-contrast banner under the bar says which version it is and that it is not
+the latest, and offers **Back to latest**. Edit is not offered then. A missing or
+invalid version file is reported, and the latest diagram stays.
+
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two
 fresh builds byte for byte, including declarations, licenses, HTML and the backend.

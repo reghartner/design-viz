@@ -3669,7 +3669,9 @@ function renderExtractionPreview(multiSel){
     }
     var title=field('Domain title','New domain');
     var mode=document.createElement('select');mode.className='fctl';
-    [['local','Local zoom'],['external','Separate document']].forEach(function(choice){
+    // #1448: a claude.ai artifact cannot download the separate destination, so it offers Local zoom only.
+    var separate=!(typeof workbenchArtifactHost==='function' && workbenchArtifactHost(document));
+    [['local','Local zoom']].concat(separate?[['external','Separate document']]:[]).forEach(function(choice){
       var option=document.createElement('option');option.value=choice[0];option.textContent=choice[1];mode.appendChild(option);
     });
     mode.value='local';form.appendChild(frow('Destination',mode));listen(mode,'change',updatePreview);

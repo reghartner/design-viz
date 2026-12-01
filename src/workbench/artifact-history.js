@@ -83,10 +83,19 @@ function initWorkbenchArtifactHistory(opts){
   var compareStatus=el('p',{id:'artifact-compare-status',className:'artifact-history-note'},main);compareStatus.setAttribute('role','status');
   var host=el('div',{id:'artifact-compare',className:'artifact-compare'},main);
 
+  var viewer=null,claude=null;try{claude=win.claude;}catch(ex){claude=null;}
+  // Names resolve once the user capability has answered (null: none; every saver is "Someone").
+  var userReady=claude && typeof claude.use==='function'?
+    Promise.resolve().then(function(){return claude.use('user');}).then(function(found){user=found || null;},function(){}):Promise.resolve();
   function names(ids){
-    if(!ids.length || !user || typeof user.profiles!=='function')return Promise.resolve({});
-    return Promise.resolve().then(function(){return user.profiles(ids);}).then(function(found){return found || {};},function(){return {};});
+    return userReady.then(function(){
+      if(!ids.length || !user || typeof user.profiles!=='function')return {};
+      return Promise.resolve().then(function(){return user.profiles(ids);}).then(function(found){return found || {};},function(){return {};});
+    });
   }
+  function savers(rows){return rows.map(function(entry){return entry.by;}).filter(function(id,i,all){return typeof id==='string' && id && all.indexOf(id)===i;});}
+  // Who saved a version: a name, "Someone" when it does not resolve, or an outside publish.
+  function who(entry,profiles){return entry.by?(profiles[entry.by] && profiles[entry.by].name || 'Someone'):ARTIFACT_OUTSIDE_NOTE;}
   function counts(changes){
     if(!changes || typeof changes!=='object')return '';
     return [['added','added'],['removed','removed'],['modified','changed']].filter(function(pair){return changes[pair[0]]>0;})
@@ -104,19 +113,23 @@ function initWorkbenchArtifactHistory(opts){
       [from,to].forEach(function(select){el('option',{value:String(entry.n),textContent:'Version '+entry.n},select);});
     });
     if(versions.length){to.value=String(versions[versions.length-1].n);from.value=String(versions[Math.max(0,versions.length-2)].n);}
-    var ids=shown.rows.map(function(entry){return entry.by;}).filter(function(id,i,all){return typeof id==='string' && id && all.indexOf(id)===i;});
-    names(ids).then(function(profiles){
+    names(savers(shown.rows)).then(function(profiles){
       if(token!==listRun)return;
       shown.rows.forEach(function(entry){
         var item=el('li',{},list),button=el('button',{type:'button',className:'artifact-history-row'},item);
         button.dataset.version=String(entry.n);
         el('strong',{textContent:'Version '+entry.n},button);
         el('span',{className:'artifact-history-when',textContent:when(entry.at)},button);
-        var who=entry.by?(profiles[entry.by] && profiles[entry.by].name || 'Someone'):ARTIFACT_OUTSIDE_NOTE;
-        el('span',{className:'artifact-history-who',textContent:who},button);
-        if(entry.note && entry.note!==who)el('span',{className:'artifact-history-text',textContent:entry.note},button);
+        var saver=who(entry,profiles);
+        el('span',{className:'artifact-history-who',textContent:saver},button);
+        if(entry.note && entry.note!==saver)el('span',{className:'artifact-history-text',textContent:entry.note},button);
         var changed=counts(entry.changes);if(changed)el('span',{className:'artifact-history-counts',textContent:changed},button);
         button.addEventListener('click',function(){compare(artifactComparePair(versions,entry.n));});
+        // #1458: the read-only view opens a version on its own (not offered in the editor).
+        if(viewer){
+          var viewButton=el('button',{type:'button',className:'bbtn artifact-history-view',textContent:'View this version'},item);
+          viewButton.addEventListener('click',function(){var choose=viewer;hide();choose(entry.n);});
+        }
       });
     });
   }
@@ -171,11 +184,19 @@ function initWorkbenchArtifactHistory(opts){
     var since=artifactSinceLastLooked(stored(),remembered());
     if(since.remember)remember(since.remember);else if(since.banner)offerSince(since.banner);
   },function(){});
-  var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
-  if(claude && typeof claude.use==='function')
-    Promise.resolve().then(function(){return claude.use('user');}).then(function(found){user=found || null;if(!panel.hidden)store.load().then(renderList,function(){});},function(){});
   return {
     mount:function(host){host.insertBefore(group,host.firstChild);},
+    /* #1458 read-only view: the stored versions (oldest first) with saver names, a version's copy,
+       how to describe it, and the callback History rows use to view a version (null: none). */
+    versions:function(){
+      return store.load().then(function(history){
+        var all=artifactHistoryVersions(history) || [];
+        return names(savers(all)).then(function(profiles){return {versions:all,profiles:profiles};});
+      });
+    },
+    copy:function(n){return store.copy(n);},
+    describe:function(entry,profiles){return {when:when(entry.at),who:who(entry,profiles)};},
+    setViewer:function(fn){viewer=fn || null;},
     // This view saved: it has looked at its own version.
     saved:function(history){var all=artifactHistoryVersions(history) || [];if(all.length)remember(all[all.length-1].n);if(!panel.hidden)renderList(history);}
   };

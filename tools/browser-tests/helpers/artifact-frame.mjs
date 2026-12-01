@@ -29,7 +29,7 @@ function recordSandboxCalls(){
 }
 
 /* A stub of the claude.ai runtime (contract 0.2.99) in the editor frame: use('artifact') and
-   use('user') resolve after the first run, as the shell's do. publish(files) records each call in
+   use('user') (with profiles for names) resolve after the first run, as the shell's do. publish(files) records each call in
    sessionStorage (it survives the reload a conflict causes) and can reject with a code; on
    conflict it reloads the frame, as the shell reloads every view to the winning version. */
 function stubClaude(config){
@@ -44,8 +44,11 @@ function stubClaude(config){
     return Promise.reject({code:reject,message:'stub '+reject});
   }});
   const id=config.userId===undefined?'user-1':config.userId;
+  // profiles(ids): config.profiles maps an id to its display name; other ids resolve to name "".
+  const names=config.profiles || {};
   const user=Object.freeze({canEdit:()=>Promise.resolve(config.canEdit!==false),isOwner:()=>Promise.resolve(false),
-    can:()=>Promise.resolve(null),id:()=>Promise.resolve(id),me:()=>Promise.resolve({id,name:'',email:null,canEdit:config.canEdit!==false})});
+    can:()=>Promise.resolve(null),id:()=>Promise.resolve(id),me:()=>Promise.resolve({id,name:'',email:null,canEdit:config.canEdit!==false}),
+    profiles:ids=>Promise.resolve(Object.fromEntries(ids.map(one=>[one,{id:one,name:names[one] || '',isMe:one===id}])))});
   window.claude=Object.freeze({use:name=>new Promise(resolve=>setTimeout(()=>resolve(
     name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:null),0))});
 }
@@ -66,6 +69,8 @@ export function artifactHost(test){
       '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>';
     // The audit aborts other origins; this one exact page goes through to the host server.
     await audit.mockExternal(url,route=>route.continue());
+    // The editor reads history.json at load (#1450); a freshly published artifact has none.
+    const history=server.origin+'/artifact/history.json';audit.allowStatus(404,value=>value===history);
     await page.addInitScript(recordSandboxCalls);
     if(claude)await page.addInitScript(stubClaude,claude);
     await page.goto(url);

@@ -1,57 +1,10 @@
 import {readFile} from 'node:fs/promises';
-import {createServer} from 'node:http';
 import {test,expect} from '../helpers/test.mjs';
+import {artifactHost,probe,FIXTURE} from '../helpers/artifact-frame.mjs';
 
-/* #1448 Artifact Workbench host mode. Claude publishes the artifact editor page as
-   artifact/index.html with the diagram beside it as artifact/flowspec.json. claude.ai shows
-   that page in a cross-origin frame (measured 2026-11-30, epic #1447) whose sandbox has no
-   allow-modals or allow-downloads: alert/confirm/prompt are ignored and the File System
-   Access pickers throw "Cross origin sub frames aren't allowed to show a file picker".
-   This host page reproduces that frame on a second, cross-site origin: a real loopback server
-   at localhost, while the editor is served from 127.0.0.1. Both are local addresses, so
-   Chromium's Local Network Access checks allow the frame, as they do for a public claude.ai
-   page framing a public artifact origin. The editor frame records every dialog, picker and
-   download-anchor call; none may happen. Desktop only. */
-const SANDBOX='allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups';
-const FIXTURE=new URL('../fixtures/artifact-flowspec.json',import.meta.url);
-
-function recordSandboxCalls(){
-  if(!/\/artifact\/index\.html$/.test(location.pathname))return;
-  const probe=window.__artifactProbe={calls:[],errors:[]};
-  for(const [name,result] of [['alert',undefined],['confirm',false],['prompt',null]])
-    window[name]=function(){probe.calls.push(name);return result;};
-  // The real frame keeps these functions; calling one fails. The editor must not call them.
-  for(const name of ['showOpenFilePicker','showDirectoryPicker','showSaveFilePicker'])
-    window[name]=function(){probe.calls.push(name);return Promise.reject(new DOMException('Cross origin sub frames aren\'t allowed to show a file picker.','SecurityError'));};
-  const click=HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click=function(){if(this.hasAttribute('download')){probe.calls.push('download '+this.download);return;}return click.call(this);};
-  window.addEventListener('error',event=>probe.errors.push(String(event.message)));
-  window.addEventListener('unhandledrejection',event=>probe.errors.push(String(event.reason && event.reason.message || event.reason)));
-}
-
-let hostPage='',host;
-test.beforeAll(async()=>{
-  // Unspecified address: dual-stack, so localhost reaches it over ::1 or 127.0.0.1.
-  host=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end(hostPage);});
-  await new Promise(resolve=>host.listen(0,resolve));
-});
-test.afterAll(async()=>{if(host)await new Promise(resolve=>host.close(resolve));});
-
-async function openArtifact(page,server,audit){
-  const url='http://localhost:'+host.address().port+'/claude-frame.html';
-  hostPage='<!doctype html><meta charset="utf-8"><title>Artifact host</title>'+
-    '<style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>'+
-    '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>';
-  // The audit aborts other origins; this one exact page goes through to the host server.
-  await audit.mockExternal(url,route=>route.continue());
-  await page.addInitScript(recordSandboxCalls);
-  await page.goto(url);
-  const frame=page.frame({url:server.origin+'/artifact/index.html'});
-  expect(frame,'the editor frame loaded from the page origin').not.toBeNull();
-  expect(new URL(page.url()).origin).not.toBe(server.origin);
-  return {editor:page.frameLocator('iframe'),frame};
-}
-async function probe(frame){return frame.evaluate(()=>window.__artifactProbe);}
+/* #1448 Artifact Workbench host mode: the editor page opens the flowspec.json published beside
+   it inside the emulated claude.ai artifact frame (helpers/artifact-frame.mjs). */
+const {openArtifact}=artifactHost(test);
 
 test('the artifact editor opens flowspec.json from beside it in a sandboxed cross-origin frame and edits it',async({page,server,audit})=>{
   const {editor,frame}=await openArtifact(page,server,audit);

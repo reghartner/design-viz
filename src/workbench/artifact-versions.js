@@ -79,3 +79,45 @@ function planArtifactSave(input){
   if(size>limits.publishBytes)return {error:'This diagram is too large to save here: one save would be '+Math.ceil(size/1048576)+' MB, above the '+Math.floor(limits.publishBytes/1048576)+' MB a save accepts.'};
   return {files:files,history:history,number:last,added:added,deleted:deleted};
 }
+
+/* #1450 History. Rows newest first; removed counts the pruned versions older than the oldest
+   stored copy (numbers start at 1). null for a history this editor did not write. */
+function artifactHistoryRows(history){
+  var versions=artifactHistoryVersions(history);
+  if(!versions)return null;
+  return {rows:versions.slice().reverse(),removed:versions.length?versions[0].n-1:0};
+}
+
+/* Choosing version a compares it with the stored version before it (null: none stored);
+   choosing a and b compares the older with the newer. null for a version not stored. */
+function artifactComparePair(versions,a,b){
+  var numbers=versions.map(function(entry){return entry.n;}),at=numbers.indexOf(a);
+  if(at<0)return null;
+  if(b===undefined)return {from:at>0?numbers[at-1]:null,to:a};
+  if(numbers.indexOf(b)<0 || a===b)return null;
+  return {from:Math.min(a,b),to:Math.max(a,b)};
+}
+
+/* "N changes since you last looked". remembered: the newest version number this browser has
+   looked at, or null. First visits (and unusable values) only remember the newest; a later
+   visit offers the newer versions, from the oldest stored one when the remembered version
+   was pruned. The caller writes through artifactRememberVersion and recomputes. */
+function artifactSinceLastLooked(versions,remembered){
+  if(!versions.length)return {remember:null,banner:null};
+  var newest=versions[versions.length-1].n;
+  if(!Number.isInteger(remembered) || remembered<1 || remembered>newest)return {remember:newest,banner:null};
+  if(remembered===newest)return {remember:null,banner:null};
+  var stored=versions.some(function(entry){return entry.n===remembered;});
+  var from=stored?remembered:versions.filter(function(entry){return entry.n>remembered;})[0].n;
+  if(from===newest)return {remember:newest,banner:null};
+  return {remember:null,banner:{from:from,to:newest,count:newest-remembered,pruned:!stored}};
+}
+
+/* The remembered version only moves forward: every write is max(remembered, candidate).
+   Candidates: the newer version of any comparison the viewer opens, the newest stored version
+   when they dismiss the banner, and the version their own Save created. */
+function artifactRememberVersion(remembered,candidate){
+  function usable(value){return Number.isInteger(value) && value>=1;}
+  if(!usable(candidate))return usable(remembered)?remembered:null;
+  return usable(remembered)?Math.max(remembered,candidate):candidate;
+}

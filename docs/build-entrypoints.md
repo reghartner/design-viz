@@ -175,7 +175,8 @@ import uses the file input and drag and drop. The normal Workbench page is uncha
 
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
-`{"artifact": {}, "user": {}}`. Edits stay a browser draft until **Save**. Each
+`{"artifact": {}, "user": {"scopes": ["profile"]}}` (the profile scope lets
+History show savers' names). Edits stay a browser draft until **Save**. Each
 Save is one `artifact.publish(files)` call that writes these files:
 
 - `flowspec.json`;
@@ -189,6 +190,14 @@ records the published file as its own version. Saves keep at most 100 copies and
 compare-and-set on the whole version: when someone saved first it rejects
 `conflict`, and the page reopens on their version and offers the browser draft
 back. Viewers who cannot edit get no Save.
+
+**History**, open to every viewer, lists the stored versions newest first:
+number, time, saver name (resolved from the stored id, "Someone" when it does
+not resolve), note and change counts. It also says how many older versions were
+removed. Choosing a version compares it with the one before it in the shared
+compare view; any two versions can be compared. Each browser remembers the
+newest version it has looked at, and later offers "N changes since you last
+looked" until the viewer opens or dismisses it.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

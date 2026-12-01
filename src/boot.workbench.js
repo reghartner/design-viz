@@ -508,7 +508,12 @@ function openWorkbenchArtifact(builder,welcome){
       builder.loadText(text);
     }
     welcome.openWorkspace();
-    workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,published:text});
+    // #1450: one version store for Save and History; History is open to every viewer.
+    var versionStore=createArtifactVersionStore(window),history=null;
+    workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,store:versionStore,published:text,
+      saved:function(next){if(history)history.saved(next);}});
+    history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,bar:workbenchArtifactSave.bar,pop:workbenchArtifactSave.pop,
+      skin:function(){return currentSkin(workbenchPreview.page());}});
     if(earlier)workbenchArtifactSave.offerDraft(earlier);
   }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }

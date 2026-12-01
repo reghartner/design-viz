@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
 import {test,expect} from '../helpers/test.mjs';
 
 /* #1448 Artifact Workbench host mode. Claude publishes the artifact editor page as
@@ -6,9 +7,11 @@ import {test,expect} from '../helpers/test.mjs';
    that page in a cross-origin frame (measured 2026-11-30, epic #1447) whose sandbox has no
    allow-modals or allow-downloads: alert/confirm/prompt are ignored and the File System
    Access pickers throw "Cross origin sub frames aren't allowed to show a file picker".
-   This host page reproduces that frame on a second origin. The editor frame records every
-   dialog, picker and download-anchor call; none may happen. Desktop only. */
-const HOST='http://artifact-host.test/claude-frame.html';
+   This host page reproduces that frame on a second, cross-site origin: a real loopback server
+   at localhost, while the editor is served from 127.0.0.1. Both are local addresses, so
+   Chromium's Local Network Access checks allow the frame, as they do for a public claude.ai
+   page framing a public artifact origin. The editor frame records every dialog, picker and
+   download-anchor call; none may happen. Desktop only. */
 const SANDBOX='allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups';
 const FIXTURE=new URL('../fixtures/artifact-flowspec.json',import.meta.url);
 
@@ -26,13 +29,23 @@ function recordSandboxCalls(){
   window.addEventListener('unhandledrejection',event=>probe.errors.push(String(event.reason && event.reason.message || event.reason)));
 }
 
+let hostPage='',host;
+test.beforeAll(async()=>{
+  // Unspecified address: dual-stack, so localhost reaches it over ::1 or 127.0.0.1.
+  host=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end(hostPage);});
+  await new Promise(resolve=>host.listen(0,resolve));
+});
+test.afterAll(async()=>{if(host)await new Promise(resolve=>host.close(resolve));});
+
 async function openArtifact(page,server,audit){
-  await audit.mockExternal(HOST,route=>route.fulfill({contentType:'text/html',body:
-    '<!doctype html><meta charset="utf-8"><title>Artifact host</title>'+
+  const url='http://localhost:'+host.address().port+'/claude-frame.html';
+  hostPage='<!doctype html><meta charset="utf-8"><title>Artifact host</title>'+
     '<style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>'+
-    '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>'}));
+    '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>';
+  // The audit aborts other origins; this one exact page goes through to the host server.
+  await audit.mockExternal(url,route=>route.continue());
   await page.addInitScript(recordSandboxCalls);
-  await page.goto(HOST);
+  await page.goto(url);
   const frame=page.frame({url:server.origin+'/artifact/index.html'});
   expect(frame,'the editor frame loaded from the page origin').not.toBeNull();
   expect(new URL(page.url()).origin).not.toBe(server.origin);

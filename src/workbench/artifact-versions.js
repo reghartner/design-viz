@@ -9,8 +9,9 @@
    A diagram also reaches its artifact when Claude publishes flowspec.json from outside the
    editor. So when there is no history yet, or the flowspec.json this view loaded differs from
    the newest stored copy, that file is recorded first as its own version, then the edit.
-   Pruning keeps at most 100 copies and 20 MB of copies, oldest first, never the newest; one
-   publish stays within 256 paths and under the size one save accepts. */
+   Pruning keeps at most 100 copies and 20 MB of copies, oldest first. It never prunes the
+   copies this Save adds, even when they alone exceed 20 MB; the size one publish accepts still
+   refuses an oversize Save. One publish stays within 256 paths. */
 var ARTIFACT_VERSION_LIMITS={copies:100,bytes:20*1024*1024,paths:256,publishBytes:15*1024*1024};
 var ARTIFACT_OUTSIDE_NOTE='Published outside the editor';
 
@@ -62,12 +63,14 @@ function planArtifactSave(input){
   record(input.text,{at:input.at,by:input.by || null,note:typeof input.note==='string'?input.note.trim():'',changes:changes.edit || null});
   var total=versions.reduce(function(sum,entry){return sum+entry.bytes;},0);
   function paths(){return Object.keys(files).length+2;}
-  while(versions.length>1 && (versions.length>limits.copies || total>limits.bytes)){
-    var oldest=versions[0],path=artifactVersionPath(oldest.n),fresh=added.indexOf(oldest.n)>=0;
-    if(!fresh && paths()>=limits.paths)break; // The rest is pruned by a later Save.
-    versions.shift();total-=oldest.bytes;
-    if(fresh){delete files[path];added.splice(added.indexOf(oldest.n),1);}
-    else{files[path]=null;deleted.push(oldest.n);}
+  // Only copies older than this Save are pruned: the ones it adds are always at the end.
+  while(versions.length>added.length && (versions.length>limits.copies || total>limits.bytes)){
+    // The platform's 256 paths per publish outrank the caps. A history needing more deletions
+    // than fit (this editor never writes one) loses what fits now; later Saves finish pruning.
+    // Refusing instead would block saving.
+    if(paths()>=limits.paths)break;
+    var oldest=versions.shift();total-=oldest.bytes;
+    files[artifactVersionPath(oldest.n)]=null;deleted.push(oldest.n);
   }
   var history={version:1,versions:versions};
   files['flowspec.json']={content:input.text,contentType:'application/json'};

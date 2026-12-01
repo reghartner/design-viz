@@ -173,6 +173,23 @@ pickers, downloads or dialogs, so this page hides the library, catalog,
 exports, working files and folders, local repositories and agent pairing. File
 import uses the file input and drag and drop. The normal Workbench page is unchanged.
 
+To publish one, Claude publishes `workbench/artifact.html` as the page, with the
+diagram as the supporting file `flowspec.json`, and declares the capabilities
+`{"artifact": {}, "user": {}}`. Edits stay a browser draft until **Save**. Each
+Save is one `artifact.publish(files)` call that writes these files:
+
+- `flowspec.json`;
+- `versions/<n>.spec.json`, a full copy of version n;
+- `history.json`, one entry per stored version with its number, time, saver
+  user id, note, change counts and size.
+
+The first Save, or any Save after Claude republished `flowspec.json`, first
+records the published file as its own version. Saves keep at most 100 copies and
+20 MB of copies and delete the oldest first. The call has no `ifMatch`, so it is
+compare-and-set on the whole version: when someone saved first it rejects
+`conflict`, and the page reopens on their version and offers the browser draft
+back. Viewers who cannot edit get no Save.
+
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two
 fresh builds byte for byte, including declarations, licenses, HTML and the backend.

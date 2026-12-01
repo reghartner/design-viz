@@ -272,7 +272,7 @@ var workbenchPractice=!!document.documentElement.dataset.flowviewPractice;
 var workbenchPristine=workbenchPractice?null:'<!doctype html>'+document.documentElement.outerHTML;
 var workbenchPracticeAgent=workbenchPractice?createWorkbenchPracticeAgent(WORKBENCH_ONBOARDING):null;
 if(!workbenchPractice)installWorkbenchTourKeyGuard(window);
-var workbenchArtifact=!workbenchPractice && workbenchArtifactHost(document);
+var workbenchArtifact=!workbenchPractice && workbenchArtifactHost(document),workbenchArtifactSave=null;
 if(workbenchArtifact)document.documentElement.dataset.flowviewHost='artifact';
 var view = document.getElementById('docview');
 var src = document.getElementById('src');
@@ -283,7 +283,7 @@ var workbenchPreview=createWorkbenchPreviewController({view:view,skin:currentSki
   present:function(skin){setSkinButtons(skin);applySkinClasses(document.body,view,skin);},
   arrangementSection:function(request,next,previous){return workbenchBuilder?workbenchBuilder.arrangementSection(request,next,previous):null;},
   beforeReplace:function(request){if(workspace)workspace.canvas.capture();if(workbenchBuilder)workbenchBuilder.beforePreviewReplace(request);},
-  completed:function(outcome){if(workspace)workspace.canvas.rendered(outcome);if(workbenchBuilder)workbenchBuilder.previewRendered(outcome);
+  completed:function(outcome){if(workspace)workspace.canvas.rendered(outcome);if(workbenchBuilder)workbenchBuilder.previewRendered(outcome);if(workbenchArtifactSave)workbenchArtifactSave.refresh();
     // An edit can add or remove tickets: the snapshot status line follows every render.
     if(outcome && outcome.ok && workbenchPreview && workbenchPreview.liveSnapshot())describeLiveSnapshot(workbenchPreview.liveSnapshotState());},
   liveSnapshotChanged:function(state){describeLiveSnapshot(state);},
@@ -484,8 +484,9 @@ if(workbenchArtifact)openWorkbenchArtifact(workbenchBuilder,welcome);
 }
 
 /* #1448: an artifact page opens the diagram Claude published beside it as the saved baseline.
-   A browser draft of that same published diagram resumes instead; any other draft stays in
-   browser recovery. A file that cannot be opened is reported in the page, never a blank editor. */
+   A browser draft of that same published diagram resumes instead; a draft made on an earlier
+   version (a Save conflict, or Claude republished it) stays in browser recovery and is offered
+   back (#1449). A file that cannot be opened is reported in the page, never a blank editor. */
 function openWorkbenchArtifact(builder,welcome){
   var name='flowspec.json';
   try{name=JSON.parse(document.getElementById('flowview-artifact-host').textContent).document || name;}catch(ex){}
@@ -501,8 +502,14 @@ function openWorkbenchArtifact(builder,welcome){
     if(!response.ok)throw Error('the server answered HTTP '+response.status+'.');
     return response.text();
   }).then(function(text){
-    if(!(builder.draft() && builder.draftBaseline()===text && builder.restoreDraft()))builder.loadText(text);
+    var draft=builder.draft(),draftBaseline=builder.draftBaseline(),earlier=null;
+    if(!(draft && draftBaseline===text && builder.restoreDraft())){
+      if(draft && draft.text!==text && draft.text!==draftBaseline)earlier=draft.text;
+      builder.loadText(text);
+    }
     welcome.openWorkspace();
+    workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,published:text});
+    if(earlier)workbenchArtifactSave.offerDraft(earlier);
   }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }
 

@@ -22,7 +22,7 @@ function initWorkbenchArtifactReader(opts){
   // The bar, the not-latest banner and version errors share one sticky top: none scrolls away.
   var top=el('div',{className:'artifact-reader-top'},section);
   var bar=el('div',{className:'artifact-reader-bar'},top);
-  el('h1',{className:'artifact-reader-title',textContent:latest.title || 'Diagram'},bar);
+  var title=el('h1',{className:'artifact-reader-title',textContent:latest.title || 'Diagram'},bar);
   el('span',{className:'canon-library-badge',textContent:'Read only'},bar);
   var actions=el('div',{className:'artifact-reader-actions'},bar);
   var picker=el('select',{id:'artifact-version-picker',className:'artifact-version-picker',hidden:true},actions);
@@ -30,15 +30,17 @@ function initWorkbenchArtifactReader(opts){
   var banner=el('div',{id:'artifact-version-banner',className:'artifact-version-banner',hidden:true},top);banner.setAttribute('role','status');
   var bannerText=el('span',{},banner),back=el('button',{type:'button',className:'artifact-version-back',textContent:'Back to latest'},banner);
   var error=el('p',{id:'artifact-version-error',className:'artifact-version-error',hidden:true},top);error.setAttribute('role','alert');
+  // History's "since you last looked" offer: its own row in the sticky top, below the banner.
+  var notices=el('div',{className:'artifact-reader-notices'},top);
   var view=el('div',{id:'artifact-reader-view',className:'docview'},section);
   var header=doc.querySelector('.workbench-header');
   if(header)header.after(section);else doc.body.appendChild(section);
   workspace.hidden=true;doc.body.classList.add('artifact-reading');
-  history.mount(actions);
+  history.mount(actions,notices);
   var ctl=null,canvas=null;
   function render(page){
     if(canvas)canvas.destroy();if(ctl)ctl.destroy();canvas=ctl=null;view.replaceChildren();
-    var skin=opts.skin(page);applySkinClasses(doc.body,view,skin);
+    var skin=opts.skin(page);applySkinClasses(doc.body,view,skin);title.textContent=page.title || 'Diagram';
     ctl=renderPage(view,page,skin,null,{autoplay:false});canvas=initViewerExploreCanvas(ctl,view,{});
     barSize();
   }

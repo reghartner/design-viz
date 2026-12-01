@@ -185,7 +185,10 @@ function initWorkbenchArtifactHistory(opts){
     if(since.remember)remember(since.remember);else if(since.banner)offerSince(since.banner);
   },function(){});
   return {
-    mount:function(host){host.insertBefore(group,host.firstChild);},
+    /* host: where the History button goes. notices (optional): a container in normal flow for
+       the "since you last looked" offer; without it the offer opens below the button (#1458:
+       in the read-only view it must never cover the not-latest banner). */
+    mount:function(host,notices){host.insertBefore(group,host.firstChild);(notices || group).appendChild(pop);},
     /* #1458 read-only view: the stored versions (oldest first) with saver names, a version's copy,
        how to describe it, and the callback History rows use to view a version (null: none). */
     versions:function(){

@@ -24,6 +24,10 @@ export default async function prepare(){
   try {
     await cp(path.join(repo,'workbench/flowspec.html'),path.join(output,'workbench.html'));
     await cp(path.join(repo,'workbench/status-colors.html'),path.join(output,'status-colors.html'));
+    // #1448: a claude.ai artifact publishes the editor page with flowspec.json beside it.
+    await mkdir(path.join(output,'artifact'));
+    await cp(path.join(repo,'workbench/flowspec.html'),path.join(output,'artifact/index.html'));
+    await cp(fixture('artifact-flowspec.json'),path.join(output,'artifact/flowspec.json'));
     await mkdir(path.join(output,'template'));
     await cp(path.join(repo,'template/flowview.html'),path.join(output,'template/flowview.html'));
     await prepareLanding(repo,output);

@@ -38,11 +38,14 @@ function stubClaude(config){
   const calls=()=>{try{return JSON.parse(sessionStorage.getItem(KEY) || '[]');}catch(error){return [];}};
   /* #1465 config.metadata {id}: artifact.metadata(refs) answers that id for every ref and records
      the refs in window.__metadataCalls; without it the namespace has no metadata (an older runtime).
+     With config.metadata.hold the answer waits until the test calls window.__releaseMetadata().
      config.clipboard 'record' or 'reject': navigator.clipboard.writeText records the text in
      window.__clipboard, or rejects as a frame without clipboard permission does. */
   window.__metadataCalls=[];
   const metadata=config.metadata?{metadata(refs){window.__metadataCalls.push([...refs]);
-    return Promise.resolve(Object.fromEntries(refs.map(ref=>[ref,{id:config.metadata.id,title:'',type:null}])));}}:{};
+    const answer=()=>Object.fromEntries(refs.map(ref=>[ref,{id:config.metadata.id,title:'',type:null}]));
+    if(config.metadata.hold)return new Promise(resolve=>{window.__releaseMetadata=()=>resolve(answer());});
+    return Promise.resolve(answer());}}:{};
   if(config.clipboard){
     window.__clipboard=[];
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:Object.freeze({writeText(text){

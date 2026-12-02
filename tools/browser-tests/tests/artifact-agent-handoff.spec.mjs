@@ -59,6 +59,29 @@ test('an editor copies a handoff with the artifact link that metadata confirms',
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 
+test('while the link check is pending the button waits; once it settles a click copies the confirmed link',async({page,server,audit})=>{
+  // The copy must run inside the click itself (the clipboard needs the viewer's gesture), so the
+  // button is not usable until the page knows which text it will copy.
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{metadata:{id:UUID,hold:true},clipboard:'record'},frameHost:FRAME_HOST});
+  await reader(editor,'edit');
+  const button=editor.locator('#artifact-agent-handoff');
+  await expect.poll(()=>metadataCalls(frame)).toEqual([[LINK]]);
+  await expect(button).toBeVisible();
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveText(/Checking link/);
+  expect(await copied(frame)).toEqual([]);
+  await frame.evaluate(()=>window.__releaseMetadata());
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveText('Work with an agent');
+  await button.click();
+  await expect.poll(()=>copied(frame)).toHaveLength(1);
+  const [text]=await copied(frame);
+  expect(text).toContain(LINK);
+  expect(text).not.toContain(PLACEHOLDER);
+  await expect(editor.locator('#artifact-agent-handoff-status')).toContainText('Copied');
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
 test('when metadata names another artifact, the handoff carries the paste placeholder and says so',async({page,server,audit})=>{
   const other='fedcba98-7654-4321-8fed-cba987654321';
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{metadata:{id:other},clipboard:'record'},frameHost:FRAME_HOST});

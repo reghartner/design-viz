@@ -5,7 +5,13 @@
    {decision: accepted|rejected|invalid, text, findings, version (accepted), for (the proposal's
    at), at}. Accept is a normal Save of the proposal (planArtifactSave, note "Agent: <summary>"),
    then the proposal is cleared; Reject sends the editor's feedback and keeps it; an invalid
-   proposal is answered with its findings once and is not reviewable. */
+   proposal is answered with its findings once and is not reviewable.
+
+   Review (#1466): Accept saves only the exact proposal the editor previewed (its at and spec),
+   re-read just before saving. A proposal is deleted only while it is still the accepted one,
+   and one whose at already has an answer counts as answered. After the Save the editor always
+   sees "Saved as version N"; if the answer to the agent fails, Retry writes it again without
+   publishing twice. */
 var ARTIFACT_AGENT_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
 // Findings for a proposal document; an empty list means it can be reviewed.
@@ -24,18 +30,39 @@ function artifactAgentFindings(data){
    the read-only view's sticky top), latestText(), replaceLatest(text)}}. Editors only: the
    read-only view starts it after canEdit() resolved true. */
 function initWorkbenchArtifactAgent(opts){
-  var doc=opts.document,win=opts.window,history=opts.history,reader=opts.reader,closed=false,unsubscribe=null;
-  var proposalRef=null,decisionRef=null,artifact=null,user=null,current=null,answered=null,rejected=null,busy=false;
+  var doc=opts.document,win=opts.window,history=opts.history,reader=opts.reader,closed=false,unsubscribes=[];
+  var proposalRef=null,decisionRef=null,artifact=null,user=null,busy=false;
+  var current=null,decision=null,proposalLoaded=false,decisionLoaded=false;
+  var previewed=null,previewedAny=false,accepted=new Set(),answeredInvalid=new Set(),message='';
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var box=el('div',{id:'artifact-agent',className:'artifact-agent',hidden:true},reader.host);box.setAttribute('role','status');
+  var outcome=el('div',{id:'artifact-agent-outcome',className:'artifact-agent-outcome',hidden:true},reader.host);outcome.setAttribute('role','status');
   function now(){return new Date().toISOString();}
-  function answer(fields){
-    return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:current && typeof current.at==='string'?current.at:null,at:now()},fields));
+  // A proposal is its at and its spec: what the editor previewed must be what is saved.
+  function keyOf(data){return (data && typeof data.at==='string'?data.at:'')+'\n'+(data && typeof data.spec==='string'?data.spec:'');}
+  // The answer already given to this proposal (by at), if any.
+  function answerFor(data){
+    if(accepted.has(keyOf(data)))return 'accepted';
+    return decision && data && typeof data.at==='string' && decision.for===data.at?decision.decision:null;
   }
-  function say(text){var status=box.querySelector('.artifact-agent-status');if(status)status.textContent=text || '';}
+  function answer(proposal,fields){
+    return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:typeof proposal.at==='string'?proposal.at:null,at:now()},fields));
+  }
+  function update(){
+    if(!proposalLoaded || !decisionLoaded || closed)return;
+    if(current){
+      var findings=artifactAgentFindings(current),key=keyOf(current);
+      // Answer an invalid proposal once: not again for a repeated snapshot or after a reload.
+      if(findings.length && !answeredInvalid.has(key) && answerFor(current)!=='invalid'){
+        answeredInvalid.add(key);answer(current,{decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings}).catch(function(){answeredInvalid.delete(key);});
+      }
+    }
+    render();
+  }
   function render(){
     box.replaceChildren();
-    if(!current){box.hidden=true;return;}
+    var answered=current?answerFor(current):null;
+    if(!current || answered==='accepted'){box.hidden=true;return;}
     box.hidden=false;
     var findings=artifactAgentFindings(current);
     if(findings.length){
@@ -45,42 +72,69 @@ function initWorkbenchArtifactAgent(opts){
       return;
     }
     el('strong',{textContent:'Agent proposal ready: '+current.summary.trim()},box);
-    if(rejected===current.at){el('span',{textContent:' Rejected. Your feedback was sent to the agent.'},box);return;}
+    if(answered==='rejected'){el('span',{textContent:' Rejected. Your feedback was sent to the agent.'},box);return;}
+    var proposal=current,key=keyOf(proposal);
     var warning=el('p',{className:'artifact-agent-warning',hidden:true},box);
     history.load().then(function(stored){
       var all=artifactHistoryVersions(stored) || [],latest=all.length?all[all.length-1].n:null;
       // base is the newest history.json version the agent saw, or 0 when there was no history.json
       // (agent kit #1463). Warn only when a stored newest version exists and base is older.
-      if(Number.isInteger(current && current.base) && latest!=null && current.base<latest){
-        warning.textContent=(current.base===0?'This proposal was made before any saved version':'This proposal was made on version '+current.base)+'; the latest is version '+latest+'.';warning.hidden=false;
+      if(Number.isInteger(proposal.base) && latest!=null && proposal.base<latest){
+        warning.textContent=(proposal.base===0?'This proposal was made before any saved version':'This proposal was made on version '+proposal.base)+'; the latest is version '+latest+'.';warning.hidden=false;
       }
     },function(){});
+    if(previewedAny && previewed!==key)el('p',{className:'artifact-agent-changed',textContent:'The proposal changed since your preview. Preview it again before accepting.'},box);
     var actions=el('div',{className:'artifact-agent-actions'},box);
     var preview=el('button',{type:'button',className:'bbtn',textContent:'Preview changes'},actions);
-    var accept=el('button',{type:'button',className:'rbtn',textContent:'Accept'},actions);
-    var reject=el('button',{type:'button',className:'bbtn',textContent:'Reject…'},actions);
+    var accept=el('button',{type:'button',className:'rbtn',textContent:'Accept',disabled:busy || previewed!==key},actions);
+    if(previewed!==key)accept.title='Preview the changes first';
+    var reject=el('button',{type:'button',className:'bbtn',textContent:'Reject…',disabled:busy},actions);
     var form=el('form',{className:'artifact-agent-reject',hidden:true},box);
     el('label',{htmlFor:'artifact-agent-feedback',textContent:'Feedback for the agent'},form);
     var feedback=el('textarea',{id:'artifact-agent-feedback',rows:3},form);
     el('button',{type:'submit',className:'bbtn',textContent:'Send feedback'},form);
-    el('span',{className:'artifact-agent-status'},box);
-    var proposal=current;
-    preview.addEventListener('click',function(){history.preview(reader.latestText(),proposal.spec,{before:'Latest',after:'Agent proposal'});});
+    el('span',{className:'artifact-agent-status',textContent:message},box);
+    preview.addEventListener('click',function(){
+      previewed=key;previewedAny=true;message='';
+      history.preview(reader.latestText(),proposal.spec,{before:'Latest',after:'Agent proposal'});render();
+    });
     reject.addEventListener('click',function(){form.hidden=!form.hidden;if(!form.hidden)feedback.focus();});
     form.addEventListener('submit',function(event){
-      event.preventDefault();if(busy || proposal!==current)return;
+      event.preventDefault();if(busy || keyOf(current)!==key)return;
       busy=true;
-      answer({decision:'rejected',text:feedback.value.trim()}).then(function(){busy=false;rejected=proposal.at;render();},
-        function(ex){busy=false;say('The feedback could not be sent: '+(ex && ex.message || ex)+'.');});
+      answer(proposal,{decision:'rejected',text:feedback.value.trim()}).then(function(){busy=false;message='';render();},
+        function(ex){busy=false;message='The feedback could not be sent: '+(ex && ex.message || ex)+'.';render();});
     });
-    accept.addEventListener('click',function(){if(!busy && proposal===current)acceptProposal(proposal,accept);});
+    accept.addEventListener('click',function(){if(!busy && previewed===key && keyOf(current)===key)acceptProposal(proposal);});
   }
-  /* Accept is a normal Save of the proposal text: one files publish planned by planArtifactSave,
-     so history, pruning and the whole-version conflict check are unchanged. */
-  function acceptProposal(proposal,button){
-    busy=true;button.disabled=true;say('Saving…');
-    var published=reader.latestText(),text=proposal.spec,loaded=null;
-    history.load().then(function(stored){
+  function showOutcome(version,error){
+    outcome.replaceChildren();outcome.hidden=false;
+    el('span',{textContent:'Saved as version '+version+'.'+(error?' The agent could not be told: '+error+'.':' The agent was told.')},outcome);
+    if(error){var retry=el('button',{type:'button',className:'bbtn',textContent:'Retry'},outcome);retry.addEventListener('click',function(){retry.disabled=true;tellAgent();});}
+  }
+  // The accepted decision for the saved version, kept so Retry writes the same answer again.
+  var pending=null;
+  function tellAgent(){
+    var sent=pending;
+    answer(sent.proposal,sent.fields).then(function(){
+      if(pending===sent)pending=null;
+      showOutcome(sent.fields.version,null);
+      // Delete the proposal only while it is still the accepted one; a newer one stays.
+      return proposalRef.get().then(function(snap){
+        if(snap && snap.exists && keyOf(snap.data())===sent.key)return proposalRef.delete();
+      });
+    },function(ex){showOutcome(sent.fields.version,String(ex && ex.message || ex && ex.code || ex).replace(/\.$/,''));}).catch(function(){});
+  }
+  /* Accept is a normal Save of the previewed proposal text: one files publish planned by
+     planArtifactSave, so history, pruning and the whole-version conflict check are unchanged. */
+  function acceptProposal(proposal){
+    var key=keyOf(proposal),published=reader.latestText(),text=proposal.spec,loaded=null;
+    busy=true;message='Saving…';render();
+    // Re-read the proposal: Accept saves nothing if it changed since the editor's Preview.
+    proposalRef.get().then(function(snap){
+      if(!snap || !snap.exists || keyOf(snap.data())!==key)throw {code:'changed'};
+      return history.load();
+    }).then(function(stored){
       var all=artifactHistoryVersions(stored) || [];
       loaded={history:stored};
       return all.length?history.copy(all[all.length-1].n).catch(function(){return null;}):null;
@@ -95,25 +149,19 @@ function initWorkbenchArtifactAgent(opts){
       return Promise.resolve(artifact.publish(plan.files)).then(function(){return plan;});
     }).then(function(plan){
       var copies={};plan.added.forEach(function(n){copies[n]=n===plan.number?text:published;});
+      accepted.add(key);busy=false;message='';
       history.stored(plan.history,copies);history.saved(plan.history);reader.replaceLatest(text);
-      busy=false;current=null;render();
-      return answer({decision:'accepted',version:plan.number,for:proposal.at}).then(function(){return proposalRef.delete();});
+      render();
+      pending={key:key,proposal:proposal,fields:{decision:'accepted',version:plan.number}};
+      showOutcome(plan.number,null);tellAgent();
     },function(error){
-      busy=false;button.disabled=false;var code=error && error.code;
-      if(code==='conflict'){say('Someone saved a newer version first. Loading it; the proposal stays.');return;}
-      if(ARTIFACT_AGENT_READ_ONLY.indexOf(code)>=0){say('Saving is not available to you here; the proposal stays.');return;}
-      say('Not saved: '+String(error && error.message || code || 'unknown error').replace(/\.$/,'')+'. The proposal stays.');
-    }).catch(function(){});
-  }
-  function received(data){
-    current=data && typeof data==='object'?data:null;
-    if(current){
-      var key=typeof current.at==='string'?current.at:JSON.stringify(current);
-      var findings=artifactAgentFindings(current);
-      // Answer an invalid proposal once; a snapshot of the same proposal writes nothing.
-      if(findings.length && answered!==key){answered=key;answer({decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings}).catch(function(){});}
-    }
-    render();
+      busy=false;var code=error && error.code;
+      if(code==='changed'){previewed=null;message='The proposal changed since your preview. Preview it again before accepting.';}
+      else if(code==='conflict')message='Someone saved a newer version first. Loading it; the proposal stays.';
+      else if(ARTIFACT_AGENT_READ_ONLY.indexOf(code)>=0)message='Saving is not available to you here; the proposal stays.';
+      else message='Not saved: '+String(error && error.message || code || 'unknown error').replace(/\.$/,'')+'. The proposal stays.';
+      render();
+    });
   }
 
   var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
@@ -125,8 +173,13 @@ function initWorkbenchArtifactAgent(opts){
       if(closed || !db || typeof db.doc!=='function' || !artifact || typeof artifact.publish!=='function')return;
       proposalRef=db.doc(ARTIFACT_AGENT_DB.collection+'/'+ARTIFACT_AGENT_DB.proposal);
       decisionRef=db.doc(ARTIFACT_AGENT_DB.collection+'/'+ARTIFACT_AGENT_DB.decision);
-      unsubscribe=proposalRef.onSnapshot(function(snap){if(!closed)received(snap && snap.exists?snap.data():null);},function(){});
+      unsubscribes.push(decisionRef.onSnapshot(function(snap){
+        decision=snap && snap.exists?snap.data() || null:null;decisionLoaded=true;update();
+      },function(){decisionLoaded=true;update();}));
+      unsubscribes.push(proposalRef.onSnapshot(function(snap){
+        var data=snap && snap.exists?snap.data():null;current=data && typeof data==='object'?data:null;proposalLoaded=true;update();
+      },function(){}));
     });
   }
-  return {destroy:function(){closed=true;if(unsubscribe)unsubscribe();box.remove();}};
+  return {destroy:function(){closed=true;unsubscribes.forEach(function(stop){stop();});box.remove();outcome.remove();}};
 }

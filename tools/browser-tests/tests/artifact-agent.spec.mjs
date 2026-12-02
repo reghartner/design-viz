@@ -159,15 +159,21 @@ test('a proposal that arrives while Accept is saving is not deleted',async({page
 
 test('an Accept whose Save conflicts writes no decision and the proposal stays',async({page,server,audit})=>{
   freshArtifact(server,audit);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'conflict',once:true},db:{[PROPOSAL]:proposal(await renamed())}}});
+  const {editor}=await openArtifact(page,server,audit,{claude:{reject:{code:'conflict',once:true},db:{[PROPOSAL]:proposal(await renamed())}}});
   await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
   await preview(editor);
+  // The shell reloads the view to the winning version (the stub, 100 ms after the rejection):
+  // wait for that navigation at page level, then use the reloaded frame.
+  const url=server.origin+'/artifact/index.html';
+  const reloaded=page.waitForEvent('framenavigated',{predicate:navigated=>navigated!==page.mainFrame() && navigated.url()===url});
   await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
-  // The shell reloads the view to the winning version; the proposal is still there to review.
-  await expect.poll(async()=>(await publishes(frame)).length).toBe(1);
+  await reloaded;
+  // The proposal is still there to review.
   await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
-  await pause(frame);
-  const state=await dbState(frame);
+  await page.waitForTimeout(400);
+  const after=page.frame({url});
+  expect(await publishes(after)).toHaveLength(1);
+  const state=await dbState(after);
   expect(state.docs[DECISION]).toBeUndefined();expect(state.log).toEqual([]);
   expect(state.docs[PROPOSAL]).toMatchObject({at:AT});
 });

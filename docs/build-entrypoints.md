@@ -217,9 +217,11 @@ document `flowview-agent/proposal`: `summary`, `spec` (the full spec text, at
 most 256 KiB), `base` (the version it was made on), `from` and `at`. For
 editors, the read-only view validates it with the page's own validator. A valid
 proposal shows "Agent proposal ready" with a preview of the changes and a
-warning when it was made on an older version. **Accept** saves it as a normal
+warning when it was made on an older version. **Accept** is offered once the
+editor has previewed that exact proposal, and saves it as a normal
 version with the note "Agent: <summary>", answers `accepted` with that version
-in `flowview-agent/decision` and clears the proposal. **Reject** answers
+in `flowview-agent/decision` and clears the proposal if it is still the one
+accepted; if the answer cannot be written, the page says so and offers Retry. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
 proposal's `at`) and `at`. Non-editors see none of this.

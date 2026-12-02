@@ -55,11 +55,16 @@ function initWorkbenchArtifactAgent(opts){
   function now(){return new Date().toISOString();}
   // A proposal is its at and its spec: what the editor previewed must be what is saved.
   function keyOf(data){return (data && typeof data.at==='string'?data.at:'')+'\n'+(data && typeof data.spec==='string'?data.spec:'');}
+  /* Which proposal an answer is for, the one key for the in-page and the stored "already
+     answered" checks: its at (with its spec), or without an at the digest stored in
+     decision.proposal. */
+  function hasAt(data){return !!data && typeof data.at==='string' && !!data.at;}
+  function answerKey(data){return hasAt(data)?keyOf(data):'digest:'+artifactAgentDigest(data);}
   // The answer already given to this proposal (by at), if any.
   function answerFor(data){
     if(accepted.has(keyOf(data)))return 'accepted';
     if(!decision || !data)return null;
-    if(typeof data.at==='string' && data.at)return decision.for===data.at?decision.decision:null;
+    if(hasAt(data))return decision.for===data.at?decision.decision:null;
     // No at: only an invalid answer naming this proposal's digest counts.
     return decision.decision==='invalid' && decision.for==null && decision.proposal===artifactAgentDigest(data)?'invalid':null;
   }
@@ -80,12 +85,12 @@ function initWorkbenchArtifactAgent(opts){
   }
   function proceed(){
     if(current){
-      var findings=artifactAgentFindings(current),key=keyOf(current);
+      var findings=artifactAgentFindings(current),key=keyOf(current),answered=answerKey(current);
       // Answer an invalid proposal once: not again for a repeated snapshot or after a reload.
-      if(findings.length && !answeredInvalid.has(key) && answerFor(current)!=='invalid'){
+      if(findings.length && !answeredInvalid.has(answered) && answerFor(current)!=='invalid'){
         var fields={decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings};
-        if(typeof current.at!=='string' || !current.at)fields.proposal=artifactAgentDigest(current);
-        answeredInvalid.add(key);answer(current,fields).catch(function(){answeredInvalid.delete(key);});
+        if(!hasAt(current))fields.proposal=artifactAgentDigest(current);
+        answeredInvalid.add(answered);answer(current,fields).catch(function(){answeredInvalid.delete(answered);});
       }
       // Answered accepted earlier but still here (its delete failed or was interrupted): clear it
       // once, conditionally, as after an Accept. Never publishes.

@@ -23,10 +23,8 @@ import subprocess
 import urllib.parse
 try:
     from folder_agent_kit import folder_agent_kit
-    from artifact_agent_kit import artifact_agent_kit, write_kit
 except ModuleNotFoundError:
     from tools.folder_agent_kit import folder_agent_kit
-    from tools.artifact_agent_kit import artifact_agent_kit, write_kit
 from functools import lru_cache
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -387,6 +385,11 @@ def main() -> int:
             mapping['WORKBENCH_CATALOG_HIDDEN'] = welcome_hidden(True)
             (ROOT / 'workbench/artifact.html').write_text(artifact_page(fill(read(skeleton), mapping)))
             # #1463: what a Claude session with only the artifact link reads to propose a change.
+            # Imported here so a build without --artifact never needs the module.
+            try:
+                from artifact_agent_kit import artifact_agent_kit, write_kit
+            except ModuleNotFoundError:
+                from tools.artifact_agent_kit import artifact_agent_kit, write_kit
             write_kit(ROOT / 'workbench/agent', artifact_agent_kit(ROOT, runtime), replace=True)
 
     if args.template_only:

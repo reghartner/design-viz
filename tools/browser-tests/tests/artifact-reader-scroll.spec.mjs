@@ -1,6 +1,9 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import path from 'node:path';
 import {test,expect} from '../helpers/test.mjs';
 import {artifactHost,editArtifact,probe} from '../helpers/artifact-frame.mjs';
+import {repo} from '../helpers/prepare.mjs';
 
 /* #1473 The artifact read-only view is a reading page, like the standalone viewer: the wheel
    scrolls the page over section text, the sticky bar and a diagram, so all of the current page
@@ -108,19 +111,32 @@ test('editor selection and drag cursors stay off in the read-only view and retur
     expect(value,label+' has no pointer cursor while reading').not.toBe('pointer');
     expect(value,label+' has no drag cursor while reading').not.toBe('grab');
   }
-  /* Inside the diagram the viewer's own board-wide pan cursor applies: style.core.css gives
-     .board:not(.explore-board) .boardcanvas the grab cursor, and dragging anywhere on the board
-     pans it (engine.js), as in published pages. A group has nothing of its own: no editor pointer
-     (select) and no editor grab (move the group); it shows its board canvas's cursor. */
-  for(const [label,selector] of Object.entries({'a group':'#artifact-reader-view g.grp','a group box':'#artifact-reader-view g.grp .grpbox'})){
-    const found=await frame.evaluate(selector=>{
-      const node=document.querySelector(selector),canvas=node && node.closest('.boardcanvas');
-      return node && canvas?{own:getComputedStyle(node).cursor,board:getComputedStyle(canvas).cursor}:null;
-    },selector);
-    expect(found,label+' is drawn inside a board canvas').not.toBeNull();
-    expect(found.own,label+' has no pointer cursor while reading').not.toBe('pointer');
-    expect(found.own,label+' shows only its board canvas cursor while reading').toBe(found.board);
-  }
+  /* Every cursor matches the published viewer (template/flowview.html with the same diagram).
+     The viewer gives the board area .boardcanvas the grab cursor, which groups, nodes and labels
+     inherit (src/style.core.css; dragging the board's empty area pans it). To tell that inherited
+     value apart from an editor rule that sets grab or pointer on the element itself, both pages
+     get a test-only crosshair on .boardcanvas: an element with no cursor of its own then shows
+     crosshair in both, and an editor rule shows only in the read-only view. */
+  const viewerPage=await page.context().newPage();
+  await viewerPage.setViewportSize({width:1400,height:800});
+  const input=path.join(server.root,'artifact-reader-long.json'),output=path.join(server.root,'artifact-reader-long.html');
+  await writeFile(input,await readFile(LONG,'utf8'));
+  execFileSync('python3',[path.join(repo,'tools/inject.py'),input,path.join(repo,'template/flowview.html'),output]);
+  await viewerPage.goto(server.origin+'/artifact-reader-long.html');
+  await expect(viewerPage.locator('#docview .node[data-dv-node=in0]')).toContainText('Inbox 1');
+  const compared=['.sec-text[data-dv-para]','.sec-bullets li[data-dv-bullet]','.stepline','g.grp','g.grp .grpbox','g.grp .grptitle','g.node','g.edge','text.lbl'];
+  const cursors=(target,scope)=>target.evaluate(([scope,compared])=>{
+    const style=document.createElement('style');style.textContent='.boardcanvas{cursor:crosshair!important}';document.head.append(style);
+    const out={};
+    for(const selector of compared){const node=document.querySelector(scope+' '+selector);out[selector]=node?getComputedStyle(node).cursor:'missing';}
+    style.remove();
+    return out;
+  },[scope,compared]);
+  const viewer=await cursors(viewerPage,'#docview'),read=await cursors(frame,'#artifact-reader-view');
+  for(const selector of ['.sec-text[data-dv-para]','.sec-bullets li[data-dv-bullet]','.stepline','g.grp','g.grp .grpbox'])
+    expect(viewer[selector],selector+' is drawn by the published viewer').not.toBe('missing');
+  expect(read,'the read-only view shows the published viewer\'s cursors').toEqual(viewer);
+  await viewerPage.close();
   // Edit opens the editor with its fixed canvas and its selection cursors.
   await editArtifact(editor);
   await expect(editor.locator('#docview .sec-text[data-dv-para]').first()).toBeVisible();

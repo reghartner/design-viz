@@ -49,8 +49,24 @@ function stubClaude(config){
   const user=Object.freeze({canEdit:()=>Promise.resolve(config.canEdit!==false),isOwner:()=>Promise.resolve(false),
     can:()=>Promise.resolve(null),id:()=>Promise.resolve(id),me:()=>Promise.resolve({id,name:'',email:null,canEdit:config.canEdit!==false}),
     profiles:ids=>Promise.resolve(Object.fromEntries(ids.map(one=>[one,{id:one,name:names[one] || '',isMe:one===id}])))});
+  /* #1464 db: config.db (path -> document data) seeds the store; without it use('db') is null.
+     Documents live in memory for this page; window.__stubDb.put() lets a test write as an agent
+     would. Every page write is logged in order. */
+  let db=null;
+  if(config.db){
+    const docs=new Map(Object.entries(config.db)),listeners=new Map(),log=[],copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+    const snap=path=>({id:path.split('/').pop(),exists:docs.has(path),data:()=>copy(docs.get(path)),metadata:{fromCache:false,hasPendingWrites:false}});
+    const notify=path=>(listeners.get(path) || new Set()).forEach(next=>setTimeout(()=>next(snap(path)),0));
+    db=Object.freeze({doc(path){return Object.freeze({id:path.split('/').pop(),path,
+      get:()=>Promise.resolve(snap(path)),
+      set(data){log.push({op:'set',path,data:copy(data)});docs.set(path,copy(data));notify(path);return Promise.resolve();},
+      update(data){if(!docs.has(path))return Promise.reject({code:'invalid_argument',message:'no document'});log.push({op:'update',path,data:copy(data)});docs.set(path,Object.assign(copy(docs.get(path)),copy(data)));notify(path);return Promise.resolve();},
+      delete(){log.push({op:'delete',path});docs.delete(path);notify(path);return Promise.resolve();},
+      onSnapshot(next){if(!listeners.has(path))listeners.set(path,new Set());listeners.get(path).add(next);setTimeout(()=>next(snap(path)),0);return ()=>listeners.get(path).delete(next);}});}});
+    window.__stubDb={log,put(path,data){docs.set(path,copy(data));notify(path);},state:()=>({docs:Object.fromEntries([...docs].map(([key,value])=>[key,copy(value)])),log:copy(log)})};
+  }
   window.claude=Object.freeze({use:name=>new Promise(resolve=>setTimeout(()=>resolve(
-    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:null),0))});
+    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:name==='db'?db:null),0))});
 }
 
 // Registers the host server for the calling spec file and returns its helpers.
@@ -87,4 +103,6 @@ export async function editArtifact(editor){
   await expect(editor.locator('#workbench-workspace')).toBeVisible();
 }
 export async function probe(frame){return frame.evaluate(()=>window.__artifactProbe);}
+// #1464: the stub db's documents and the page's writes to it, in order.
+export async function dbState(frame){return frame.evaluate(()=>window.__stubDb.state());}
 export async function publishes(frame){return frame.evaluate(()=>JSON.parse(sessionStorage.getItem('artifact-stub-publishes') || '[]'));}

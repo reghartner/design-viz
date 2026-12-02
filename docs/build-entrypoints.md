@@ -221,7 +221,10 @@ warning when it was made on an older version. **Accept** is offered once the
 editor has previewed that exact proposal, and saves it as a normal
 version with the note "Agent: <summary>", answers `accepted` with that version
 in `flowview-agent/decision` and clears the proposal if it is still the one
-accepted; if the answer cannot be written, the page says so and offers Retry. **Reject** answers
+accepted; if the answer cannot be written, the page says so and offers Retry.
+The version's `history.json` entry records the proposal's `at` (`proposal`), so
+after a reload a saved proposal is never offered for Accept again, only **Tell
+the agent**. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
 proposal's `at`) and `at`. Non-editors see none of this.

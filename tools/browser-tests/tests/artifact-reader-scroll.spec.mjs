@@ -3,11 +3,11 @@ import {test,expect} from '../helpers/test.mjs';
 import {artifactHost,editArtifact,probe} from '../helpers/artifact-frame.mjs';
 
 /* #1473 The artifact read-only view is a reading page, like the standalone viewer: the wheel
-   scrolls the page over section text, the sticky bar and a diagram, and every section can be
-   reached. The editor's fixed-canvas body layout (body.workspace-canvas, overflow hidden) and its
+   scrolls the page over section text, the sticky bar and a diagram, so all of the current page
+   can be reached. The reader shows one section per page (Contents · 5 pages), as the viewer does. The editor's fixed-canvas body layout (body.workspace-canvas, overflow hidden) and its
    selection and drag cursors do not apply while reading; after Edit the editor keeps both.
    The fixture has five sections with long text, bullets and a diagram each (the first with a
-   group), much taller than the window. Desktop only. */
+   group); each page is taller than the 800 px window. Desktop only. */
 const {openArtifact}=artifactHost(test);
 const LONG=new URL('../fixtures/artifact-flowspec-long.json',import.meta.url);
 
@@ -42,39 +42,54 @@ async function pointOn(frame,selector,{belowBar=true}={}){
   expect(point,'a visible point on '+selector).not.toBeNull();
   return point;
 }
-async function wheelScrolls(page,frame,point,label){
+const setScroll=(frame,where)=>frame.evaluate(where=>{const root=document.scrollingElement;root.scrollTop=where==='end'?root.scrollHeight:0;},where);
+// The wheel at point moves the page down (dy > 0) or up (dy < 0).
+async function wheelScrolls(page,frame,point,label,dy=240){
   const before=await scrollTop(frame);
   await page.mouse.move(point.x,point.y);
-  await page.mouse.wheel(0,240);
-  await expect.poll(()=>scrollTop(frame),{message:'the wheel over '+label+' scrolls the page'}).toBeGreaterThan(before);
+  await page.mouse.wheel(0,dy);
+  const poll=expect.poll(()=>scrollTop(frame),{message:'the wheel over '+label+' scrolls the page'});
+  if(dy>0)await poll.toBeGreaterThan(before);else await poll.toBeLessThan(before);
 }
+// The current page's last block (its diagram, or its last bullet) lies fully below the sticky bar.
+const pageEndInView=frame=>frame.evaluate(()=>{
+  const shown=[...document.querySelectorAll('#artifact-reader-view .board, #artifact-reader-view .sec-bullets li')].filter(node=>node.getClientRects().length);
+  const last=shown.map(node=>node.getBoundingClientRect()).sort((a,b)=>b.bottom-a.bottom)[0];
+  const bar=document.querySelector('.artifact-reader-top').getBoundingClientRect().bottom;
+  return !!last && last.top>=bar && last.bottom<=innerHeight;
+});
 const cursor=(frame,selector)=>frame.evaluate(selector=>{
   const node=document.querySelector(selector);
   return node?getComputedStyle(node).cursor:'missing: '+selector;
 },selector);
 
-test('the wheel scrolls the read-only page over text, the bar and a diagram, to the last section',async({page,server,audit})=>{
+test('the wheel scrolls the read-only page over text, the bar and a diagram, to the end of each page',async({page,server,audit})=>{
   const {editor,frame}=await openLong(page,server,audit);
-  // A reading page, not the editor's fixed canvas. Soft, so one run reports all three.
+  const label=editor.locator('#artifact-reader-view .reader-page-label');
+  await expect(label).toHaveText('Page 1 of 5');
+  // A reading page, not the editor's fixed canvas, and page 1 is taller than the window.
   expect.soft(await frame.evaluate(()=>getComputedStyle(document.body).overflowY),'body overflow while reading').not.toBe('hidden');
   expect.soft(await frame.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'root overflow while reading').not.toBe('hidden');
-  expect.soft(await frame.evaluate(()=>document.scrollingElement.scrollHeight-innerHeight),'scrollable height of five long sections').toBeGreaterThan(1600);
+  expect(await frame.evaluate(()=>document.scrollingElement.scrollHeight-innerHeight),'page 1 needs scrolling').toBeGreaterThan(100);
   expect(await scrollTop(frame)).toBe(0);
+  expect(await pageEndInView(frame),'page 1 ends below the window').toBe(false);
   await wheelScrolls(page,frame,await pointOn(frame,'#artifact-reader-view .sec-text'),'section text');
+  await setScroll(frame,'top');
   await wheelScrolls(page,frame,await pointOn(frame,'.artifact-reader-bar',{belowBar:false}),'the bar');
-  await wheelScrolls(page,frame,await pointOn(frame,'#artifact-reader-view .board'),'a diagram');
-  // Every section is reachable: wheel until the last heading is in view below the bar.
-  const last=editor.locator('#artifact-reader-view .sec-h').last();
-  await expect(last).toContainText('Fifth section: archive');
-  const inView=()=>frame.evaluate(()=>{
-    const heading=[...document.querySelectorAll('#artifact-reader-view .sec-h')].at(-1).getBoundingClientRect();
-    const bar=document.querySelector('.artifact-reader-top').getBoundingClientRect().bottom;
-    return heading.top>=bar && heading.bottom<=innerHeight;
-  });
+  // The diagram sits at the end of the page: from the end, the wheel over it scrolls back up.
+  await setScroll(frame,'end');
+  await wheelScrolls(page,frame,await pointOn(frame,'#artifact-reader-view .board'),'a diagram',-240);
+  // The wheel alone reaches the end of page 1.
+  await setScroll(frame,'top');
   const bar=await pointOn(frame,'.artifact-reader-bar',{belowBar:false});
   await page.mouse.move(bar.x,bar.y);
-  for(let turn=0;turn<60 && !await inView();turn++){await page.mouse.wheel(0,240);await page.waitForTimeout(40);}
-  await expect.poll(inView,{message:'the last section heading can be scrolled into view'}).toBe(true);
+  for(let turn=0;turn<20 && !await pageEndInView(frame);turn++){await page.mouse.wheel(0,240);await page.waitForTimeout(40);}
+  await expect.poll(()=>pageEndInView(frame),{message:'the end of page 1 can be scrolled into view'}).toBe(true);
+  // Page 2 scrolls the same way.
+  await editor.locator('#artifact-reader-view').getByRole('button',{name:'Next page',exact:true}).click();
+  await expect(label).toHaveText('Page 2 of 5');
+  await setScroll(frame,'top');
+  await wheelScrolls(page,frame,await pointOn(frame,'#artifact-reader-view .sec-text'),'section text on page 2');
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 

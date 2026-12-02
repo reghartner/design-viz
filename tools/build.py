@@ -5,6 +5,7 @@
   workbench/flowspec.html = workbench entrypoint + skeleton + curated templates
   workbench/status-colors.html = desktop palette editor + production viewer
   workbench/artifact.html = workbench for a claude.ai artifact (only with --artifact)
+  workbench/agent/ = agent kit published beside that artifact page (only with --artifact)
   tools/canon/generated-runtime.cjs = static DOM-free backend entrypoint
   workbench/diagrams.json = metadata index for folders listed in root canon.json
 
@@ -22,8 +23,10 @@ import subprocess
 import urllib.parse
 try:
     from folder_agent_kit import folder_agent_kit
+    from artifact_agent_kit import artifact_agent_kit, write_kit
 except ModuleNotFoundError:
     from tools.folder_agent_kit import folder_agent_kit
+    from tools.artifact_agent_kit import artifact_agent_kit, write_kit
 from functools import lru_cache
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -324,7 +327,8 @@ def main() -> int:
                              'the editor Add menu keeps its catalog entry')
     parser.add_argument('--artifact', action='store_true',
                         help='also build workbench/artifact.html, the Workbench for a claude.ai artifact: it opens the '
-                             'flowspec.json published beside it and hides the library, catalog, exports, working files and agent pairing')
+                             'flowspec.json published beside it and hides the library, catalog, exports, working files and agent pairing; '
+                             'also writes workbench/agent/, the agent kit published beside it')
     args = parser.parse_args()
     if args.no_config:
         # Every loader subprocess (and the kit's arrangement tool) inherits this.
@@ -382,6 +386,8 @@ def main() -> int:
             mapping['WORKBENCH_LIBRARY_HIDDEN'] = welcome_hidden(True)
             mapping['WORKBENCH_CATALOG_HIDDEN'] = welcome_hidden(True)
             (ROOT / 'workbench/artifact.html').write_text(artifact_page(fill(read(skeleton), mapping)))
+            # #1463: what a Claude session with only the artifact link reads to propose a change.
+            write_kit(ROOT / 'workbench/agent', artifact_agent_kit(ROOT, runtime), replace=True)
 
     if args.template_only:
         print("built template/flowview.html and tools/canon/generated-runtime.cjs")
@@ -398,6 +404,7 @@ def main() -> int:
           % ((ROOT / "template/flowview.html").stat().st_size, (ROOT / "workbench/flowspec.html").stat().st_size))
     if args.artifact:
         print("built workbench/artifact.html (%d bytes)" % (ROOT / "workbench/artifact.html").stat().st_size)
+        print("built workbench/agent/ (%s)" % ", ".join(sorted(p.name for p in (ROOT / "workbench/agent").iterdir())))
     print("built tools/canon/generated-runtime.cjs (%d bytes)" % len(runtime))
     return 0
 

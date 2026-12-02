@@ -252,3 +252,59 @@ test('a proposal that cannot be cleared after the answer says so, and Retry only
   expect(await publishes(frame)).toHaveLength(1);
   expect((await dbState(frame)).log.filter(entry=>entry.path===DECISION)).toHaveLength(1);
 });
+
+/* Review (cycle 3): Accept is offered only after history.json was read, and Accept re-reads it
+   just before saving, so a proposal already saved as a version is never published again; on
+   load, a proposal that already has an accepted answer is cleared (conditionally), and a
+   failure to clear it is shown with Retry. */
+test('when history.json cannot be read there is no Accept, and Retry offers it once it can',async({page,server,audit})=>{
+  const url=server.origin+'/artifact/history.json';let failing=true;
+  audit.allowStatus(500,value=>value===url);
+  await page.context().route(url,route=>failing?route.fulfill({status:500,body:'unavailable'}):route.fulfill({status:404,body:'none'}));
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())}}});
+  await expect(notice(editor)).toContainText('Could not read the version history');
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  failing=false;
+  await notice(editor).getByRole('button',{name:'Retry',exact:true}).click();
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(1);
+  await preview(editor);
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
+  expect(await publishes(frame)).toHaveLength(1);
+});
+
+test('a proposal already saved by the time Accept runs is not published again',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const spec=await renamed();
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(spec)}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  // Meanwhile the proposal was saved as version 2 (history.json now records it).
+  const base=await fixture(),dir=server.origin+'/artifact/',json=body=>({status:200,contentType:'application/json',body});
+  const versions=[{n:1,at:AT,by:null,note:'Published outside the editor',changes:null,bytes:Buffer.byteLength(base)},
+    {n:2,at:AT,by:'user-2',note:'Agent: Rename the sorter',changes:{added:0,removed:0,modified:1},bytes:Buffer.byteLength(spec),proposal:AT}];
+  await page.context().route(dir+'history.json',route=>route.fulfill(json(JSON.stringify({version:1,versions}))));
+  await page.context().route(dir+'versions/1.spec.json',route=>route.fulfill(json(base)));
+  await page.context().route(dir+'versions/2.spec.json',route=>route.fulfill(json(spec)));
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  await expect(notice(editor)).toContainText('saved as version 2');
+  await expect(notice(editor).getByRole('button',{name:'Tell the agent',exact:true})).toBeVisible();
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  expect(await publishes(frame),'no second publish').toEqual([]);
+});
+
+test('on load, a proposal that already has an accepted answer is cleared, and a failed clear is shown',async({page,server,audit})=>{
+  const answered={decision:'accepted',text:'',findings:[],version:2,for:AT,at:'2026-12-02T10:05:00.000Z'};
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed()),[DECISION]:answered},dbFailDelete:{[PROPOSAL]:1}}});
+  const outcome=editor.locator('#artifact-agent-outcome');
+  await expect(outcome).toContainText('The accepted proposal could not be cleared');
+  await expect(notice(editor)).toBeHidden();
+  expect((await dbState(frame)).docs[PROPOSAL]).toMatchObject({at:AT});
+  await outcome.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect.poll(async()=>(await dbState(frame)).docs[PROPOSAL]).toBeUndefined();
+  const state=await dbState(frame);
+  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['delete',PROPOSAL]]);
+  expect(state.docs[DECISION]).toEqual(answered);
+  expect(await publishes(frame)).toEqual([]);
+});

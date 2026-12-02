@@ -329,3 +329,20 @@ test('a proposal without at is invalid, answered once with an at finding, across
   expect((await dbState(after)).log.filter(entry=>entry.path===DECISION),'answered exactly once').toHaveLength(1);
   expect(await publishes(after)).toEqual([]);
 });
+
+/* Review (cycle 5): the in-page "already answered" check uses the same key as the stored one, so
+   a missing-at proposal replaced by the same spec with another summary gets its own answer. */
+test('a missing-at proposal replaced by the same spec with another summary is answered again without a reload',async({page,server,audit})=>{
+  const {at,...noAt}=proposal(await renamed());void at;
+  const {frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:noAt}}});
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:null});
+  const first=(await dbState(frame)).docs[DECISION].proposal;
+  await put(frame,PROPOSAL,{...noAt,summary:'Rename the sorter, take two'});
+  await expect.poll(async()=>(await dbState(frame)).log.filter(entry=>entry.path===DECISION).length).toBe(2);
+  const writes=(await dbState(frame)).log.filter(entry=>entry.path===DECISION).map(entry=>entry.data);
+  expect(writes.map(data=>[data.decision,data.for])).toEqual([['invalid',null],['invalid',null]]);
+  expect(typeof first).toBe('string');
+  expect(writes[0].proposal).toBe(first);
+  expect(writes[1].proposal,'each answer has its own digest').not.toBe(first);
+  expect(await publishes(frame)).toEqual([]);
+});

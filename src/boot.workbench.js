@@ -513,7 +513,7 @@ function openWorkbenchArtifact(builder,welcome){
     var versionStore=createArtifactVersionStore(window);
     var history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,
       skin:function(){return currentSkin(workbenchPreview.page());}});
-    function edit(){
+    function edit(text){
       var draft=builder.draft(),draftBaseline=builder.draftBaseline(),earlier=null;
       if(!(draft && draftBaseline===text && builder.restoreDraft())){
         if(draft && draft.text!==text && draft.text!==draftBaseline)earlier=draft.text;
@@ -525,7 +525,8 @@ function openWorkbenchArtifact(builder,welcome){
       history.mount(workbenchArtifactSave.bar);
       if(earlier)workbenchArtifactSave.offerDraft(earlier);
     }
-    initWorkbenchArtifactReader({document:document,window:window,text:text,history:history,edit:edit,skin:currentSkin});
+    initWorkbenchArtifactReader({document:document,window:window,text:text,history:history,edit:edit,skin:currentSkin,
+      agent:function(reader){return initWorkbenchArtifactAgent({document:document,window:window,history:history,reader:reader});}});
   }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }
 

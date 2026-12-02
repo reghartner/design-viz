@@ -10,10 +10,18 @@
    Edit is not offered. A missing or invalid version file is reported and the latest stays.
    Latest is flowspec.json; the newest stored copy is listed separately only when it differs.
 
+   #1465: editors also get Work with an agent, which copies a handoff naming this artifact's own
+   claude.ai link (artifactOwnLink, workbench/artifact-link.js) and its agent guide. The button
+   shows "Checking link…", disabled, until that link is checked, so a click always copies at once
+   (the clipboard accepts writes only inside the click). Without a
+   confirmed link the text carries a paste placeholder and the page says so; when the clipboard
+   refuses, the text is shown selected in a read-only box.
+
    opts: {document, window, text (flowspec.json), skin(page), history, edit()}.
    section.dataset.access: pending until the runtime answers, then read or edit. */
 function initWorkbenchArtifactReader(opts){
-  var doc=opts.document,win=opts.window,latest=normalize(JSON.parse(opts.text)),closed=false;
+  var doc=opts.document,win=opts.window,latestText=opts.text,latest=normalize(JSON.parse(latestText)),closed=false,agent=null;
+  var linkTimer=null; // the Work with an agent link check's 10 s limit; cleared when the view goes
   var history=opts.history,versions=[],profiles={},shown='latest',token=0,editButton=null;
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var workspace=doc.getElementById('workbench-workspace');
@@ -99,29 +107,89 @@ function initWorkbenchArtifactReader(opts){
      Latest, so the not-latest banner can never show over the latest diagram. When Claude
      republished it without a Save, it is not yet a version and the newest stored version is
      listed (and marked not latest) on its own. */
-  history.versions().then(function(found){
+  function buildPicker(){
+   return history.versions().then(function(found){
     if(closed || !found.versions.length)return;
     versions=found.versions;profiles=found.profiles;
     return history.copy(newest()).catch(function(){return null;}).then(function(text){
       if(closed)return;
-      var same=text===opts.text,listed=same?versions.slice(0,-1):versions;
-      if(!listed.length)return;
+      var same=text===latestText,listed=same?versions.slice(0,-1):versions;
+      picker.replaceChildren();
+      if(!listed.length){picker.hidden=true;return;}
       el('option',{value:'latest',textContent:same?'Latest · '+label(versions[versions.length-1]):'Latest · not yet saved as a version'},picker);
       listed.slice().reverse().forEach(function(entry){el('option',{value:String(entry.n),textContent:label(entry)},picker);});
       picker.hidden=false;state();
     });
-  }).catch(function(){});
+   }).catch(function(){});
+  }
+  buildPicker();
+  /* #1464: an accepted agent proposal is the new latest version; this view keeps running after
+     its own files publish, so it shows it and rebuilds the picker from the saved history. */
+  function replaceLatest(text){
+    latestText=text;latest=normalize(JSON.parse(text));error.hidden=true;
+    token++;shown='latest';render(latest);state();buildPicker();
+  }
 
   function destroy(){
     if(closed)return;closed=true;token++;history.setViewer(null);
+    if(linkTimer!=null){win.clearTimeout(linkTimer);linkTimer=null;}
+    if(agent)agent.destroy();
     topObserver.disconnect();canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
   }
   function offerEdit(){
     editButton=el('button',{type:'button',id:'artifact-edit',className:'rbtn',textContent:'Edit',title:'Edit this diagram; Save stores a new version'},actions);
-    editButton.addEventListener('click',function(){destroy();opts.edit();});
+    editButton.addEventListener('click',function(){destroy();opts.edit(latestText);});
     state();
   }
-  var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
+  function offerHandoff(artifact){
+    /* The clipboard accepts a write only inside the viewer's click, so the click must copy at
+       once: the button stays disabled until the link check has settled (a confirmed link, or
+       null for the placeholder), and the click then writes that text synchronously. */
+    var settled=false,link=null,run=0;
+    var button=el('button',{type:'button',id:'artifact-agent-handoff',className:'bbtn',textContent:'Checking link…',disabled:true,
+      title:'Copy a request for a Claude session to change this diagram; you review its proposal here'},actions);
+    var panel=el('div',{id:'artifact-agent-handoff-panel',className:'artifact-handoff',hidden:true},notices);
+    function settle(found){
+      if(closed)return;
+      // A confirmed link may still arrive after the time limit; it then replaces the placeholder.
+      if(found)link=found;
+      if(settled)return;
+      settled=true;button.disabled=false;button.textContent='Work with an agent';
+    }
+    artifactOwnLink(win,artifact).then(settle);
+    // A check that never answers must not keep the button disabled: after 10 s it offers the placeholder.
+    linkTimer=win.setTimeout(function(){linkTimer=null;settle(null);},10000);
+    function show(message,text){
+      panel.replaceChildren();
+      var status=el('p',{id:'artifact-agent-handoff-status',className:'artifact-handoff-status',textContent:message},panel);status.setAttribute('role','status');
+      if(text!=null){
+        var box=el('textarea',{id:'artifact-agent-handoff-text',className:'artifact-handoff-text',readOnly:true,rows:3,value:text},panel);
+        box.setAttribute('aria-label','Handoff for a Claude session');
+        panel.hidden=false;box.focus();box.select();
+      }
+      var close=el('button',{type:'button',className:'bbtn',textContent:'Close'},panel);
+      close.addEventListener('click',function(){panel.hidden=true;panel.replaceChildren();button.focus();});
+      panel.hidden=false;
+    }
+    button.addEventListener('click',function(){
+      if(!settled)return;
+      var mine=++run,text=artifactHandoffText(link),note=link?'':' This page could not confirm its own link: replace '+
+        ARTIFACT_LINK_PLACEHOLDER+' with this artifact\'s link before you send it.';
+      var clipboard=null,written;
+      try{clipboard=win.navigator.clipboard;}catch(ex){clipboard=null;}
+      // Called here, in the click handler itself; only its answer is awaited.
+      try{
+        if(!clipboard || typeof clipboard.writeText!=='function')throw Error('no clipboard');
+        written=Promise.resolve(clipboard.writeText(text));
+      }catch(ex){written=Promise.reject(ex);}
+      written.then(function(){
+        if(mine===run && !closed)show('Copied. Paste it into a Claude session.'+note,null);
+      },function(){
+        if(mine===run && !closed)show('Copy this text into a Claude session.'+note,text);
+      });
+    });
+  }
+  var claude=null,runtimeArtifact=null;try{claude=win.claude;}catch(ex){claude=null;}
   if(!claude || typeof claude.use!=='function')section.dataset.access='read';
   else{
     // use() never rejects by contract; guard anyway. Only a true canEdit() offers Edit.
@@ -129,13 +197,17 @@ function initWorkbenchArtifactReader(opts){
       Promise.resolve().then(function(){return claude.use('artifact');}).catch(function(){return null;}),
       Promise.resolve().then(function(){return claude.use('user');}).catch(function(){return null;})
     ]).then(function(found){
-      var artifact=found[0],user=found[1];
+      var artifact=found[0],user=found[1];runtimeArtifact=artifact;
       if(!artifact || typeof artifact.publish!=='function' || !user || typeof user.canEdit!=='function')return false;
       return Promise.resolve(user.canEdit()).catch(function(){return false;});
     }).then(function(canEdit){
       if(closed)return;
       section.dataset.access=canEdit===true?'edit':'read';
-      if(canEdit===true)offerEdit();
+      if(canEdit===true){
+        offerEdit();offerHandoff(runtimeArtifact);
+        // #1464: agent proposals are reviewed by editors only.
+        if(opts.agent)agent=opts.agent({host:notices,latestText:function(){return latestText;},replaceLatest:replaceLatest});
+      }
     });
   }
   return {destroy:destroy};

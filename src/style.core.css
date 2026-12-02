@@ -323,6 +323,12 @@ body .docview .layout-has-attached-controls>.layout-docked-card>.termbar{
 .prose-list{margin:.5em 0;padding-left:1.5em;list-style:disc;}
 .prose-list .prose-list{margin:.25em 0;list-style:circle;}
 .prose-list>li{margin:.2em 0;}
+/* #1469 section text blocks: numbered lists, headings below the section's h3, and rules. */
+ol.prose-list,.prose-list ol.prose-list{list-style:decimal;}
+.sec-text .prose-h{margin:.9em 0 .35em;font-weight:600;line-height:1.3;color:inherit;}
+.sec-text h4.prose-h{font-size:1.15em;}.sec-text h5.prose-h{font-size:1.05em;}.sec-text h6.prose-h{font-size:1em;}
+.sec-text .prose-h:first-child{margin-top:0;}
+.sec-text .prose-rule{border:0;border-top:1px solid currentColor;opacity:.25;margin:1em 0;}
 .prose-code{box-sizing:border-box;max-width:100%;min-width:0;margin:10px 0;padding:12px 14px;
   border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:9px;
   background:color-mix(in srgb,currentColor 5%,transparent);color:inherit;

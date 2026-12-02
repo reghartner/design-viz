@@ -100,6 +100,8 @@ test('editor selection and drag cursors stay off in the read-only view and retur
     'a bullet':'#artifact-reader-view .sec-bullets li[data-dv-bullet]',
     'a group':'#artifact-reader-view g.grp',
     'a group box':'#artifact-reader-view g.grp .grpbox',
+    // The step caption under the diagram: only the Workbench makes it selectable.
+    'the step caption':'#artifact-reader-view .stepline',
   };
   for(const [label,selector] of Object.entries(reading)){
     const value=await cursor(frame,selector);
@@ -112,7 +114,7 @@ test('editor selection and drag cursors stay off in the read-only view and retur
   await expect(editor.locator('#docview .sec-text[data-dv-para]').first()).toBeVisible();
   expect(await frame.evaluate(()=>document.body.classList.contains('workspace-canvas'))).toBe(true);
   expect(await frame.evaluate(()=>getComputedStyle(document.body).overflowY)).toBe('hidden');
-  for(const selector of ['#docview .sec-text[data-dv-para]','#docview .sec-bullets li[data-dv-bullet]','#docview g.grp'])
+  for(const selector of ['#docview .sec-text[data-dv-para]','#docview .sec-bullets li[data-dv-bullet]','#docview g.grp','#docview .stepline'])
     expect(await cursor(frame,selector),selector+' in the editor').toBe('pointer');
   expect(await cursor(frame,'#docview g.grp .grpbox'),'a group box in the editor').toBe('grab');
   expect(await probe(frame)).toEqual({calls:[],errors:[]});

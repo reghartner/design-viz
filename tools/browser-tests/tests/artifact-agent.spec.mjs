@@ -346,3 +346,26 @@ test('a missing-at proposal replaced by the same spec with another summary is an
   expect(writes[1].proposal,'each answer has its own digest').not.toBe(first);
   expect(await publishes(frame)).toEqual([]);
 });
+
+/* Review (cycle 6): every proposal whose at is not a string with non-blank text is invalid,
+   stored with for: null plus its digest, and answered exactly once across a reload. */
+for(const [label,value] of [['missing',undefined],['""',''],['"   "','   '],['123',123],['{}',{}],['null',null]]){
+  test('a proposal with at '+label+' is answered invalid once, for null with a digest, across a reload',async({page,server,audit})=>{
+    const sent=proposal(await renamed());
+    if(value===undefined)delete sent.at;else sent.at=value;
+    const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:sent}}});
+    await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:null});
+    const decision=(await dbState(frame)).docs[DECISION];
+    expect(decision.findings.some(finding=>/^at:/.test(finding)),'a finding names at').toBe(true);
+    expect(decision.proposal).toMatch(/^[0-9a-f]{8}$/);
+    await expect(notice(editor)).toBeVisible();
+    await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+    await pause(frame);
+    await page.reload();
+    await expect(notice(editor)).toBeVisible();
+    await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+    const after=page.frame({url:server.origin+'/artifact/index.html'});await pause(after);
+    expect((await dbState(after)).log.filter(entry=>entry.path===DECISION),'answered exactly once').toHaveLength(1);
+    expect(await publishes(after)).toEqual([]);
+  });
+}

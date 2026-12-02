@@ -19,11 +19,20 @@
    an accepted answer is cleared the same conditional way. */
 var ARTIFACT_AGENT_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
+/* A short, deterministic digest of a proposal's summary and spec (FNV-1a, 32 bits). An invalid
+   proposal without at is answered with it (decision.proposal) so it is answered only once. */
+function artifactAgentDigest(data){
+  var text=(data && typeof data.summary==='string'?data.summary:'')+'\n'+(data && typeof data.spec==='string'?data.spec:''),hash=0x811c9dc5;
+  for(var i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)>>>0;}
+  return ('0000000'+hash.toString(16)).slice(-8);
+}
 // Findings for a proposal document; an empty list means it can be reviewed.
 function artifactAgentFindings(data){
   if(!data || typeof data!=='object')return ['The proposal is not a document with summary, spec, base, from and at.'];
   var findings=[];
   if(typeof data.summary!=='string' || !data.summary.trim())findings.push('summary: a short description of the change is required.');
+  // at identifies the proposal in its decision and in the saved version's history entry.
+  if(typeof data.at!=='string' || !data.at.trim())findings.push('at: the time the proposal was made (an ISO date string) is required.');
   if(typeof data.spec!=='string' || !data.spec.trim()){findings.push('spec: the full spec text is required.');return findings;}
   var raw;
   try{raw=JSON.parse(data.spec);}catch(ex){findings.push('spec: JSON parse: '+ex.message);return findings;}
@@ -49,7 +58,10 @@ function initWorkbenchArtifactAgent(opts){
   // The answer already given to this proposal (by at), if any.
   function answerFor(data){
     if(accepted.has(keyOf(data)))return 'accepted';
-    return decision && data && typeof data.at==='string' && decision.for===data.at?decision.decision:null;
+    if(!decision || !data)return null;
+    if(typeof data.at==='string' && data.at)return decision.for===data.at?decision.decision:null;
+    // No at: only an invalid answer naming this proposal's digest counts.
+    return decision.decision==='invalid' && decision.for==null && decision.proposal===artifactAgentDigest(data)?'invalid':null;
   }
   function answer(proposal,fields){
     return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:typeof proposal.at==='string'?proposal.at:null,at:now()},fields));
@@ -71,7 +83,9 @@ function initWorkbenchArtifactAgent(opts){
       var findings=artifactAgentFindings(current),key=keyOf(current);
       // Answer an invalid proposal once: not again for a repeated snapshot or after a reload.
       if(findings.length && !answeredInvalid.has(key) && answerFor(current)!=='invalid'){
-        answeredInvalid.add(key);answer(current,{decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings}).catch(function(){answeredInvalid.delete(key);});
+        var fields={decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings};
+        if(typeof current.at!=='string' || !current.at)fields.proposal=artifactAgentDigest(current);
+        answeredInvalid.add(key);answer(current,fields).catch(function(){answeredInvalid.delete(key);});
       }
       // Answered accepted earlier but still here (its delete failed or was interrupted): clear it
       // once, conditionally, as after an Accept. Never publishes.

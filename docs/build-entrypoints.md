@@ -229,7 +229,9 @@ reads it again just before saving. A proposal that already has an accepted
 answer but is still present is cleared on load. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
-proposal's `at`) and `at`. Non-editors see none of this.
+proposal's `at`) and `at`. A proposal without a string `at` is invalid; its
+answer has `for: null` and `proposal`, a short digest of its summary and spec,
+so it is answered only once. Non-editors see none of this.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

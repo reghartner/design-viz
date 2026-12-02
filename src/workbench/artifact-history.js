@@ -32,6 +32,15 @@ function createArtifactVersionStore(win){
       if(!copies.has(n)){var read=fetchText(artifactVersionPath(n));copies.set(n,read);read.catch(function(){copies.delete(n);});}
       return copies.get(n);
     },
+    // #1464: history.json read again now, not cached (Accept checks it just before saving).
+    fresh:function(){
+      return fetchText('history.json').then(function(text){
+        var parsed=null;
+        if(text!=null){try{parsed=JSON.parse(text);}catch(ex){throw Error('history.json is not valid JSON');}}
+        if(!artifactHistoryVersions(parsed))throw Error('history.json is not a version history this editor can extend');
+        return parsed;
+      });
+    },
     // After this view's Save: its history and the copies it wrote.
     saved:function(next,texts){
       history=next;loading=Promise.resolve(next);
@@ -166,10 +175,22 @@ function initWorkbenchArtifactHistory(opts){
       compareStatus.textContent=pair.from==null?'Version '+pair.to+' is the oldest stored version.':'Changes from version '+pair.from+' to version '+pair.to+'.';
     }).catch(function(ex){if(token===compareRun)compareStatus.textContent='These versions could not be compared: '+(ex && ex.message || ex)+'.';});
   }
-  function show(pair){
+  /* #1464: compare two diagram texts that are not both stored versions (the latest against an
+     agent proposal), in the same panel and compare view. */
+  function compareTexts(beforeText,afterText,titles){
+    var token=++compareRun;
+    if(view){view.destroy();view=null;}host.replaceChildren();
+    list.querySelectorAll('.artifact-history-row').forEach(function(row){row.setAttribute('aria-current','false');});
+    try{
+      var before=documentSide(beforeText),after=documentSide(afterText);
+      view=mountCompareView(host,{before:before && before.resolved,after:after.resolved,entries:compareDocuments(before,after),skin:opts.skin(),titles:titles});
+      compareStatus.textContent='Changes from '+titles.before+' to '+titles.after+'.';
+    }catch(ex){if(token===compareRun)compareStatus.textContent='These diagrams could not be compared: '+(ex && ex.message || ex)+'.';}
+  }
+  function show(pair,texts){
     panel.hidden=false;open.setAttribute('aria-expanded','true');
-    store.load().then(function(history){renderList(history);if(pair)compare(pair);close.focus();},
-      function(ex){list.replaceChildren();listStatus.textContent='History could not be read: '+ex.message+'.';});
+    store.load().then(function(history){renderList(history);if(pair)compare(pair);if(texts)compareTexts(texts.before,texts.after,texts.titles);close.focus();},
+      function(ex){list.replaceChildren();listStatus.textContent='History could not be read: '+ex.message+'.';if(texts)compareTexts(texts.before,texts.after,texts.titles);});
   }
   function hide(){
     compareRun++;if(view){view.destroy();view=null;}host.replaceChildren();compareStatus.textContent='';
@@ -211,6 +232,12 @@ function initWorkbenchArtifactHistory(opts){
       });
     },
     copy:function(n){return store.copy(n);},
+    // #1464: open History on a compare of two texts, e.g. the latest against an agent proposal.
+    preview:function(beforeText,afterText,titles){show(null,{before:beforeText,after:afterText,titles:titles});},
+    // #1464: the stored history, and this view's Save of a version it published itself.
+    load:function(){return store.load();},
+    fresh:function(){return store.fresh();},
+    stored:function(next,copies){store.saved(next,copies);},
     describe:function(entry,profiles){return {when:when(entry.at),who:who(entry,profiles)};},
     setViewer:function(fn){viewer=fn || null;},
     // This view saved: it has looked at its own version.

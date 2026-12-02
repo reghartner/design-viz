@@ -39,7 +39,8 @@ function stubClaude(config){
   const artifact=Object.freeze({publish(files){
     const list=calls();list.push(files);sessionStorage.setItem(KEY,JSON.stringify(list));
     const reject=config.reject && (!config.reject.once || list.length===1)?config.reject.code:null;
-    if(!reject)return Promise.resolve({version:'v'+list.length});
+    // A test can hold a publish open (window.__holdPublish, a promise) to act while it is in flight.
+    if(!reject)return Promise.resolve(window.__holdPublish).then(()=>({version:'v'+list.length}));
     if(reject==='conflict')setTimeout(()=>location.reload(),100);
     return Promise.reject({code:reject,message:'stub '+reject});
   }});
@@ -49,8 +50,34 @@ function stubClaude(config){
   const user=Object.freeze({canEdit:()=>Promise.resolve(config.canEdit!==false),isOwner:()=>Promise.resolve(false),
     can:()=>Promise.resolve(null),id:()=>Promise.resolve(id),me:()=>Promise.resolve({id,name:'',email:null,canEdit:config.canEdit!==false}),
     profiles:ids=>Promise.resolve(Object.fromEntries(ids.map(one=>[one,{id:one,name:names[one] || '',isMe:one===id}])))});
+  /* #1464 db: config.db (path -> document data) seeds the store; without it use('db') is null.
+     Documents and the log of page writes persist in sessionStorage, so a reload sees the same
+     store (as the real db does). window.__stubDb.put() writes as an agent would.
+     config.dbFailSet {path: n} rejects the next n page writes to that path ('unavailable');
+     config.dbFailDelete {path: n} does the same for deletes. */
+  let db=null;
+  if(config.db){
+    const STORE='artifact-stub-db',copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+    let saved=null;try{saved=JSON.parse(sessionStorage.getItem(STORE) || 'null');}catch(error){saved=null;}
+    const docs=new Map(Object.entries(saved?saved.docs:config.db)),log=saved?saved.log:[],failures=saved?saved.failures:Object.assign({},config.dbFailSet || {}),listeners=new Map();
+    const deleteFailures=saved && saved.deleteFailures?saved.deleteFailures:Object.assign({},config.dbFailDelete || {});
+    const persist=()=>sessionStorage.setItem(STORE,JSON.stringify({docs:Object.fromEntries(docs),log,failures,deleteFailures}));persist();
+    const snap=path=>({id:path.split('/').pop(),exists:docs.has(path),data:()=>copy(docs.get(path)),metadata:{fromCache:false,hasPendingWrites:false}});
+    const notify=path=>(listeners.get(path) || new Set()).forEach(next=>setTimeout(()=>next(snap(path)),0));
+    db=Object.freeze({doc(path){return Object.freeze({id:path.split('/').pop(),path,
+      get:()=>Promise.resolve(snap(path)),
+      set(data){
+        if(failures[path]>0){failures[path]--;persist();return Promise.reject({code:'unavailable',message:'stub write failure'});}
+        log.push({op:'set',path,data:copy(data)});docs.set(path,copy(data));persist();notify(path);return Promise.resolve();},
+      update(data){if(!docs.has(path))return Promise.reject({code:'invalid_argument',message:'no document'});log.push({op:'update',path,data:copy(data)});docs.set(path,Object.assign(copy(docs.get(path)),copy(data)));persist();notify(path);return Promise.resolve();},
+      delete(){
+        if(deleteFailures[path]>0){deleteFailures[path]--;persist();return Promise.reject({code:'unavailable',message:'stub delete failure'});}
+        log.push({op:'delete',path});docs.delete(path);persist();notify(path);return Promise.resolve();},
+      onSnapshot(next){if(!listeners.has(path))listeners.set(path,new Set());listeners.get(path).add(next);setTimeout(()=>next(snap(path)),0);return ()=>listeners.get(path).delete(next);}});}});
+    window.__stubDb={log,put(path,data){docs.set(path,copy(data));persist();notify(path);},state:()=>({docs:Object.fromEntries([...docs].map(([key,value])=>[key,copy(value)])),log:copy(log)})};
+  }
   window.claude=Object.freeze({use:name=>new Promise(resolve=>setTimeout(()=>resolve(
-    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:null),0))});
+    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:name==='db'?db:null),0))});
 }
 
 // Registers the host server for the calling spec file and returns its helpers.
@@ -87,4 +114,6 @@ export async function editArtifact(editor){
   await expect(editor.locator('#workbench-workspace')).toBeVisible();
 }
 export async function probe(frame){return frame.evaluate(()=>window.__artifactProbe);}
+// #1464: the stub db's documents and the page's writes to it, in order.
+export async function dbState(frame){return frame.evaluate(()=>window.__stubDb.state());}
 export async function publishes(frame){return frame.evaluate(()=>JSON.parse(sessionStorage.getItem('artifact-stub-publishes') || '[]'));}

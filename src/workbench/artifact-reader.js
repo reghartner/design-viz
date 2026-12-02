@@ -13,7 +13,7 @@
    opts: {document, window, text (flowspec.json), skin(page), history, edit()}.
    section.dataset.access: pending until the runtime answers, then read or edit. */
 function initWorkbenchArtifactReader(opts){
-  var doc=opts.document,win=opts.window,latest=normalize(JSON.parse(opts.text)),closed=false;
+  var doc=opts.document,win=opts.window,latestText=opts.text,latest=normalize(JSON.parse(latestText)),closed=false,agent=null;
   var history=opts.history,versions=[],profiles={},shown='latest',token=0,editButton=null;
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var workspace=doc.getElementById('workbench-workspace');
@@ -99,26 +99,37 @@ function initWorkbenchArtifactReader(opts){
      Latest, so the not-latest banner can never show over the latest diagram. When Claude
      republished it without a Save, it is not yet a version and the newest stored version is
      listed (and marked not latest) on its own. */
-  history.versions().then(function(found){
+  function buildPicker(){
+   return history.versions().then(function(found){
     if(closed || !found.versions.length)return;
     versions=found.versions;profiles=found.profiles;
     return history.copy(newest()).catch(function(){return null;}).then(function(text){
       if(closed)return;
-      var same=text===opts.text,listed=same?versions.slice(0,-1):versions;
-      if(!listed.length)return;
+      var same=text===latestText,listed=same?versions.slice(0,-1):versions;
+      picker.replaceChildren();
+      if(!listed.length){picker.hidden=true;return;}
       el('option',{value:'latest',textContent:same?'Latest · '+label(versions[versions.length-1]):'Latest · not yet saved as a version'},picker);
       listed.slice().reverse().forEach(function(entry){el('option',{value:String(entry.n),textContent:label(entry)},picker);});
       picker.hidden=false;state();
     });
-  }).catch(function(){});
+   }).catch(function(){});
+  }
+  buildPicker();
+  /* #1464: an accepted agent proposal is the new latest version; this view keeps running after
+     its own files publish, so it shows it and rebuilds the picker from the saved history. */
+  function replaceLatest(text){
+    latestText=text;latest=normalize(JSON.parse(text));error.hidden=true;
+    token++;shown='latest';render(latest);state();buildPicker();
+  }
 
   function destroy(){
     if(closed)return;closed=true;token++;history.setViewer(null);
+    if(agent)agent.destroy();
     topObserver.disconnect();canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
   }
   function offerEdit(){
     editButton=el('button',{type:'button',id:'artifact-edit',className:'rbtn',textContent:'Edit',title:'Edit this diagram; Save stores a new version'},actions);
-    editButton.addEventListener('click',function(){destroy();opts.edit();});
+    editButton.addEventListener('click',function(){destroy();opts.edit(latestText);});
     state();
   }
   var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
@@ -135,7 +146,11 @@ function initWorkbenchArtifactReader(opts){
     }).then(function(canEdit){
       if(closed)return;
       section.dataset.access=canEdit===true?'edit':'read';
-      if(canEdit===true)offerEdit();
+      if(canEdit===true){
+        offerEdit();
+        // #1464: agent proposals are reviewed by editors only.
+        if(opts.agent)agent=opts.agent({host:notices,latestText:function(){return latestText;},replaceLatest:replaceLatest});
+      }
     });
   }
   return {destroy:destroy};

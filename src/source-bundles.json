@@ -136,6 +136,8 @@
     "workbench/artifact-versions.js",
     "workbench/artifact-history.js",
     "workbench/artifact-reader.js",
+    "workbench/artifact-agent-contract.js",
+    "workbench/artifact-agent.js",
     "workbench/artifact-save.js",
     "core/arrange/placement.js",
     "core/arrange/routing.js",

@@ -177,8 +177,9 @@ import uses the file input and drag and drop. The normal Workbench page is uncha
 
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
-`{"artifact": {}, "user": {"scopes": ["profile"]}}` (the profile scope lets
-History show savers' names). Edits stay a browser draft until **Save**. Each
+`{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}}`
+(the profile scope lets History show savers' names; the db rule keeps agent
+proposals and decisions to Editors and the Owner). Edits stay a browser draft until **Save**. Each
 Save is one `artifact.publish(files)` call that writes these files:
 
 - `flowspec.json`;
@@ -243,6 +244,27 @@ without the page build. It reads the backend runtime
 clean checkout run `python3 tools/build.py` first (or pass
 `--runtime <generated-runtime.cjs>`). Without the runtime it exits with status 2
 and names that command.
+
+**Agent proposals** (#1462). An agent writes a proposal to the artifact's db
+document `flowview-agent/proposal`: `summary`, `spec` (the full spec text, at
+most 256 KiB), `base` (the version it was made on), `from` and `at`. For
+editors, the read-only view validates it with the page's own validator. A valid
+proposal shows "Agent proposal ready" with a preview of the changes and a
+warning when it was made on an older version. **Accept** is offered once the
+editor has previewed that exact proposal, and saves it as a normal
+version with the note "Agent: <summary>", answers `accepted` with that version
+in `flowview-agent/decision` and clears the proposal if it is still the one
+accepted; if the answer cannot be written, the page says so and offers Retry.
+The version's `history.json` entry records the proposal's `at` (`proposal`), so
+after a reload a saved proposal is never offered for Accept again, only **Tell
+the agent**. Accept is offered only after `history.json` was read, and Accept
+reads it again just before saving. A proposal that already has an accepted
+answer but is still present is cleared on load. **Reject** answers
+`rejected` with the editor's feedback. An invalid proposal is answered `invalid`
+with its findings. Each decision also has `text`, `findings`, `for` (the
+proposal's `at`) and `at`. A proposal whose `at` is not a non-blank string is invalid; its
+answer has `for: null` and `proposal`, a short digest of its summary and spec,
+so it is answered only once. Non-editors see none of this.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

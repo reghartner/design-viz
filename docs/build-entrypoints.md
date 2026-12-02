@@ -229,7 +229,7 @@ reads it again just before saving. A proposal that already has an accepted
 answer but is still present is cleared on load. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
-proposal's `at`) and `at`. A proposal without a string `at` is invalid; its
+proposal's `at`) and `at`. A proposal whose `at` is not a non-blank string is invalid; its
 answer has `for: null` and `proposal`, a short digest of its summary and spec,
 so it is answered only once. Non-editors see none of this.
 

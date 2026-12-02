@@ -58,7 +58,9 @@ function initWorkbenchArtifactAgent(opts){
   /* Which proposal an answer is for, the one key for the in-page and the stored "already
      answered" checks: its at (with its spec), or without an at the digest stored in
      decision.proposal. */
-  function hasAt(data){return !!data && typeof data.at==='string' && !!data.at;}
+  // at counts only as a string with non-blank text; anything else (missing, blank, a number, an
+  // object, null) is keyed and answered by its digest, with for: null.
+  function hasAt(data){return !!data && typeof data.at==='string' && !!data.at.trim();}
   function answerKey(data){return hasAt(data)?keyOf(data):'digest:'+artifactAgentDigest(data);}
   // The answer already given to this proposal (by at), if any.
   function answerFor(data){
@@ -69,7 +71,7 @@ function initWorkbenchArtifactAgent(opts){
     return decision.decision==='invalid' && decision.for==null && decision.proposal===artifactAgentDigest(data)?'invalid':null;
   }
   function answer(proposal,fields){
-    return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:typeof proposal.at==='string'?proposal.at:null,at:now()},fields));
+    return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:hasAt(proposal)?proposal.at:null,at:now()},fields));
   }
   // Proposals already saved as versions (their at in history.json), with the version number.
   function savedVersion(data){return data && typeof data.at==='string' && saved.has(data.at)?saved.get(data.at):null;}

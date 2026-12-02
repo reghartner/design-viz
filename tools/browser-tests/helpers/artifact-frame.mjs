@@ -36,7 +36,23 @@ function stubClaude(config){
   if(!/\/artifact\/index\.html$/.test(location.pathname))return;
   const KEY='artifact-stub-publishes';
   const calls=()=>{try{return JSON.parse(sessionStorage.getItem(KEY) || '[]');}catch(error){return [];}};
-  const artifact=Object.freeze({publish(files){
+  /* #1465 config.metadata {id}: artifact.metadata(refs) answers that id for every ref and records
+     the refs in window.__metadataCalls; without it the namespace has no metadata (an older runtime).
+     With config.metadata.hold the answer waits until the test calls window.__releaseMetadata().
+     config.clipboard 'record' or 'reject': navigator.clipboard.writeText records the text in
+     window.__clipboard, or rejects as a frame without clipboard permission does. */
+  window.__metadataCalls=[];
+  const metadata=config.metadata?{metadata(refs){window.__metadataCalls.push([...refs]);
+    const answer=()=>Object.fromEntries(refs.map(ref=>[ref,{id:config.metadata.id,title:'',type:null}]));
+    if(config.metadata.hold)return new Promise(resolve=>{window.__releaseMetadata=()=>resolve(answer());});
+    return Promise.resolve(answer());}}:{};
+  if(config.clipboard){
+    window.__clipboard=[];
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:Object.freeze({writeText(text){
+      if(config.clipboard==='reject')return Promise.reject(new DOMException('Write permission denied.','NotAllowedError'));
+      window.__clipboard.push(String(text));return Promise.resolve();}})});
+  }
+  const artifact=Object.freeze({...metadata,publish(files){
     const list=calls();list.push(files);sessionStorage.setItem(KEY,JSON.stringify(list));
     const reject=config.reject && (!config.reject.once || list.length===1)?config.reject.code:null;
     // A test can hold a publish open (window.__holdPublish, a promise) to act while it is in flight.
@@ -89,20 +105,26 @@ export function artifactHost(test){
     await new Promise(resolve=>host.listen(0,resolve));
   });
   test.afterAll(async()=>{if(host)await new Promise(resolve=>host.close(resolve));});
-  async function openArtifact(page,server,audit,{claude=null}={}){
+  /* frameHost (#1465): serve the artifact from https://<frameHost>/artifact/ instead of the
+     fixture origin, as claude.ai serves it from <artifact uuid>.frame.claudeusercontent.com. The
+     page's own files there are answered from the fixture server; nothing leaves the machine. */
+  async function openArtifact(page,server,audit,{claude=null,frameHost=null}={}){
     const url='http://localhost:'+host.address().port+'/claude-frame.html';
+    const origin=frameHost?'https://'+frameHost:server.origin;
     hostPage='<!doctype html><meta charset="utf-8"><title>Artifact host</title>'+
       '<style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>'+
-      '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>';
+      '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+origin+'/artifact/index.html"></iframe>';
     // The audit aborts other origins; this one exact page goes through to the host server.
     await audit.mockExternal(url,route=>route.continue());
+    if(frameHost)for(const name of ['index.html','flowspec.json','history.json'])
+      await audit.mockExternal(origin+'/artifact/'+name,async route=>route.fulfill({response:await route.fetch({url:server.origin+'/artifact/'+name})}));
     // The editor reads history.json at load (#1450); a freshly published artifact has none.
-    const history=server.origin+'/artifact/history.json';audit.allowStatus(404,value=>value===history);
+    const history=origin+'/artifact/history.json';audit.allowStatus(404,value=>value===history);
     await page.addInitScript(recordSandboxCalls);
     if(claude)await page.addInitScript(stubClaude,claude);
     await page.goto(url);
-    const frame=page.frame({url:server.origin+'/artifact/index.html'});
-    expect(frame,'the editor frame loaded from the page origin').not.toBeNull();
+    const frame=page.frame({url:origin+'/artifact/index.html'});
+    expect(frame,'the editor frame loaded from the artifact origin').not.toBeNull();
     expect(new URL(page.url()).origin).not.toBe(server.origin);
     return {editor:page.frameLocator('iframe'),frame};
   }

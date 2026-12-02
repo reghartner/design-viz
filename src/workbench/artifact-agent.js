@@ -66,7 +66,7 @@ function initWorkbenchArtifactAgent(opts){
   function answerFor(data){
     if(accepted.has(keyOf(data)))return 'accepted';
     if(!decision || !data)return null;
-    if(hasAt(data))return decision.for===data.at?decision.decision:null;
+    if(hasAt(data))return typeof decision.for==='string' && decision.for===data.at?decision.decision:null;
     // No at: only an invalid answer naming this proposal's digest counts.
     return decision.decision==='invalid' && decision.for==null && decision.proposal===artifactAgentDigest(data)?'invalid':null;
   }
@@ -74,9 +74,9 @@ function initWorkbenchArtifactAgent(opts){
     return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:hasAt(proposal)?proposal.at:null,at:now()},fields));
   }
   // Proposals already saved as versions (their at in history.json), with the version number.
-  function savedVersion(data){return data && typeof data.at==='string' && saved.has(data.at)?saved.get(data.at):null;}
+  function savedVersion(data){return hasAt(data) && saved.has(data.at)?saved.get(data.at):null;}
   function remember(stored){
-    (artifactHistoryVersions(stored) || []).forEach(function(entry){if(typeof entry.proposal==='string' && entry.proposal)saved.set(entry.proposal,entry.n);});
+    (artifactHistoryVersions(stored) || []).forEach(function(entry){if(typeof entry.proposal==='string' && entry.proposal.trim())saved.set(entry.proposal,entry.n);});
   }
   // Accept is offered only once history.json was read: it is what says a proposal was saved.
   function update(){
@@ -96,8 +96,8 @@ function initWorkbenchArtifactAgent(opts){
       }
       // Answered accepted earlier but still here (its delete failed or was interrupted): clear it
       // once, conditionally, as after an Accept. Never publishes.
-      if(decision && decision.decision==='accepted' && decision.for===current.at && !accepted.has(key) && !clearing.has(key)){
-        clearing.add(key);clear({key:key,fields:{version:decision.version}},true);
+      if(hasAt(current) && answerFor(current)==='accepted' && !accepted.has(key) && !clearing.has(key)){
+        clearing.add(key);clear({key:key,proposal:current,fields:{version:decision.version}},true);
       }
     }
     render();
@@ -181,6 +181,7 @@ function initWorkbenchArtifactAgent(opts){
   var pending=null;
   function tellAgent(){
     var sent=pending;
+    if(!sent || !hasAt(sent.proposal))return; // only a proposal with an at was saved and can be answered accepted
     answer(sent.proposal,sent.fields).then(function(){
       if(pending===sent)pending=null;
       accepted.add(sent.key);render();
@@ -190,8 +191,10 @@ function initWorkbenchArtifactAgent(opts){
   // Delete the proposal only while it is still the accepted one; a newer one stays.
   // quiet: on load nothing new happened, so only a failure is shown.
   function clear(sent,quiet){
+    if(!sent || !hasAt(sent.proposal))return; // never clears a proposal without an at
     proposalRef.get().then(function(snap){
-      if(snap && snap.exists && keyOf(snap.data())===sent.key)return proposalRef.delete();
+      var data=snap && snap.exists?snap.data():null;
+      if(hasAt(data) && keyOf(data)===sent.key)return proposalRef.delete();
     }).then(function(){if(!quiet || !outcome.hidden)showOutcome(sent.fields.version,'The agent was told.');},function(ex){
       showOutcome(sent.fields.version,'The agent was told. The accepted proposal could not be cleared: '+failure(ex)+'.',function(){clear(sent);});
     });
@@ -199,6 +202,7 @@ function initWorkbenchArtifactAgent(opts){
   /* Accept is a normal Save of the previewed proposal text: one files publish planned by
      planArtifactSave, so history, pruning and the whole-version conflict check are unchanged. */
   function acceptProposal(proposal){
+    if(!hasAt(proposal))return; // invalid without an at; never offered, never saved
     var key=keyOf(proposal),published=reader.latestText(),text=proposal.spec,loaded=null;
     busy=true;message='Saving…';render();
     // Re-read the proposal: Accept saves nothing if it changed since the editor's Preview.
@@ -209,7 +213,7 @@ function initWorkbenchArtifactAgent(opts){
       return Promise.all([history.load(),history.fresh().catch(function(ex){throw {code:'history',message:failure(ex)};})]);
     }).then(function(read){
       remember(read[0]);remember(read[1]);
-      if(typeof proposal.at==='string' && saved.has(proposal.at))throw {code:'saved'};
+      if(savedVersion(proposal)!=null)throw {code:'saved'};
       var stored=read[0],all=artifactHistoryVersions(stored) || [];
       loaded={history:stored};
       return all.length?history.copy(all[all.length-1].n).catch(function(){return null;}):null;
@@ -218,7 +222,7 @@ function initWorkbenchArtifactAgent(opts){
       return Promise.resolve(user && typeof user.id==='function'?user.id():null).catch(function(){return null;});
     }).then(function(by){
       var plan=planArtifactSave({history:loaded.history,published:published,newest:loaded.newest,text:text,note:'Agent: '+proposal.summary.trim(),
-        proposal:typeof proposal.at==='string'?proposal.at:null,
+        proposal:hasAt(proposal)?proposal.at:null,
         by:typeof by==='string' && by?by:null,at:now(),
         changes:{outside:artifactChangeCounts(loaded.newest,published),edit:artifactChangeCounts(published,text)}});
       if(plan.error)throw {code:'plan',message:plan.error};

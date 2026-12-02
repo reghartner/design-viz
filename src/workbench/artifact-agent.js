@@ -13,7 +13,10 @@
    sees "Saved as version N"; if the answer to the agent fails, Retry writes it again without
    publishing twice. The accepted proposal's at is recorded in its history.json entry, so after a
    reload a saved proposal is never offered for Accept again, only "Tell the agent". A proposal
-   that cannot be cleared after the answer is shown, with a Retry that only deletes. */
+   that cannot be cleared after the answer is shown, with a Retry that only deletes.
+   Accept is offered only after history.json was read, and re-reads it just before saving: a
+   proposal it records as saved is never published again. On load, a proposal that already has
+   an accepted answer is cleared the same conditional way. */
 var ARTIFACT_AGENT_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
 // Findings for a proposal document; an empty list means it can be reviewed.
@@ -36,6 +39,7 @@ function initWorkbenchArtifactAgent(opts){
   var proposalRef=null,decisionRef=null,artifact=null,user=null,busy=false;
   var current=null,decision=null,proposalLoaded=false,decisionLoaded=false;
   var previewed=null,previewedAny=false,accepted=new Set(),answeredInvalid=new Set(),message='',saved=new Map(),loadRun=0;
+  var historyState='pending',historyError='',clearing=new Set();
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var box=el('div',{id:'artifact-agent',className:'artifact-agent',hidden:true},reader.host);box.setAttribute('role','status');
   var outcome=el('div',{id:'artifact-agent-outcome',className:'artifact-agent-outcome',hidden:true},reader.host);outcome.setAttribute('role','status');
@@ -52,13 +56,15 @@ function initWorkbenchArtifactAgent(opts){
   }
   // Proposals already saved as versions (their at in history.json), with the version number.
   function savedVersion(data){return data && typeof data.at==='string' && saved.has(data.at)?saved.get(data.at):null;}
+  function remember(stored){
+    (artifactHistoryVersions(stored) || []).forEach(function(entry){if(typeof entry.proposal==='string' && entry.proposal)saved.set(entry.proposal,entry.n);});
+  }
+  // Accept is offered only once history.json was read: it is what says a proposal was saved.
   function update(){
     if(!proposalLoaded || !decisionLoaded || closed)return;
     var run=++loadRun;
-    history.load().then(function(stored){
-      saved=new Map();
-      (artifactHistoryVersions(stored) || []).forEach(function(entry){if(typeof entry.proposal==='string' && entry.proposal)saved.set(entry.proposal,entry.n);});
-    },function(){}).then(function(){if(run===loadRun && !closed)proceed();});
+    history.load().then(function(stored){historyState='ok';historyError='';remember(stored);},
+      function(ex){historyState='failed';historyError=failure(ex);}).then(function(){if(run===loadRun && !closed)proceed();});
   }
   function proceed(){
     if(current){
@@ -66,6 +72,11 @@ function initWorkbenchArtifactAgent(opts){
       // Answer an invalid proposal once: not again for a repeated snapshot or after a reload.
       if(findings.length && !answeredInvalid.has(key) && answerFor(current)!=='invalid'){
         answeredInvalid.add(key);answer(current,{decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings}).catch(function(){answeredInvalid.delete(key);});
+      }
+      // Answered accepted earlier but still here (its delete failed or was interrupted): clear it
+      // once, conditionally, as after an Accept. Never publishes.
+      if(decision && decision.decision==='accepted' && decision.for===current.at && !accepted.has(key) && !clearing.has(key)){
+        clearing.add(key);clear({key:key,fields:{version:decision.version}},true);
       }
     }
     render();
@@ -91,6 +102,15 @@ function initWorkbenchArtifactAgent(opts){
       tell.addEventListener('click',function(){
         tell.disabled=true;pending={key:keyOf(savedProposal),proposal:savedProposal,fields:{decision:'accepted',version:version}};tellAgent();
       });
+      return;
+    }
+    if(historyState!=='ok'){
+      el('strong',{textContent:'Agent proposal: '+current.summary.trim()},box);
+      if(historyState==='failed'){
+        el('span',{textContent:' Could not read the version history ('+historyError+'), so this proposal cannot be accepted yet.'},box);
+        var again=el('button',{type:'button',className:'bbtn',textContent:'Retry'},box);
+        again.addEventListener('click',function(){again.disabled=true;historyState='pending';render();update();});
+      }else el('span',{textContent:' Reading the version history…'},box);
       return;
     }
     el('strong',{textContent:'Agent proposal ready: '+current.summary.trim()},box);
@@ -147,10 +167,11 @@ function initWorkbenchArtifactAgent(opts){
     },function(ex){showOutcome(sent.fields.version,'The agent could not be told: '+failure(ex)+'.',tellAgent);});
   }
   // Delete the proposal only while it is still the accepted one; a newer one stays.
-  function clear(sent){
+  // quiet: on load nothing new happened, so only a failure is shown.
+  function clear(sent,quiet){
     proposalRef.get().then(function(snap){
       if(snap && snap.exists && keyOf(snap.data())===sent.key)return proposalRef.delete();
-    }).then(function(){showOutcome(sent.fields.version,'The agent was told.');},function(ex){
+    }).then(function(){if(!quiet || !outcome.hidden)showOutcome(sent.fields.version,'The agent was told.');},function(ex){
       showOutcome(sent.fields.version,'The agent was told. The accepted proposal could not be cleared: '+failure(ex)+'.',function(){clear(sent);});
     });
   }
@@ -162,9 +183,13 @@ function initWorkbenchArtifactAgent(opts){
     // Re-read the proposal: Accept saves nothing if it changed since the editor's Preview.
     proposalRef.get().then(function(snap){
       if(!snap || !snap.exists || keyOf(snap.data())!==key)throw {code:'changed'};
-      return history.load();
-    }).then(function(stored){
-      var all=artifactHistoryVersions(stored) || [];
+      // Re-read history.json now, and check this view's own history too: a proposal already
+      // recorded as saved is never published again.
+      return Promise.all([history.load(),history.fresh().catch(function(ex){throw {code:'history',message:failure(ex)};})]);
+    }).then(function(read){
+      remember(read[0]);remember(read[1]);
+      if(typeof proposal.at==='string' && saved.has(proposal.at))throw {code:'saved'};
+      var stored=read[0],all=artifactHistoryVersions(stored) || [];
       loaded={history:stored};
       return all.length?history.copy(all[all.length-1].n).catch(function(){return null;}):null;
     }).then(function(newest){
@@ -186,7 +211,9 @@ function initWorkbenchArtifactAgent(opts){
       showOutcome(plan.number,'');tellAgent();
     },function(error){
       busy=false;var code=error && error.code;
-      if(code==='changed'){previewed=null;message='The proposal changed since your preview. Preview it again before accepting.';}
+      if(code==='saved')message='';
+      else if(code==='history'){historyState='failed';historyError=error.message;message='';}
+      else if(code==='changed'){previewed=null;message='The proposal changed since your preview. Preview it again before accepting.';}
       else if(code==='conflict')message='Someone saved a newer version first. Loading it; the proposal stays.';
       else if(ARTIFACT_AGENT_READ_ONLY.indexOf(code)>=0)message='Saving is not available to you here; the proposal stays.';
       else message='Not saved: '+String(error && error.message || code || 'unknown error').replace(/\.$/,'')+'. The proposal stays.';

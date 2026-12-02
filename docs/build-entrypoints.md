@@ -224,7 +224,9 @@ in `flowview-agent/decision` and clears the proposal if it is still the one
 accepted; if the answer cannot be written, the page says so and offers Retry.
 The version's `history.json` entry records the proposal's `at` (`proposal`), so
 after a reload a saved proposal is never offered for Accept again, only **Tell
-the agent**. **Reject** answers
+the agent**. Accept is offered only after `history.json` was read, and Accept
+reads it again just before saving. A proposal that already has an accepted
+answer but is still present is cleared on load. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
 proposal's `at`) and `at`. Non-editors see none of this.

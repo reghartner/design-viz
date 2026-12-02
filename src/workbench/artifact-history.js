@@ -32,6 +32,15 @@ function createArtifactVersionStore(win){
       if(!copies.has(n)){var read=fetchText(artifactVersionPath(n));copies.set(n,read);read.catch(function(){copies.delete(n);});}
       return copies.get(n);
     },
+    // #1464: history.json read again now, not cached (Accept checks it just before saving).
+    fresh:function(){
+      return fetchText('history.json').then(function(text){
+        var parsed=null;
+        if(text!=null){try{parsed=JSON.parse(text);}catch(ex){throw Error('history.json is not valid JSON');}}
+        if(!artifactHistoryVersions(parsed))throw Error('history.json is not a version history this editor can extend');
+        return parsed;
+      });
+    },
     // After this view's Save: its history and the copies it wrote.
     saved:function(next,texts){
       history=next;loading=Promise.resolve(next);
@@ -227,6 +236,7 @@ function initWorkbenchArtifactHistory(opts){
     preview:function(beforeText,afterText,titles){show(null,{before:beforeText,after:afterText,titles:titles});},
     // #1464: the stored history, and this view's Save of a version it published itself.
     load:function(){return store.load();},
+    fresh:function(){return store.fresh();},
     stored:function(next,copies){store.saved(next,copies);},
     describe:function(entry,profiles){return {when:when(entry.at),who:who(entry,profiles)};},
     setViewer:function(fn){viewer=fn || null;},

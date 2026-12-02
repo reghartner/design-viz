@@ -237,8 +237,12 @@ the page and the kit (`ARTIFACT_AGENT_DB`):
   `version` (when accepted), `for` (the proposal's `at`) and `at`;
 - at most 262144 bytes (256 KiB) per document.
 
-`tools/artifact_agent_kit.py --out <empty folder>` writes the same kit without
-a full build.
+`python3 tools/artifact_agent_kit.py --out <empty folder>` writes the same kit
+without the page build. It reads the backend runtime
+`tools/canon/generated-runtime.cjs`, which is generated and git-ignored, so in a
+clean checkout run `python3 tools/build.py` first (or pass
+`--runtime <generated-runtime.cjs>`). Without the runtime it exits with status 2
+and names that command.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

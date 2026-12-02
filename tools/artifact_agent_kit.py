@@ -8,7 +8,8 @@ A Claude session that has only the artifact's link reads these files with the Ar
   spec-contract.md the full authoring contract, with any company fragments
   validate.cjs     tools/validate.js with the backend runtime inlined: one file, same output
 
-build.py --artifact writes them to workbench/agent/. Standalone:
+build.py --artifact writes them to workbench/agent/. Standalone, after python3 tools/build.py
+has written the runtime (it is generated and git-ignored):
   python3 tools/artifact_agent_kit.py --out DIR [--runtime tools/canon/generated-runtime.cjs]
 Deterministic: same sources -> byte-identical files.
 """
@@ -19,6 +20,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = 'src/workbench/artifact-agent-readme.md'
+RUNTIME = 'tools/canon/generated-runtime.cjs'
 CORE_REQUIRE = "const core = require('./canon/core.cjs');\n"
 GENERATED = ('/* GENERATED FILE: python3 tools/build.py --artifact (tools/artifact_agent_kit.py). '
              'tools/validate.js with the Flowview backend runtime inlined, so it needs no other file. */\n')
@@ -83,8 +85,14 @@ def write_kit(out, files, replace=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--out', type=pathlib.Path, required=True)
-    parser.add_argument('--runtime', type=pathlib.Path, default=ROOT / 'tools/canon/generated-runtime.cjs')
+    parser.add_argument('--runtime', type=pathlib.Path, default=ROOT / RUNTIME,
+                        help='the backend runtime build.py writes (default ' + RUNTIME + ')')
     args = parser.parse_args()
+    if not args.runtime.is_file():
+        # The runtime is generated and git-ignored: a clean checkout has none until a build runs.
+        print('artifact_agent_kit.py: ' + str(args.runtime) + ' does not exist; run python3 tools/build.py first, '
+              'or pass --runtime <generated-runtime.cjs>', file=sys.stderr)
+        return 2
     write_kit(args.out, artifact_agent_kit(ROOT, args.runtime.read_text()))
     return 0
 

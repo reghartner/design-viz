@@ -1107,7 +1107,7 @@ section.doc-sec.dv-inserttarget{outline:2px dotted var(--sub); outline-offset:8p
 section.doc-sec>.dv-inserttarget-tag{position:absolute; top:-10px; left:10px;
   font:600 11px 'IBM Plex Sans',sans-serif; line-height:1.3;
   color:var(--card); background:var(--sub); padding:1px 7px; border-radius:4px; z-index:2; cursor:help;}
-.docview .stepline{cursor:pointer;}
+:where(body:not(.artifact-reading)) .docview .stepline{cursor:pointer;}
 /* Path ordering is authoring chrome injected by the Workbench controller.
    Published readers never receive the data attribute or these affordances. */
 .docview .path-chip[data-dv-path-reorder]{cursor:grab;user-select:none;}

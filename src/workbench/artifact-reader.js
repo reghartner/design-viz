@@ -10,6 +10,11 @@
    Edit is not offered. A missing or invalid version file is reported and the latest stays.
    Latest is flowspec.json; the newest stored copy is listed separately only when it differs.
 
+   #1465: editors also get Work with an agent, which copies a handoff naming this artifact's own
+   claude.ai link (artifactOwnLink, workbench/artifact-link.js) and its agent guide. Without a
+   confirmed link the text carries a paste placeholder and the page says so; when the clipboard
+   refuses, the text is shown selected in a read-only box.
+
    opts: {document, window, text (flowspec.json), skin(page), history, edit()}.
    section.dataset.access: pending until the runtime answers, then read or edit. */
 function initWorkbenchArtifactReader(opts){
@@ -132,7 +137,42 @@ function initWorkbenchArtifactReader(opts){
     editButton.addEventListener('click',function(){destroy();opts.edit(latestText);});
     state();
   }
-  var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
+  function offerHandoff(artifact){
+    // Resolved now, so the click copies at once while it still counts as the viewer's gesture.
+    var own=artifactOwnLink(win,artifact),run=0;
+    var button=el('button',{type:'button',id:'artifact-agent-handoff',className:'bbtn',textContent:'Work with an agent',
+      title:'Copy a request for a Claude session to change this diagram; you review its proposal here'},actions);
+    var panel=el('div',{id:'artifact-agent-handoff-panel',className:'artifact-handoff',hidden:true},notices);
+    function show(message,text){
+      panel.replaceChildren();
+      var status=el('p',{id:'artifact-agent-handoff-status',className:'artifact-handoff-status',textContent:message},panel);status.setAttribute('role','status');
+      if(text!=null){
+        var box=el('textarea',{id:'artifact-agent-handoff-text',className:'artifact-handoff-text',readOnly:true,rows:3,value:text},panel);
+        box.setAttribute('aria-label','Handoff for a Claude session');
+        panel.hidden=false;box.focus();box.select();
+      }
+      var close=el('button',{type:'button',className:'bbtn',textContent:'Close'},panel);
+      close.addEventListener('click',function(){panel.hidden=true;panel.replaceChildren();button.focus();});
+      panel.hidden=false;
+    }
+    button.addEventListener('click',function(){
+      var mine=++run;
+      own.then(function(link){
+        var text=artifactHandoffText(link),note=link?'':' This page could not confirm its own link: replace '+
+          ARTIFACT_LINK_PLACEHOLDER+' with this artifact\'s link before you send it.';
+        var clipboard=null;try{clipboard=win.navigator.clipboard;}catch(ex){clipboard=null;}
+        return Promise.resolve().then(function(){
+          if(!clipboard || typeof clipboard.writeText!=='function')throw Error('no clipboard');
+          return clipboard.writeText(text);
+        }).then(function(){
+          if(mine===run && !closed)show('Copied. Paste it into a Claude session.'+note,null);
+        },function(){
+          if(mine===run && !closed)show('Copy this text into a Claude session.'+note,text);
+        });
+      });
+    });
+  }
+  var claude=null,runtimeArtifact=null;try{claude=win.claude;}catch(ex){claude=null;}
   if(!claude || typeof claude.use!=='function')section.dataset.access='read';
   else{
     // use() never rejects by contract; guard anyway. Only a true canEdit() offers Edit.
@@ -140,14 +180,14 @@ function initWorkbenchArtifactReader(opts){
       Promise.resolve().then(function(){return claude.use('artifact');}).catch(function(){return null;}),
       Promise.resolve().then(function(){return claude.use('user');}).catch(function(){return null;})
     ]).then(function(found){
-      var artifact=found[0],user=found[1];
+      var artifact=found[0],user=found[1];runtimeArtifact=artifact;
       if(!artifact || typeof artifact.publish!=='function' || !user || typeof user.canEdit!=='function')return false;
       return Promise.resolve(user.canEdit()).catch(function(){return false;});
     }).then(function(canEdit){
       if(closed)return;
       section.dataset.access=canEdit===true?'edit':'read';
       if(canEdit===true){
-        offerEdit();
+        offerEdit();offerHandoff(runtimeArtifact);
         // #1464: agent proposals are reviewed by editors only.
         if(opts.agent)agent=opts.agent({host:notices,latestText:function(){return latestText;},replaceLatest:replaceLatest});
       }

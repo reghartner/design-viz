@@ -51,6 +51,9 @@ Write one document with the ArtifactData tool:
 | `from` | Who made it, for example "Claude session for <person>". |
 | `at` | The time you send it, as an ISO 8601 UTC string, for example `2026-12-02T15:04:05Z`. |
 
+Every proposal must carry a non-blank `at`. The page answers a proposal without one `invalid` and
+never offers it for Accept.
+
 When `flowview-agent/proposal` does not exist yet, create it with `set` and no `if_version`.
 When it already exists, replace it with `set`, pinning `if_version` to the `version` you last read
 from it (`get` it first). A large spec is easiest to send with `file_path`: a local JSON file whose

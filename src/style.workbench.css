@@ -93,6 +93,11 @@ body.artifact-reading .workbench-header{display:none;}
 .artifact-agent-actions{display:flex;gap:6px;}
 .artifact-agent-reject{flex-basis:100%;display:grid;gap:6px;max-width:560px;}
 .artifact-agent-reject textarea{font:inherit;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;}
+/* #1465 Work with an agent: what was copied, or the text to copy by hand (editors only). */
+.artifact-handoff{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#eef4ff;color:#1d2433;border-bottom:1px solid #b9cdf5;font-size:13px;}
+.artifact-handoff[hidden]{display:none;}
+.artifact-handoff-status{flex:1 1 320px;margin:0;}
+.artifact-handoff-text{flex-basis:100%;order:1;font:13px/1.4 'IBM Plex Mono',monospace;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;resize:vertical;}
 .artifact-version-error{margin:0;padding:8px 16px;background:#fef3c7;color:#78350f;border-bottom:1px solid #f0c36d;font-size:13px;}
 .workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
 .workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}

@@ -266,6 +266,16 @@ proposal's `at`) and `at`. A proposal whose `at` is not a non-blank string is in
 answer has `for: null` and `proposal`, a short digest of its summary and spec,
 so it is answered only once. Non-editors see none of this.
 
+**Work with an agent** (#1465), in the read-only bar for editors only (the rule
+Edit uses), copies a handoff for any Claude session: the artifact's own
+`https://claude.ai/artifact/<id>` link and where its agent guide is
+(`agent/README.md`). The page takes the uuid from its frame host
+(`<uuid>.frame.claudeusercontent.com`), writes it as the 22-character base58 id
+(Bitcoin alphabet, padded with `1`; `src/workbench/artifact-link.js`) and uses
+the link only when `artifact.metadata([link])` answers that uuid. Otherwise the
+text has "[paste this artifact's link]" in its place and the page says so. When
+the clipboard refuses, the text is shown selected in a read-only box.
+
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two
 fresh builds byte for byte, including declarations, licenses, HTML and the backend.

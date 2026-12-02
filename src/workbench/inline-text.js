@@ -244,7 +244,8 @@ function createInlineTextEditor(opts){
   function inside(el){return active && active.host.contains(el);}
   function paint(){
     if(!active || !active.preview)return;
-    active.preview.innerHTML=proseMarkup(active.input.value);
+    // Section paragraphs alone render headings, numbered lists and rules, as the page does (#1469).
+    active.preview.innerHTML=proseMarkup(active.input.value,active.c.entry.kind==='para'?{blocks:true}:undefined);
     // Preview links remain selectable but cannot navigate during a draft.
     active.preview.querySelectorAll('a,pre').forEach(function(el){el.setAttribute('tabindex','-1');});
     var input=active.input,scroll=input.scrollTop;

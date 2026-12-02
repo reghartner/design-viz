@@ -88,3 +88,60 @@ test('bullet parsing preserves literal code and non-list punctuation and escapes
   assert.ok(html.includes('<code class="prose-block-code">- literal\n* literal\n</code>'));
   assert.ok(html.endsWith('<ul class="prose-list"><li>After</li></ul>'));
 });
+
+/* #1469: section text (and only section text) accepts headings, numbered lists and rules, through
+   proseMarkup(text, {blocks: true}). The section heading is h3, so # → h4, ## → h5, ### or
+   deeper → h6. Code stays opaque, text stays escaped, links stay https-only. */
+const blocks=text=>C.proseMarkup(text,{blocks:true});
+
+test('section text headings map to h4, h5 and h6 with inline formatting',()=>{
+  assert.equal(blocks('# One\n## Two\n### Three\n#### Four\n###### Six\nText'),
+    '<h4 class="prose-h">One</h4><h5 class="prose-h">Two</h5><h6 class="prose-h">Three</h6><h6 class="prose-h">Four</h6><h6 class="prose-h">Six</h6>Text');
+  assert.equal(blocks('Intro\n# **Bold** `code` [docs](https://example.test) <b>'),
+    'Intro\n<h4 class="prose-h"><strong>Bold</strong> <code>code</code> <a class="ilink" href="https://example.test" target="_blank" rel="noopener">docs</a> &lt;b&gt;</h4>');
+  assert.equal(blocks('####### Seven\n#NoSpace'),'####### Seven\n#NoSpace');
+});
+
+test('section text numbered lists nest, mix with bullets and keep a start number',()=>{
+  assert.equal(blocks('Steps:\n1. First\n2. Second\n   - detail\n3. Third'),
+    'Steps:\n<ol class="prose-list"><li>First</li><li>Second<ul class="prose-list"><li>detail</li></ul></li><li>Third</li></ol>');
+  assert.equal(blocks('3. Third\n4. Fourth'),'<ol class="prose-list" start="3"><li>Third</li><li>Fourth</li></ol>');
+  assert.equal(blocks('- a\n  1. x\n  2. y\n- b'),
+    '<ul class="prose-list"><li>a<ol class="prose-list"><li>x</li><li>y</li></ol></li><li>b</li></ul>');
+  assert.equal(blocks('- a\n1. b'),'<ul class="prose-list"><li>a</li></ul><ol class="prose-list"><li>b</li></ol>');
+  assert.equal(blocks('1. **Validate** `id`\n   and continue\n\nDone.'),
+    '<ol class="prose-list"><li><strong>Validate</strong> <code>id</code>\n   and continue</li></ol>\nDone.');
+});
+
+test('section text rules are ---, *** or ___ lines',()=>{
+  assert.equal(blocks('Above\n---\nBelow\n* * *\n___\n - - - '),
+    'Above\n<hr class="prose-rule">Below\n<hr class="prose-rule"><hr class="prose-rule"><hr class="prose-rule">');
+  assert.equal(blocks('--\n- -'),'--\n<ul class="prose-list"><li>-</li></ul>','two dashes are not a rule');
+});
+
+test('section text block markers inside code stay literal, and text stays escaped',()=>{
+  const fenced=blocks('```\n# not\n1. not\n---\n```\nUse `# x` and `1. y`');
+  assert.ok(fenced.includes('<code class="prose-block-code"># not\n1. not\n---\n</code>'));
+  assert.ok(fenced.endsWith('Use <code># x</code> and <code>1. y</code>'));
+  assert.ok(!/<h\d|<ol|<hr/.test(fenced));
+  assert.equal(blocks('Use `a\n# b` now'),'Use <code>a # b</code> now');
+  assert.equal(blocks('1. `x\n---\ny`'),'<ol class="prose-list"><li><code>x --- y</code></li></ol>');
+  const unsafe=blocks('# <img src=x onerror=alert(1)>\n1. [x](javascript:alert(1))\n---');
+  assert.ok(!unsafe.includes('<img')&&!unsafe.includes('href="javascript:'));
+  assert.ok(unsafe.includes('&lt;img src=x onerror=alert(1)&gt;'));
+});
+
+test('without the blocks option proseMarkup keeps headings, numbers and rules literal',()=>{
+  assert.equal(C.proseMarkup('# Heading\n1. one\n---\n* * *'),'# Heading\n1. one\n---\n<ul class="prose-list"><li>* *</li></ul>');
+  assert.equal(C.inlineMarkup('# Heading'),'# Heading');
+});
+
+test('section text renders blocks; bullets stay unchanged; the teaser skips a leading heading',()=>{
+  const out=C.sectionIntroHTML({heading:'Design',text:['# Overview\n1. Accept\n---','Plain'],bullets:['# literal bullet']},0,'design').html;
+  assert.ok(out.includes('<div class="sec-text" data-dv-para="0"><h4 class="prose-h">Overview</h4><ol class="prose-list"><li>Accept</li></ol><hr class="prose-rule"></div>'));
+  assert.ok(out.includes('<div class="sec-text" data-dv-para="1">Plain</div>'));
+  assert.ok(out.includes('># literal bullet</li>'));
+  const teaser=html=>/<span class="teasertext">([^<]*)<\/span>/.exec(html)[1];
+  assert.equal(teaser(C.sectionIntroHTML({heading:'H',collapsed:true,text:['# Overview\n\nThe service accepts events.']},0,'h').html),'The service accepts events.');
+  assert.equal(teaser(C.sectionIntroHTML({heading:'H',collapsed:true,text:['## Only a heading','Second paragraph']},0,'h').html),'Second paragraph');
+});

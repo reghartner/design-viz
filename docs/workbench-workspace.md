@@ -59,7 +59,8 @@ Empty section inspectors also offer **Add an introduction** and **Add first poin
 New paragraphs and points open an inline text field with the placeholder selected.
 Double-click existing prose, or focus it and press Enter, to type directly in
 Standard prose or Explore Section notes. Markdown renders live below the native
-text field: emphasis, links, bullets, inline code and fenced code blocks. Enter
+text field: emphasis, links, bullets, inline code and fenced code blocks;
+section text also takes `#` headings, `1.` numbered lists and `---` rules. Enter
 continues a bullet; Enter on an empty bullet ends the list. Ctrl/Command+Enter
 or clicking outside saves the draft as one Undo; Escape discards it. Native
 text Undo works while typing. Single-click still selects prose for Inspect.

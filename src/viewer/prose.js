@@ -47,8 +47,10 @@ function inlineMarkup(value, links){
   return html+esc(source.slice(position));
 }
 
-/* Block lists share inline escaping and keep multiline code spans opaque. */
-function proseLists(source){
+/* Block lists share inline escaping and keep multiline code spans opaque.
+   blocks (#1469, section text only): # headings (h4, h5, h6 below the section's h3), numbered
+   lists that nest and mix with bullets, and rules (a line of ---, *** or ___). */
+function proseLists(source,blocks){
   var lines=source.split('\n'),html='',plain='',stack=[],offset=0,ranges=[],runs=/`+/g,run;
   while((run=runs.exec(source))){
     var close=proseCodeClose(source,runs.lastIndex,run[0].length);
@@ -56,20 +58,34 @@ function proseLists(source){
   }
   var rangeIndex=0;
   function flush(){html+=inlineMarkup(plain);plain='';}
-  function closeList(){html+='</li></ul>';stack.pop();}
+  function top(){return stack[stack.length-1];}
+  function closeList(){html+='</li></'+stack.pop().tag+'>';}
+  function openList(tag,indent,start){
+    html+='<'+tag+' class="prose-list"'+(tag==='ol' && start!==1?' start="'+start+'"':'')+'><li>';stack.push({indent:indent,tag:tag});
+  }
   lines.forEach(function(line,index){
     while(rangeIndex<ranges.length && ranges[rangeIndex].end<=offset)rangeIndex++;
     var inCode=rangeIndex<ranges.length && ranges[rangeIndex].start<offset;
-    var bullet=!inCode && /^( *)([-+*])[ \t]+(.*)$/.exec(line);
-    if(bullet){
+    var heading=blocks && !inCode && /^ {0,3}(#{1,6})[ \t]+(.*)$/.exec(line);
+    var rule=blocks && !inCode && !heading && /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line);
+    var item=!inCode && !heading && !rule && (/^( *)([-+*])[ \t]+(.*)$/.exec(line) || blocks && /^( *)(\d{1,9})\.[ \t]+(.*)$/.exec(line));
+    if(heading || rule){
+      flush();while(stack.length)closeList();
+      if(rule)html+='<hr class="prose-rule">';
+      else{
+        var level=Math.min(heading[1].length+3,6);
+        html+='<h'+level+' class="prose-h">'+inlineMarkup(heading[2].replace(/[ \t]+#+[ \t]*$|[ \t]+$/,''))+'</h'+level+'>';
+      }
+    }else if(item){
       flush();
-      var indent=bullet[1].length;
-      while(stack.length && indent<stack[stack.length-1])closeList();
-      if(!stack.length || indent>stack[stack.length-1]){
-        html+='<ul class="prose-list"><li>';stack.push(indent);
-      }else html+='</li><li>';
-      plain=bullet[3];
-    }else if(stack.length && (inCode || (line.trim() && /^ */.exec(line)[0].length>stack[stack.length-1]))){
+      var indent=item[1].length,tag=/^\d/.test(item[2])?'ol':'ul';
+      while(stack.length && indent<top().indent)closeList();
+      // A bullet after a number (or the reverse) at the same indent starts a new list.
+      if(stack.length && indent===top().indent && top().tag!==tag)closeList();
+      if(!stack.length || indent>top().indent)openList(tag,indent,tag==='ol'?parseInt(item[2],10):1);
+      else html+='</li><li>';
+      plain=item[3];
+    }else if(stack.length && (inCode || (line.trim() && /^ */.exec(line)[0].length>top().indent))){
       plain+='\n'+line;
     }else{
       if(stack.length){flush();while(stack.length)closeList();}
@@ -84,11 +100,11 @@ function proseLists(source){
 /* Backtick fences occupy their own lines, optionally with a language label.
    A longer fence can quote shorter fences. An unfinished fence extends to EOF,
    so editing a snippet never exposes its contents as prose/HTML. */
-function proseMarkup(value){
-  var source=String(value == null ? '' : value).replace(/\r\n?/g,'\n');
+function proseMarkup(value,options){
+  var source=String(value == null ? '' : value).replace(/\r\n?/g,'\n'),blocks=!!(options && options.blocks);
   var fences=/^ {0,3}(`{3,})([^`\n]*)$/gm,position=0,html='',match;
   while((match=fences.exec(source))){
-    html+=proseLists(source.slice(position,match.index));
+    html+=proseLists(source.slice(position,match.index),blocks);
     var start=fences.lastIndex+(source[fences.lastIndex]==='\n'?1:0);
     var closing=new RegExp('^ {0,3}`{'+match[1].length+',}[ \\t]*$','gm');closing.lastIndex=start;
     var end=closing.exec(source),language=match[2].trim().split(/\s+/)[0];
@@ -98,5 +114,11 @@ function proseMarkup(value){
     position=end?closing.lastIndex:source.length;
     fences.lastIndex=position;
   }
-  return html+proseLists(source.slice(position));
+  return html+proseLists(source.slice(position),blocks);
+}
+
+/* #1469: a collapsed section's one-line teaser skips leading headings and blank lines of its
+   section text, so it never shows "# Overview". */
+function proseTeaserText(value){
+  return String(value == null ? '' : value).replace(/\r\n?/g,'\n').replace(/^(?:[ \t]*\n| {0,3}#{1,6}[ \t][^\n]*(?:\n|$))+/,'');
 }

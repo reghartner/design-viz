@@ -1,0 +1,304 @@
+{
+  "page": {
+    "title": "Long artifact fixture",
+    "blocks": [
+      {
+        "heading": "First section: intake",
+        "text": [
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. ",
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. "
+        ],
+        "bullets": [
+          "The first point about this step.",
+          "The second point about this step.",
+          "The third point about this step."
+        ],
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "in0": {
+              "title": "Inbox 1",
+              "group": "unit"
+            },
+            "work0": {
+              "title": "Worker 1",
+              "group": "unit"
+            },
+            "out0": {
+              "title": "Store 1"
+            }
+          },
+          "rows": [
+            [
+              "in0",
+              "work0",
+              "out0"
+            ]
+          ],
+          "edges": [
+            {
+              "from": "in0",
+              "to": "work0",
+              "kind": "https"
+            },
+            {
+              "from": "work0",
+              "to": "out0",
+              "kind": "int"
+            }
+          ],
+          "steps": [
+            {
+              "id": "arrive0",
+              "edge": "in0->work0",
+              "text": "Item arrives"
+            },
+            {
+              "id": "file0",
+              "edge": "work0->out0",
+              "text": "Item is filed"
+            }
+          ],
+          "groups": {
+            "unit": {
+              "title": "Sorting unit"
+            }
+          }
+        }
+      },
+      {
+        "heading": "Second section: sorting",
+        "text": [
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. ",
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. "
+        ],
+        "bullets": [
+          "The first point about this step.",
+          "The second point about this step.",
+          "The third point about this step."
+        ],
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "in1": {
+              "title": "Inbox 2"
+            },
+            "work1": {
+              "title": "Worker 2"
+            },
+            "out1": {
+              "title": "Store 2"
+            }
+          },
+          "rows": [
+            [
+              "in1",
+              "work1",
+              "out1"
+            ]
+          ],
+          "edges": [
+            {
+              "from": "in1",
+              "to": "work1",
+              "kind": "https"
+            },
+            {
+              "from": "work1",
+              "to": "out1",
+              "kind": "int"
+            }
+          ],
+          "steps": [
+            {
+              "id": "arrive1",
+              "edge": "in1->work1",
+              "text": "Item arrives"
+            },
+            {
+              "id": "file1",
+              "edge": "work1->out1",
+              "text": "Item is filed"
+            }
+          ]
+        }
+      },
+      {
+        "heading": "Third section: storage",
+        "text": [
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. ",
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. "
+        ],
+        "bullets": [
+          "The first point about this step.",
+          "The second point about this step.",
+          "The third point about this step."
+        ],
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "in2": {
+              "title": "Inbox 3"
+            },
+            "work2": {
+              "title": "Worker 3"
+            },
+            "out2": {
+              "title": "Store 3"
+            }
+          },
+          "rows": [
+            [
+              "in2",
+              "work2",
+              "out2"
+            ]
+          ],
+          "edges": [
+            {
+              "from": "in2",
+              "to": "work2",
+              "kind": "https"
+            },
+            {
+              "from": "work2",
+              "to": "out2",
+              "kind": "int"
+            }
+          ],
+          "steps": [
+            {
+              "id": "arrive2",
+              "edge": "in2->work2",
+              "text": "Item arrives"
+            },
+            {
+              "id": "file2",
+              "edge": "work2->out2",
+              "text": "Item is filed"
+            }
+          ]
+        }
+      },
+      {
+        "heading": "Fourth section: retrieval",
+        "text": [
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. ",
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. "
+        ],
+        "bullets": [
+          "The first point about this step.",
+          "The second point about this step.",
+          "The third point about this step."
+        ],
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "in3": {
+              "title": "Inbox 4"
+            },
+            "work3": {
+              "title": "Worker 4"
+            },
+            "out3": {
+              "title": "Store 4"
+            }
+          },
+          "rows": [
+            [
+              "in3",
+              "work3",
+              "out3"
+            ]
+          ],
+          "edges": [
+            {
+              "from": "in3",
+              "to": "work3",
+              "kind": "https"
+            },
+            {
+              "from": "work3",
+              "to": "out3",
+              "kind": "int"
+            }
+          ],
+          "steps": [
+            {
+              "id": "arrive3",
+              "edge": "in3->work3",
+              "text": "Item arrives"
+            },
+            {
+              "id": "file3",
+              "edge": "work3->out3",
+              "text": "Item is filed"
+            }
+          ]
+        }
+      },
+      {
+        "heading": "Fifth section: archive",
+        "text": [
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. ",
+          "This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. This paragraph is long on purpose, so that the read-only view is taller than the window. It describes the step in plain words and adds enough sentences to wrap over several lines. "
+        ],
+        "bullets": [
+          "The first point about this step.",
+          "The second point about this step.",
+          "The third point about this step."
+        ],
+        "diagram": {
+          "view": "step",
+          "autoplay": false,
+          "nodes": {
+            "in4": {
+              "title": "Inbox 5"
+            },
+            "work4": {
+              "title": "Worker 5"
+            },
+            "out4": {
+              "title": "Store 5"
+            }
+          },
+          "rows": [
+            [
+              "in4",
+              "work4",
+              "out4"
+            ]
+          ],
+          "edges": [
+            {
+              "from": "in4",
+              "to": "work4",
+              "kind": "https"
+            },
+            {
+              "from": "work4",
+              "to": "out4",
+              "kind": "int"
+            }
+          ],
+          "steps": [
+            {
+              "id": "arrive4",
+              "edge": "in4->work4",
+              "text": "Item arrives"
+            },
+            {
+              "id": "file4",
+              "edge": "work4->out4",
+              "text": "Item is filed"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

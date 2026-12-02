@@ -83,6 +83,14 @@ body.artifact-reading .workbench-header{display:none;}
 .artifact-version-back{flex:none;padding:6px 12px;border:0;border-radius:6px;background:#fff;color:#7c2d12;font:inherit;font-weight:700;cursor:pointer;}
 .artifact-reader-notices .artifact-save-pop{position:static;align-items:stretch;gap:0;}
 .artifact-reader-notices .artifact-draft-offer{width:auto;border-width:0 0 1px;border-radius:0;padding:8px 16px;}
+/* #1464 agent proposal notice, a row of the read-only view's sticky top (editors only). */
+.artifact-agent{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#eef4ff;color:#1d2433;border-bottom:1px solid #b9cdf5;font-size:13px;}
+.artifact-agent[hidden],.artifact-agent-reject[hidden],.artifact-agent-warning[hidden]{display:none;}
+.artifact-agent-warning{flex-basis:100%;margin:0;color:#7c2d12;font-weight:600;}
+.artifact-agent-findings{flex-basis:100%;margin:0;padding-left:18px;}
+.artifact-agent-actions{display:flex;gap:6px;}
+.artifact-agent-reject{flex-basis:100%;display:grid;gap:6px;max-width:560px;}
+.artifact-agent-reject textarea{font:inherit;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;}
 .artifact-version-error{margin:0;padding:8px 16px;background:#fef3c7;color:#78350f;border-bottom:1px solid #f0c36d;font-size:13px;}
 .workbench-artifact-error{max-width:720px;margin:64px auto;padding:0 30px;color:var(--ink);}
 .workbench-artifact-error h1{font:600 24px 'Sora',sans-serif;margin:0 0 12px;}

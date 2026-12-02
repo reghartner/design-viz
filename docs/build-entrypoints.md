@@ -177,8 +177,9 @@ import uses the file input and drag and drop. The normal Workbench page is uncha
 
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
-`{"artifact": {}, "user": {"scopes": ["profile"]}}` (the profile scope lets
-History show savers' names). Edits stay a browser draft until **Save**. Each
+`{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}}`
+(the profile scope lets History show savers' names; the db rule keeps agent
+proposals and decisions to Editors and the Owner). Edits stay a browser draft until **Save**. Each
 Save is one `artifact.publish(files)` call that writes these files:
 
 - `flowspec.json`;
@@ -210,6 +211,18 @@ Save it is "not yet saved as a version". While an older version is shown, a
 high-contrast banner under the bar says which version it is and that it is not
 the latest, and offers **Back to latest**. Edit is not offered then. A missing or
 invalid version file is reported, and the latest diagram stays.
+
+**Agent proposals** (#1462). An agent writes a proposal to the artifact's db
+document `flowview-agent/proposal`: `summary`, `spec` (the full spec text, at
+most 256 KiB), `base` (the version it was made on), `from` and `at`. For
+editors, the read-only view validates it with the page's own validator. A valid
+proposal shows "Agent proposal ready" with a preview of the changes and a
+warning when it was made on an older version. **Accept** saves it as a normal
+version with the note "Agent: <summary>", answers `accepted` with that version
+in `flowview-agent/decision` and clears the proposal. **Reject** answers
+`rejected` with the editor's feedback. An invalid proposal is answered `invalid`
+with its findings. Each decision also has `text`, `findings`, `for` (the
+proposal's `at`) and `at`. Non-editors see none of this.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

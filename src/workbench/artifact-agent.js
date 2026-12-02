@@ -1,0 +1,132 @@
+/* #1464 Artifact agent loop (epic #1462). An agent writes a proposal document to the artifact's
+   db (ARTIFACT_AGENT_DB, workbench/artifact-agent-contract.js): {summary, spec (the full spec
+   text), base (the version it was made on), from, at}. For editors the read-only view watches
+   it, validates it with the page's own validator and answers in the decision document:
+   {decision: accepted|rejected|invalid, text, findings, version (accepted), for (the proposal's
+   at), at}. Accept is a normal Save of the proposal (planArtifactSave, note "Agent: <summary>"),
+   then the proposal is cleared; Reject sends the editor's feedback and keeps it; an invalid
+   proposal is answered with its findings once and is not reviewable. */
+var ARTIFACT_AGENT_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
+
+// Findings for a proposal document; an empty list means it can be reviewed.
+function artifactAgentFindings(data){
+  if(!data || typeof data!=='object')return ['The proposal is not a document with summary, spec, base, from and at.'];
+  var findings=[];
+  if(typeof data.summary!=='string' || !data.summary.trim())findings.push('summary: a short description of the change is required.');
+  if(typeof data.spec!=='string' || !data.spec.trim()){findings.push('spec: the full spec text is required.');return findings;}
+  var raw;
+  try{raw=JSON.parse(data.spec);}catch(ex){findings.push('spec: JSON parse: '+ex.message);return findings;}
+  try{findings=findings.concat(validate(normalize(raw)).errors);}catch(ex){findings.push('spec: '+(ex && ex.message || ex));}
+  return findings;
+}
+
+/* opts: {document, window, history (the History controller), reader: {host (the notices row of
+   the read-only view's sticky top), latestText(), replaceLatest(text)}}. Editors only: the
+   read-only view starts it after canEdit() resolved true. */
+function initWorkbenchArtifactAgent(opts){
+  var doc=opts.document,win=opts.window,history=opts.history,reader=opts.reader,closed=false,unsubscribe=null;
+  var proposalRef=null,decisionRef=null,artifact=null,user=null,current=null,answered=null,rejected=null,busy=false;
+  function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
+  var box=el('div',{id:'artifact-agent',className:'artifact-agent',hidden:true},reader.host);box.setAttribute('role','status');
+  function now(){return new Date().toISOString();}
+  function answer(fields){
+    return decisionRef.set(Object.assign({decision:'',text:'',findings:[],for:current && typeof current.at==='string'?current.at:null,at:now()},fields));
+  }
+  function say(text){var status=box.querySelector('.artifact-agent-status');if(status)status.textContent=text || '';}
+  function render(){
+    box.replaceChildren();
+    if(!current){box.hidden=true;return;}
+    box.hidden=false;
+    var findings=artifactAgentFindings(current);
+    if(findings.length){
+      el('strong',{textContent:'An agent proposal is not a valid diagram. Its findings were sent to the agent.'},box);
+      var list=el('ul',{className:'artifact-agent-findings'},box);
+      findings.slice(0,5).forEach(function(finding){el('li',{textContent:finding},list);});
+      return;
+    }
+    el('strong',{textContent:'Agent proposal ready: '+current.summary.trim()},box);
+    if(rejected===current.at){el('span',{textContent:' Rejected. Your feedback was sent to the agent.'},box);return;}
+    var warning=el('p',{className:'artifact-agent-warning',hidden:true},box);
+    history.load().then(function(stored){
+      var all=artifactHistoryVersions(stored) || [],latest=all.length?all[all.length-1].n:null;
+      // base is the newest history.json version the agent saw, or 0 when there was no history.json
+      // (agent kit #1463). Warn only when a stored newest version exists and base is older.
+      if(Number.isInteger(current && current.base) && latest!=null && current.base<latest){
+        warning.textContent=(current.base===0?'This proposal was made before any saved version':'This proposal was made on version '+current.base)+'; the latest is version '+latest+'.';warning.hidden=false;
+      }
+    },function(){});
+    var actions=el('div',{className:'artifact-agent-actions'},box);
+    var preview=el('button',{type:'button',className:'bbtn',textContent:'Preview changes'},actions);
+    var accept=el('button',{type:'button',className:'rbtn',textContent:'Accept'},actions);
+    var reject=el('button',{type:'button',className:'bbtn',textContent:'Reject…'},actions);
+    var form=el('form',{className:'artifact-agent-reject',hidden:true},box);
+    el('label',{htmlFor:'artifact-agent-feedback',textContent:'Feedback for the agent'},form);
+    var feedback=el('textarea',{id:'artifact-agent-feedback',rows:3},form);
+    el('button',{type:'submit',className:'bbtn',textContent:'Send feedback'},form);
+    el('span',{className:'artifact-agent-status'},box);
+    var proposal=current;
+    preview.addEventListener('click',function(){history.preview(reader.latestText(),proposal.spec,{before:'Latest',after:'Agent proposal'});});
+    reject.addEventListener('click',function(){form.hidden=!form.hidden;if(!form.hidden)feedback.focus();});
+    form.addEventListener('submit',function(event){
+      event.preventDefault();if(busy || proposal!==current)return;
+      busy=true;
+      answer({decision:'rejected',text:feedback.value.trim()}).then(function(){busy=false;rejected=proposal.at;render();},
+        function(ex){busy=false;say('The feedback could not be sent: '+(ex && ex.message || ex)+'.');});
+    });
+    accept.addEventListener('click',function(){if(!busy && proposal===current)acceptProposal(proposal,accept);});
+  }
+  /* Accept is a normal Save of the proposal text: one files publish planned by planArtifactSave,
+     so history, pruning and the whole-version conflict check are unchanged. */
+  function acceptProposal(proposal,button){
+    busy=true;button.disabled=true;say('Saving…');
+    var published=reader.latestText(),text=proposal.spec,loaded=null;
+    history.load().then(function(stored){
+      var all=artifactHistoryVersions(stored) || [];
+      loaded={history:stored};
+      return all.length?history.copy(all[all.length-1].n).catch(function(){return null;}):null;
+    }).then(function(newest){
+      loaded.newest=newest;
+      return Promise.resolve(user && typeof user.id==='function'?user.id():null).catch(function(){return null;});
+    }).then(function(by){
+      var plan=planArtifactSave({history:loaded.history,published:published,newest:loaded.newest,text:text,note:'Agent: '+proposal.summary.trim(),
+        by:typeof by==='string' && by?by:null,at:now(),
+        changes:{outside:artifactChangeCounts(loaded.newest,published),edit:artifactChangeCounts(published,text)}});
+      if(plan.error)throw {code:'plan',message:plan.error};
+      return Promise.resolve(artifact.publish(plan.files)).then(function(){return plan;});
+    }).then(function(plan){
+      var copies={};plan.added.forEach(function(n){copies[n]=n===plan.number?text:published;});
+      history.stored(plan.history,copies);history.saved(plan.history);reader.replaceLatest(text);
+      busy=false;current=null;render();
+      return answer({decision:'accepted',version:plan.number,for:proposal.at}).then(function(){return proposalRef.delete();});
+    },function(error){
+      busy=false;button.disabled=false;var code=error && error.code;
+      if(code==='conflict'){say('Someone saved a newer version first. Loading it; the proposal stays.');return;}
+      if(ARTIFACT_AGENT_READ_ONLY.indexOf(code)>=0){say('Saving is not available to you here; the proposal stays.');return;}
+      say('Not saved: '+String(error && error.message || code || 'unknown error').replace(/\.$/,'')+'. The proposal stays.');
+    }).catch(function(){});
+  }
+  function received(data){
+    current=data && typeof data==='object'?data:null;
+    if(current){
+      var key=typeof current.at==='string'?current.at:JSON.stringify(current);
+      var findings=artifactAgentFindings(current);
+      // Answer an invalid proposal once; a snapshot of the same proposal writes nothing.
+      if(findings.length && answered!==key){answered=key;answer({decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings}).catch(function(){});}
+    }
+    render();
+  }
+
+  var claude=null;try{claude=win.claude;}catch(ex){claude=null;}
+  if(claude && typeof claude.use==='function'){
+    Promise.all(['db','artifact','user'].map(function(name){
+      return Promise.resolve().then(function(){return claude.use(name);}).catch(function(){return null;});
+    })).then(function(found){
+      var db=found[0];artifact=found[1];user=found[2];
+      if(closed || !db || typeof db.doc!=='function' || !artifact || typeof artifact.publish!=='function')return;
+      proposalRef=db.doc(ARTIFACT_AGENT_DB.collection+'/'+ARTIFACT_AGENT_DB.proposal);
+      decisionRef=db.doc(ARTIFACT_AGENT_DB.collection+'/'+ARTIFACT_AGENT_DB.decision);
+      unsubscribe=proposalRef.onSnapshot(function(snap){if(!closed)received(snap && snap.exists?snap.data():null);},function(){});
+    });
+  }
+  return {destroy:function(){closed=true;if(unsubscribe)unsubscribe();box.remove();}};
+}

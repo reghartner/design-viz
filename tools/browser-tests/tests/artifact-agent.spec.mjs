@@ -105,3 +105,98 @@ test('a proposal made on an older version says so plainly',async({page,server,au
   await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
   await expect(notice(editor)).toContainText('This proposal was made on version 4; the latest is version 5.');
 });
+
+/* Review (cycle 1): Accept saves only the exact proposal the editor previewed, never deletes a
+   proposal it did not accept, tells the editor what was saved even when the answer to the
+   agent fails (with Retry, never a second publish), and answers an invalid proposal once. */
+const AT2='2026-12-02T11:00:00.000Z';
+async function archived(){const raw=JSON.parse(await fixture());raw.page.blocks[0].diagram.nodes.archive.title='Deep archive';return JSON.stringify(raw,null,2);}
+const put=(frame,path,data)=>frame.evaluate(([where,what])=>window.__stubDb.put(where,what),[path,data]);
+const pause=frame=>frame.evaluate(()=>new Promise(resolve=>setTimeout(resolve,400)));
+async function preview(editor){
+  await notice(editor).getByRole('button',{name:'Preview changes',exact:true}).click();
+  await expect(editor.locator('#artifact-history')).toBeVisible();
+  await editor.locator('#artifact-history').getByRole('button',{name:'Close',exact:true}).click();
+}
+
+test('a proposal replaced after Preview cannot be accepted until it is previewed',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  const second=await archived();
+  await put(frame,PROPOSAL,proposal(second,{summary:'Rename the archive',at:AT2}));
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the archive');
+  await expect(notice(editor)).toContainText('The proposal changed since your preview. Preview it again before accepting.');
+  const accept=notice(editor).getByRole('button',{name:'Accept',exact:true});
+  await expect(accept).toBeDisabled();
+  expect(await publishes(frame)).toEqual([]);
+  await preview(editor);await expect(accept).toBeEnabled();await accept.click();
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT2});
+  const calls=await publishes(frame);expect(calls).toHaveLength(1);expect(content(calls[0]['flowspec.json'])).toBe(second);
+});
+
+test('a proposal that arrives while Accept is saving is not deleted',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const first=await renamed();
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(first)}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  await frame.evaluate(()=>{window.__holdPublish=new Promise(resolve=>{window.__releasePublish=resolve;});});
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  await expect.poll(async()=>(await publishes(frame)).length).toBe(1);
+  await put(frame,PROPOSAL,proposal(await archived(),{summary:'Rename the archive',at:AT2}));
+  await frame.evaluate(()=>window.__releasePublish());
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
+  await pause(frame);
+  const state=await dbState(frame);
+  expect(state.docs[PROPOSAL],'the new proposal stays').toMatchObject({at:AT2,summary:'Rename the archive'});
+  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['set',DECISION]]);
+  expect(content((await publishes(frame))[0]['flowspec.json'])).toBe(first);
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the archive');
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toBeDisabled();
+});
+
+test('an Accept whose Save conflicts writes no decision and the proposal stays',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{reject:{code:'conflict',once:true},db:{[PROPOSAL]:proposal(await renamed())}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  // The shell reloads the view to the winning version; the proposal is still there to review.
+  await expect.poll(async()=>(await publishes(frame)).length).toBe(1);
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await pause(frame);
+  const state=await dbState(frame);
+  expect(state.docs[DECISION]).toBeUndefined();expect(state.log).toEqual([]);
+  expect(state.docs[PROPOSAL]).toMatchObject({at:AT});
+});
+
+test('when the answer to the agent fails after Save, the editor sees the saved version and can Retry',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())},dbFailSet:{[DECISION]:1}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  const outcome=editor.locator('#artifact-agent-outcome');
+  await expect(outcome).toContainText('Saved as version 2.');
+  await expect(outcome).toContainText('The agent could not be told');
+  expect((await dbState(frame)).docs[DECISION]).toBeUndefined();
+  await outcome.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
+  await expect(outcome.getByRole('button',{name:'Retry',exact:true})).toHaveCount(0);
+  await expect(outcome).toContainText('Saved as version 2.');
+  expect(await publishes(frame),'never published twice').toHaveLength(1);
+});
+
+test('the same invalid proposal is answered exactly once, across snapshots and reloads',async({page,server,audit})=>{
+  const bad=proposal(JSON.stringify({page:{title:'Broken',blocks:[{heading:'Broken',diagram:{nodes:{a:{title:'A'}},rows:[['a','ghost']]}}]}}));
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:bad}}});
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:AT});
+  await put(frame,PROPOSAL,bad);await pause(frame);
+  await page.reload();
+  await expect(notice(editor)).toContainText('not a valid diagram');
+  const after=page.frame({url:server.origin+'/artifact/index.html'});await pause(after);
+  const writes=(await dbState(after)).log.filter(entry=>entry.path===DECISION);
+  expect(writes).toHaveLength(1);
+});

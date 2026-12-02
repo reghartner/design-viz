@@ -369,3 +369,19 @@ for(const [label,value] of [['missing',undefined],['""',''],['"   "','   '],['12
     expect(await publishes(after)).toEqual([]);
   });
 }
+
+/* Review (cycle 7): decisions in the db are untrusted. An accepted decision whose for is the same
+   blank text as an invalid proposal's at never clears (deletes) that proposal. */
+test('an accepted decision with a blank for never clears a blank-at proposal',async({page,server,audit})=>{
+  const sent={...proposal(await renamed()),at:'   '};
+  const seeded={decision:'accepted',text:'',findings:[],version:2,for:'   ',at:'2026-12-02T10:05:00.000Z'};
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:sent,[DECISION]:seeded}}});
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:null});
+  await pause(frame);
+  const state=await dbState(frame);
+  expect(state.docs[PROPOSAL],'the proposal is not deleted').toMatchObject({summary:'Rename the sorter'});
+  expect(state.log.map(entry=>[entry.op,entry.path]),'one invalid answer and no delete').toEqual([['set',DECISION]]);
+  expect(state.docs[DECISION].proposal).toMatch(/^[0-9a-f]{8}$/);
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  expect(await publishes(frame)).toEqual([]);
+});

@@ -64,6 +64,10 @@ html[data-flowview-host="artifact"] :is(#workspace-export,#file-show-exports,#wo
 /* #1456 artifact read-only view: the saved diagram with History (and Edit for editors) in its
    own bar; the editor and its header stay hidden until Edit. */
 body.artifact-reading .workbench-header{display:none;}
+/* #1473 Reading is a page, not the editor's fixed canvas: the page scrolls (the editor's
+   body.workspace-canvas rule below hides its overflow). The editor's selection and drag cursors
+   are scoped to :where(body:not(.artifact-reading)), so the reader keeps the viewer's own. */
+body.artifact-reading.workspace-canvas:not(.welcome-active){overflow:visible;}
 /* The bar stays above the viewer's own fixed chrome (document navigation 100, contents 103-104,
    full-window canvas 80), like the Canon reader's header (110); its height offsets that chrome. */
 .artifact-reader-top{position:sticky;top:0;z-index:110;}
@@ -975,15 +979,17 @@ textarea.fctl{resize:vertical; min-height:44px;}
 .board-field-warning{margin:2px 0;padding-left:6px;border-left:3px solid #D99A1E;color:var(--ink);}
 .board-make{margin:6px 0;}
 /* builder: selection highlight on the rendered page (svg + widget cards) */
-.docview .grp, .docview .node, .docview .edge, .docview .halo, .docview .coin,
-.docview .pwidget, .docview .sec-text[data-dv-para],
-.docview .sec-bullets li[data-dv-bullet], .docview .ctrow, .docview .cttitle{cursor:pointer;}
+:where(body:not(.artifact-reading)) .docview .grp, :where(body:not(.artifact-reading)) .docview .node, :where(body:not(.artifact-reading)) .docview .edge,
+:where(body:not(.artifact-reading)) .docview .halo, :where(body:not(.artifact-reading)) .docview .coin, :where(body:not(.artifact-reading)) .docview .pwidget,
+:where(body:not(.artifact-reading)) .docview .sec-text[data-dv-para],
+:where(body:not(.artifact-reading)) .docview .sec-bullets li[data-dv-bullet],
+:where(body:not(.artifact-reading)) .docview .ctrow, :where(body:not(.artifact-reading)) .docview .cttitle{cursor:pointer;}
 .docview .ctcard.dv-sel{outline:2px dashed var(--accent);outline-offset:2px;}
 .contract-manager{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .contract-manager button{text-align:left;white-space:normal;overflow-wrap:anywhere;}
-.docview text.lbl{cursor:grab;}
+:where(body:not(.artifact-reading)) .docview text.lbl{cursor:grab;}
 /* drag nudges labelDx/labelDy; click selects */
-.docview g.coin{cursor:grab;}
+:where(body:not(.artifact-reading)) .docview g.coin{cursor:grab;}
 .docview g.coin.dv-dragsrc{cursor:grabbing;opacity:.8;}
 /* drag places a step circle (step.coinOffsets); click selects the step */
 /* the selection ring animates its dashes — nothing else on the page moves
@@ -1080,7 +1086,7 @@ g.dv-rowgrab:hover .dv-rowgrabdot, g.dv-rowgrab.dv-grabbing .dv-rowgrabdot{fill:
 .dv-reference-menu small{white-space:pre-line;}
 
 line.dv-rowline, line.dv-slotline{stroke:var(--accent); stroke-width:3; stroke-linecap:round; pointer-events:none;}
-g.grp .grpbox, g.grp .grptitle, g.grp .grpicon{cursor:grab;}
+:where(body:not(.artifact-reading)) g.grp .grpbox, :where(body:not(.artifact-reading)) g.grp .grptitle, :where(body:not(.artifact-reading)) g.grp .grpicon{cursor:grab;}
 g.grp.dv-grabbing, g.grp.dv-grabbing .grpbox, g.grp.dv-grabbing .grptitle,
 g.grp.dv-grabbing .grpicon{cursor:grabbing;}
 /* members of the selected step, marked on the board (distinct from the

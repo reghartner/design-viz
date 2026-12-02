@@ -95,11 +95,10 @@ test('the wheel scrolls the read-only page over text, the bar and a diagram, to 
 
 test('editor selection and drag cursors stay off in the read-only view and return after Edit',async({page,server,audit})=>{
   const {editor,frame}=await openLong(page,server,audit);
+  // Outside the diagram: neither the editor's selection pointer nor a drag cursor.
   const reading={
     'section text':'#artifact-reader-view .sec-text[data-dv-para]',
     'a bullet':'#artifact-reader-view .sec-bullets li[data-dv-bullet]',
-    'a group':'#artifact-reader-view g.grp',
-    'a group box':'#artifact-reader-view g.grp .grpbox',
     // The step caption under the diagram: only the Workbench makes it selectable.
     'the step caption':'#artifact-reader-view .stepline',
   };
@@ -108,6 +107,19 @@ test('editor selection and drag cursors stay off in the read-only view and retur
     expect(value,label+' is not an editor selection target while reading').not.toMatch(/^missing/);
     expect(value,label+' has no pointer cursor while reading').not.toBe('pointer');
     expect(value,label+' has no drag cursor while reading').not.toBe('grab');
+  }
+  /* Inside the diagram the viewer's own board-wide pan cursor applies: style.core.css gives
+     .board:not(.explore-board) .boardcanvas the grab cursor, and dragging anywhere on the board
+     pans it (engine.js), as in published pages. A group has nothing of its own: no editor pointer
+     (select) and no editor grab (move the group); it shows its board canvas's cursor. */
+  for(const [label,selector] of Object.entries({'a group':'#artifact-reader-view g.grp','a group box':'#artifact-reader-view g.grp .grpbox'})){
+    const found=await frame.evaluate(selector=>{
+      const node=document.querySelector(selector),canvas=node && node.closest('.boardcanvas');
+      return node && canvas?{own:getComputedStyle(node).cursor,board:getComputedStyle(canvas).cursor}:null;
+    },selector);
+    expect(found,label+' is drawn inside a board canvas').not.toBeNull();
+    expect(found.own,label+' has no pointer cursor while reading').not.toBe('pointer');
+    expect(found.own,label+' shows only its board canvas cursor while reading').toBe(found.board);
   }
   // Edit opens the editor with its fixed canvas and its selection cursors.
   await editArtifact(editor);

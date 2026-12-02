@@ -211,6 +211,39 @@ high-contrast banner under the bar says which version it is and that it is not
 the latest, and offers **Back to latest**. Edit is not offered then. A missing or
 invalid version file is reported, and the latest diagram stays.
 
+**Agent kit (#1463).** `--artifact` also writes `workbench/agent/`. Publish every
+file in it beside the page as `agent/<name>`, so a Claude session that has only
+the artifact link can read them with the Artifact tool (`action: "read"`, `path`):
+
+- `agent/README.md` (source `src/workbench/artifact-agent-readme.md`): how an
+  agent changes the diagram. It sends a **proposal** to the page through the
+  artifact database and reads the page's **decision**, and it never publishes
+  `index.html`, `flowspec.json`, `history.json` or `versions/` itself.
+- `agent/spec-edit.md`: the edit-mode authoring packet
+  (`tools/authoring-packet.py --mode edit`), and `agent/spec-contract.md`: the
+  full authoring contract. Both are generated from their sources at build time.
+- `agent/validate.cjs`: `tools/validate.js` with the backend runtime inlined.
+  `node validate.cjs flowspec.json` needs no other file and prints the same
+  findings.
+
+`src/workbench/artifact-agent-contract.js` defines the database paths once for
+the page and the kit (`ARTIFACT_AGENT_DB`):
+
+- proposal: collection `flowview-agent`, document `proposal`, fields `summary`,
+  `spec` (the full spec text), `base` (the `n` of the newest `history.json`
+  entry it was made on, 0 before the first Save), `from` and `at`;
+- decision: collection `flowview-agent`, document `decision`, fields `decision`
+  (`accepted`, `rejected` or `invalid`), `text`, `findings` (strings),
+  `version` (when accepted), `for` (the proposal's `at`) and `at`;
+- at most 262144 bytes (256 KiB) per document.
+
+`python3 tools/artifact_agent_kit.py --out <empty folder>` writes the same kit
+without the page build. It reads the backend runtime
+`tools/canon/generated-runtime.cjs`, which is generated and git-ignored, so in a
+clean checkout run `python3 tools/build.py` first (or pass
+`--runtime <generated-runtime.cjs>`). Without the runtime it exits with status 2
+and names that command.
+
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two
 fresh builds byte for byte, including declarations, licenses, HTML and the backend.

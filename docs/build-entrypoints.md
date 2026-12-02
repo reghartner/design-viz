@@ -177,8 +177,9 @@ import uses the file input and drag and drop. The normal Workbench page is uncha
 
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
-`{"artifact": {}, "user": {"scopes": ["profile"]}}` (the profile scope lets
-History show savers' names). Edits stay a browser draft until **Save**. Each
+`{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}}`
+(the profile scope lets History show savers' names; the db rule keeps agent
+proposals and decisions to Editors and the Owner). Edits stay a browser draft until **Save**. Each
 Save is one `artifact.publish(files)` call that writes these files:
 
 - `flowspec.json`;
@@ -195,9 +196,11 @@ draft back. Viewers who cannot edit get no Edit and no Save.
 
 **History**, open to every viewer, lists the stored versions newest first:
 number, time, saver name (resolved from the stored id, "Someone" when it does
-not resolve), note and change counts. An entry written without counts (for
-example by an agent backfilling `history.json`) shows counts computed from the
-stored copies; viewing never writes `history.json`. It also says how many older versions were
+not resolve), note and change counts. An entry written without counts shows
+counts computed from the stored copies; viewing never writes `history.json`.
+(Backfilling `history.json`, for example from git commits, is a migration the
+owner runs outside the proposal workflow; agents working through proposals never
+write it.) It also says how many older versions were
 removed. Choosing a version compares it with the one before it in the shared
 compare view; any two versions can be compared. Each browser remembers the
 newest version it has looked at, and later offers "N changes since you last
@@ -210,6 +213,76 @@ Save it is "not yet saved as a version". While an older version is shown, a
 high-contrast banner under the bar says which version it is and that it is not
 the latest, and offers **Back to latest**. Edit is not offered then. A missing or
 invalid version file is reported, and the latest diagram stays.
+
+**Agent kit (#1463).** `--artifact` also writes `workbench/agent/`. Publish every
+file in it beside the page as `agent/<name>`, so a Claude session that has only
+the artifact link can read them with the Artifact tool (`action: "read"`, `path`):
+
+- `agent/README.md` (source `src/workbench/artifact-agent-readme.md`): how an
+  agent changes the diagram. It sends a **proposal** to the page through the
+  artifact database and reads the page's **decision**, and it never publishes
+  `index.html`, `flowspec.json`, `history.json` or `versions/` itself.
+- `agent/spec-edit.md`: the edit-mode authoring packet
+  (`tools/authoring-packet.py --mode edit`), and `agent/spec-contract.md`: the
+  full authoring contract. Both are generated from their sources at build time.
+- `agent/validate.cjs`: `tools/validate.js` with the backend runtime inlined.
+  `node validate.cjs flowspec.json` needs no other file and prints the same
+  findings.
+
+`src/workbench/artifact-agent-contract.js` defines the database paths once for
+the page and the kit (`ARTIFACT_AGENT_DB`):
+
+- proposal: collection `flowview-agent`, document `proposal`, fields `summary`,
+  `spec` (the full spec text), `base` (the `n` of the newest `history.json`
+  entry it was made on, 0 before the first Save), `from` and `at`;
+- decision: collection `flowview-agent`, document `decision`, fields `decision`
+  (`accepted`, `rejected` or `invalid`), `text`, `findings` (strings),
+  `version` (when accepted), `for` (the proposal's `at`), `at`, and `proposal`
+  (a digest, only on `invalid` when the proposal had no usable `at`);
+- at most 262144 bytes (256 KiB) per document.
+
+`python3 tools/artifact_agent_kit.py --out <empty folder>` writes the same kit
+without the page build. It reads the backend runtime
+`tools/canon/generated-runtime.cjs`, which is generated and git-ignored, so in a
+clean checkout run `python3 tools/build.py` first (or pass
+`--runtime <generated-runtime.cjs>`). Without the runtime it exits with status 2
+and names that command.
+
+**Agent proposals** (#1462). An agent writes a proposal to the artifact's db
+document `flowview-agent/proposal`: `summary`, `spec` (the full spec text, at
+most 256 KiB), `base` (the version it was made on, a whole number; 0 without
+`history.json`), `from` and `at`. A `base` that is not a whole number of 0 or more
+makes the proposal invalid. For
+editors, the read-only view validates it with the page's own validator. A valid
+proposal shows "Agent proposal ready" with a preview of the changes and a
+warning when it was made on an older version. **Accept** is offered once the
+editor has previewed that exact proposal, and saves it as a normal
+version with the note "Agent: <summary>" and answers `accepted` with that version
+in `flowview-agent/decision`; if the answer cannot be written, the page says so
+and offers Retry. The page never deletes the proposal document (the db has no
+conditional delete): an answered proposal stays hidden until the agent replaces it.
+The version's `history.json` entry records the proposal's `at` (`proposal`), so
+after a reload a saved proposal is never offered for Accept again, only **Tell
+the agent**. Accept is offered only after `history.json` was read, and Accept
+reads it again just before saving. **Reject** answers
+`rejected` with the editor's feedback. An invalid proposal is answered `invalid`
+with its findings. Each decision also has `text`, `findings`, `for` (the
+proposal's `at`) and `at`. A proposal whose `at` is not a non-blank string is invalid; its
+answer has `for: null` and `proposal`, a short digest of its summary and spec,
+so it is answered only once. Non-editors see none of this.
+
+**Work with an agent** (#1465), in the read-only bar for editors only (the rule
+Edit uses), copies a handoff for any Claude session: the artifact's own
+`https://claude.ai/artifact/<id>` link and where its agent guide is
+(`agent/README.md`). The page takes the uuid from its frame host
+(`<uuid>.frame.claudeusercontent.com`), writes it as the 22-character base58 id
+(Bitcoin alphabet, padded with `1`; `src/workbench/artifact-link.js`) and uses
+the link only when `artifact.metadata([link])` answers that uuid. Otherwise the
+text has "[paste this artifact's link]" in its place and the page says so. The
+button shows "Checking link…", disabled, until that check answers (at most 10
+seconds, then the placeholder), so a click always copies at once: the clipboard
+accepts a write only inside the click. When the clipboard refuses, the text is
+shown selected in a read-only box.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

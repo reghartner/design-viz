@@ -70,7 +70,9 @@ function artifactHistoryVersions(history){
   return history.versions.slice();
 }
 
-/* input: {history, published, newest, text, note, by, at, changes:{outside, edit}, limits}
+/* input: {history, published, newest, text, note, by, at, changes:{outside, edit}, proposal, limits}
+   proposal (#1464): the at of an accepted agent proposal, recorded on the edit's entry so a
+   reload knows that proposal was already saved.
    published: the flowspec.json text this view runs on; newest: the text of the newest stored
    copy (null when there is none or it could not be read); text: the diagram being saved.
    Returns {files, history, number, added, deleted} or {error}. */
@@ -87,7 +89,8 @@ function planArtifactSave(input){
   }
   if(!versions.length || input.newest!==input.published)
     record(input.published,{at:input.at,by:null,note:ARTIFACT_OUTSIDE_NOTE,changes:changes.outside || null});
-  record(input.text,{at:input.at,by:input.by || null,note:typeof input.note==='string'?input.note.trim():'',changes:changes.edit || null});
+  record(input.text,Object.assign({at:input.at,by:input.by || null,note:typeof input.note==='string'?input.note.trim():'',changes:changes.edit || null},
+    typeof input.proposal==='string' && input.proposal?{proposal:input.proposal}:{}));
   var total=versions.reduce(function(sum,entry){return sum+entry.bytes;},0);
   function paths(){return Object.keys(files).length+2;}
   // Only copies older than this Save are pruned: the ones it adds are always at the end.

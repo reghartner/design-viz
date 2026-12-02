@@ -165,6 +165,51 @@ Default builds keep every entry. Both are explicit choices, never inferred from
 `workbench/diagrams.json` or `workbench/catalog.json`: packagers such as the
 Backstage vendoring script build this page in another checkout and ship it
 beside a company's own library and catalog. Both combine with either config option.
+`--artifact` also writes `workbench/artifact.html`, the Workbench that Claude
+publishes as a claude.ai artifact with the diagram beside it as `flowspec.json`.
+On boot every viewer gets a read-only view of that file instead of Home, and a
+missing or invalid file is reported in the page. **Edit** appears only when the
+artifact runtime can publish and the viewer can edit; it opens the editor with
+the file as the saved baseline. Its sandboxed frame allows no file
+pickers, downloads or dialogs, so this page hides the library, catalog,
+exports, working files and folders, local repositories and agent pairing. File
+import uses the file input and drag and drop. The normal Workbench page is unchanged.
+
+To publish one, Claude publishes `workbench/artifact.html` as the page, with the
+diagram as the supporting file `flowspec.json`, and declares the capabilities
+`{"artifact": {}, "user": {"scopes": ["profile"]}}` (the profile scope lets
+History show savers' names). Edits stay a browser draft until **Save**. Each
+Save is one `artifact.publish(files)` call that writes these files:
+
+- `flowspec.json`;
+- `versions/<n>.spec.json`, a full copy of version n;
+- `history.json`, one entry per stored version with its number, time, saver
+  user id, note, change counts and size.
+
+The first Save, or any Save after Claude republished `flowspec.json`, first
+records the published file as its own version. Saves keep at most 100 copies and
+20 MB of copies and delete the oldest first. The call has no `ifMatch`, so it is
+compare-and-set on the whole version: when someone saved first it rejects
+`conflict`, and the page reopens on their version; Edit then offers the browser
+draft back. Viewers who cannot edit get no Edit and no Save.
+
+**History**, open to every viewer, lists the stored versions newest first:
+number, time, saver name (resolved from the stored id, "Someone" when it does
+not resolve), note and change counts. An entry written without counts (for
+example by an agent backfilling `history.json`) shows counts computed from the
+stored copies; viewing never writes `history.json`. It also says how many older versions were
+removed. Choosing a version compares it with the one before it in the shared
+compare view; any two versions can be compared. Each browser remembers the
+newest version it has looked at, and later offers "N changes since you last
+looked" until the viewer opens or dismisses it.
+
+The read-only view's **Version** picker, and **View this version** in History,
+open any stored version on its own. Latest is `flowspec.json`: when it is the
+newest stored version it is listed once, as Latest; after a republish without a
+Save it is "not yet saved as a version". While an older version is shown, a
+high-contrast banner under the bar says which version it is and that it is not
+the latest, and offers **Back to latest**. Edit is not offered then. A missing or
+invalid version file is reported, and the latest diagram stays.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

@@ -4,6 +4,7 @@
   template/flowview.html = standalone entrypoint + skeleton + demo spec
   workbench/flowspec.html = workbench entrypoint + skeleton + curated templates
   workbench/status-colors.html = desktop palette editor + production viewer
+  workbench/artifact.html = workbench for a claude.ai artifact (only with --artifact)
   tools/canon/generated-runtime.cjs = static DOM-free backend entrypoint
   workbench/diagrams.json = metadata index for folders listed in root canon.json
 
@@ -260,6 +261,21 @@ def welcome_hidden(hide: bool) -> str:
     return ' hidden' if hide else ''
 
 
+ARTIFACT_DOCUMENT = 'flowspec.json'
+
+
+def artifact_page(page: str) -> str:
+    """The Workbench page Claude publishes as a claude.ai artifact, with flowspec.json beside it.
+    Its sandboxed frame has no file pickers, downloads or dialogs; the marker makes the page open
+    that file on boot and offer only what works there (src/workbench/io-browser.js)."""
+    meta = '<meta charset="utf-8">'
+    if not page.startswith(meta):
+        raise SystemExit('artifact build: ' + meta + ' missing from the workbench page')
+    marker = ('<script type="application/json" id="flowview-artifact-host">'
+              + json.dumps({'document': ARTIFACT_DOCUMENT}) + '</script>')
+    return page.replace(meta, meta + '\n' + marker, 1)
+
+
 def fill(skel: str, mapping: dict) -> str:
     out = skel
     for key, val in mapping.items():
@@ -306,12 +322,17 @@ def main() -> int:
     parser.add_argument('--no-catalog', action='store_true',
                         help='hide the Welcome "From service catalog" actions, for hosts that publish no service catalog; '
                              'the editor Add menu keeps its catalog entry')
+    parser.add_argument('--artifact', action='store_true',
+                        help='also build workbench/artifact.html, the Workbench for a claude.ai artifact: it opens the '
+                             'flowspec.json published beside it and hides the library, catalog, exports, working files and agent pairing')
     args = parser.parse_args()
     if args.no_config:
         # Every loader subprocess (and the kit's arrangement tool) inherits this.
         os.environ['FLOWVIEW_COMPANY_IDENTITY'] = 'off'
     if args.runtime_only and args.config is not None:
         parser.error('--config requires an HTML build')
+    if args.artifact and (args.runtime_only or args.template_only):
+        parser.error('--artifact requires the Workbench build')
     warn_unused_brand()
     runtime = canon_runtime()
     landing = None if args.runtime_only or args.template_only else workbench_landing(args.config, no_config=args.no_config, runtime=runtime)
@@ -357,6 +378,10 @@ def main() -> int:
             mapping['FOLDER_AGENT_KIT'] = folder_agent_kit(ROOT, runtime)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(fill(read(skeleton), mapping))
+        if name == 'workbench' and args.artifact:
+            mapping['WORKBENCH_LIBRARY_HIDDEN'] = welcome_hidden(True)
+            mapping['WORKBENCH_CATALOG_HIDDEN'] = welcome_hidden(True)
+            (ROOT / 'workbench/artifact.html').write_text(artifact_page(fill(read(skeleton), mapping)))
 
     if args.template_only:
         print("built template/flowview.html and tools/canon/generated-runtime.cjs")
@@ -371,6 +396,8 @@ def main() -> int:
 
     print("built template/flowview.html (%d bytes) and workbench/flowspec.html (%d bytes)"
           % ((ROOT / "template/flowview.html").stat().st_size, (ROOT / "workbench/flowspec.html").stat().st_size))
+    if args.artifact:
+        print("built workbench/artifact.html (%d bytes)" % (ROOT / "workbench/artifact.html").stat().st_size)
     print("built tools/canon/generated-runtime.cjs (%d bytes)" % len(runtime))
     return 0
 

@@ -1933,7 +1933,11 @@ function initWorkbenchBuilder(opts){
     beforePreviewReplace:life.guard(beforePreviewReplace),previewRendered:life.guard(previewRendered),
     dropTicket:life.guard(dropTicket),
     isProjectOpen:session.isProjectOpen,
-    draft:session.draft,
+    draft:session.draft,draftBaseline:session.draftBaseline,
+    // #1449 artifact Save: the live source, its saved baseline, and browser-draft writes.
+    artifactDocument:{text:session.text,baseline:session.baseline,
+      keepDraft:function(){if(session.isProjectOpen())session.save();},
+      markSaved:function(){session.markSaved();if(session.isProjectOpen())session.save();}},
     draftInfo:function(){
       var initialDraft=session.draft();
       if (!initialDraft) return null;

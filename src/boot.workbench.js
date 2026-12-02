@@ -272,6 +272,8 @@ var workbenchPractice=!!document.documentElement.dataset.flowviewPractice;
 var workbenchPristine=workbenchPractice?null:'<!doctype html>'+document.documentElement.outerHTML;
 var workbenchPracticeAgent=workbenchPractice?createWorkbenchPracticeAgent(WORKBENCH_ONBOARDING):null;
 if(!workbenchPractice)installWorkbenchTourKeyGuard(window);
+var workbenchArtifact=!workbenchPractice && workbenchArtifactHost(document),workbenchArtifactSave=null;
+if(workbenchArtifact)document.documentElement.dataset.flowviewHost='artifact';
 var view = document.getElementById('docview');
 var src = document.getElementById('src');
 var msgs = document.getElementById('msgs');
@@ -281,7 +283,7 @@ var workbenchPreview=createWorkbenchPreviewController({view:view,skin:currentSki
   present:function(skin){setSkinButtons(skin);applySkinClasses(document.body,view,skin);},
   arrangementSection:function(request,next,previous){return workbenchBuilder?workbenchBuilder.arrangementSection(request,next,previous):null;},
   beforeReplace:function(request){if(workspace)workspace.canvas.capture();if(workbenchBuilder)workbenchBuilder.beforePreviewReplace(request);},
-  completed:function(outcome){if(workspace)workspace.canvas.rendered(outcome);if(workbenchBuilder)workbenchBuilder.previewRendered(outcome);
+  completed:function(outcome){if(workspace)workspace.canvas.rendered(outcome);if(workbenchBuilder)workbenchBuilder.previewRendered(outcome);if(workbenchArtifactSave)workbenchArtifactSave.refresh();
     // An edit can add or remove tickets: the snapshot status line follows every render.
     if(outcome && outcome.ok && workbenchPreview && workbenchPreview.liveSnapshot())describeLiveSnapshot(workbenchPreview.liveSnapshotState());},
   liveSnapshotChanged:function(state){describeLiveSnapshot(state);},
@@ -467,9 +469,10 @@ if(workbenchPractice){
   initWorkbenchPractice({builder:workbenchBuilder,workspace:workspace,controller:workbenchPreview.controller,agent:workbenchPracticeAgent});
 }else{
 welcome=initWorkbenchWelcome({src:src,builder:workbenchBuilder,templates:WORKBENCH_TEMPLATES,canon:WORKBENCH_CANON,
-  workspace:workspace,skin:currentSkin,skipWelcome:new URLSearchParams(location.search).has('canon'),
+  workspace:workspace,skin:currentSkin,skipWelcome:workbenchArtifact || new URLSearchParams(location.search).has('canon'),
   demoLiveStatus:workbenchPreview.setDemoLiveStatus});
-canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location.hash),catalogChanged:function(){workbenchBuilder.refreshCatalog();},loadSpec:function(raw,topologyContext){
+// An artifact edits diagrams built on the hosted Workbench: no Canon library or catalog (#1447).
+if(!workbenchArtifact)canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location.hash),catalogChanged:function(){workbenchBuilder.refreshCatalog();},loadSpec:function(raw,topologyContext){
   loadingCanon=true;
   try{var result=workbenchBuilder.loadSpec(raw,null,topologyContext);if(result)welcome.canonicalLoaded();return result;}
   finally{loadingCanon=false;}
@@ -477,10 +480,57 @@ canonContext=initCanonWorkbench({src:src,handoff:!!readWorkspaceHandoff(location
 
 initWorkbenchHumanGuide();
 initWorkbenchOnboarding({source:workbenchPristine,welcome:welcome});
+if(workbenchArtifact)openWorkbenchArtifact(workbenchBuilder,welcome);
+}
+
+/* #1448/#1456: an artifact page opens the diagram Claude published beside it read-only for
+   every viewer, with History (#1450). Edit (editors only) opens the editor on it as the saved
+   baseline: a browser draft of that same published diagram resumes there; a draft made on an
+   earlier version (a Save conflict, or Claude republished it) stays in browser recovery and is
+   offered back (#1449). A file that cannot be opened is reported in the page, never blank. */
+function openWorkbenchArtifact(builder,welcome){
+  // Nothing editable shows before the read-only view decides (#1456): Welcome opened the
+  // editor workspace synchronously, so hide it and the editor header before fetching.
+  document.getElementById('workbench-workspace').hidden=true;document.body.classList.add('artifact-reading');
+  var name='flowspec.json';
+  try{name=JSON.parse(document.getElementById('flowview-artifact-host').textContent).document || name;}catch(ex){}
+  function fail(reason){
+    document.getElementById('workbench-workspace').hidden=true;document.body.classList.add('artifact-reading');
+    var box=document.createElement('section'),heading=document.createElement('h1'),detail=document.createElement('p');
+    box.className='workbench-artifact-error';box.setAttribute('role','alert');
+    heading.textContent='This diagram could not be opened';
+    detail.textContent=name+' could not be opened: '+reason;
+    box.append(heading,detail);document.querySelector('.workbench-header').after(box);
+  }
+  fetch(name,{cache:'no-store'}).then(function(response){
+    if(!response.ok)throw Error('the server answered HTTP '+response.status+'.');
+    return response.text();
+  }).then(function(text){
+    var raw;
+    try{raw=JSON.parse(text);}catch(ex){throw Error('JSON parse: '+ex.message);}
+    var findings=validate(normalize(raw));if(findings.errors.length)throw Error(findings.errors.join('\n'));
+    // #1450: one version store for Save and History; History is open to every viewer.
+    var versionStore=createArtifactVersionStore(window);
+    var history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,
+      skin:function(){return currentSkin(workbenchPreview.page());}});
+    function edit(){
+      var draft=builder.draft(),draftBaseline=builder.draftBaseline(),earlier=null;
+      if(!(draft && draftBaseline===text && builder.restoreDraft())){
+        if(draft && draft.text!==text && draft.text!==draftBaseline)earlier=draft.text;
+        builder.loadText(text);
+      }
+      welcome.openWorkspace();
+      workbenchArtifactSave=initWorkbenchArtifactSave({document:document,window:window,builder:builder,store:versionStore,published:text,
+        saved:function(next){history.saved(next);}});
+      history.mount(workbenchArtifactSave.bar);
+      if(earlier)workbenchArtifactSave.offerDraft(earlier);
+    }
+    initWorkbenchArtifactReader({document:document,window:window,text:text,history:history,edit:edit,skin:currentSkin});
+  }).catch(function(ex){fail(ex && ex.message || String(ex));});
 }
 
 // Opt-in hosting configuration is injected only by the AWS/mock packager.
 // Ordinary portable builds make no cloud requests and show no cloud controls.
-if(!workbenchPractice && document.getElementById('flowview-cloud-config')){
+if(!workbenchPractice && !workbenchArtifact && document.getElementById('flowview-cloud-config')){
   initFlowviewCloud({builder:workbenchBuilder,welcome:welcome,workspace:workspace});
 }

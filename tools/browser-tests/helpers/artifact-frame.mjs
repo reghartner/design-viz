@@ -1,0 +1,90 @@
+import {createServer} from 'node:http';
+import {expect} from './test.mjs';
+
+/* #1448/#1449 claude.ai artifact frame emulation. Claude publishes the artifact editor page as
+   artifact/index.html with the diagram beside it as artifact/flowspec.json. claude.ai shows
+   that page in a cross-origin frame (measured 2026-11-30, epic #1447) whose sandbox has no
+   allow-modals or allow-downloads: alert/confirm/prompt are ignored and the File System
+   Access pickers throw "Cross origin sub frames aren't allowed to show a file picker".
+   The host page reproduces that frame on a second, cross-site origin: a real loopback server
+   at localhost, while the editor is served from 127.0.0.1. Both are local addresses, so
+   Chromium's Local Network Access checks allow the frame, as they do for a public claude.ai
+   page framing a public artifact origin. The editor frame records every dialog, picker and
+   download-anchor call; none may happen. Desktop only. */
+export const SANDBOX='allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups';
+export const FIXTURE=new URL('../fixtures/artifact-flowspec.json',import.meta.url);
+
+function recordSandboxCalls(){
+  if(!/\/artifact\/index\.html$/.test(location.pathname))return;
+  const probe=window.__artifactProbe={calls:[],errors:[]};
+  for(const [name,result] of [['alert',undefined],['confirm',false],['prompt',null]])
+    window[name]=function(){probe.calls.push(name);return result;};
+  // The real frame keeps these functions; calling one fails. The editor must not call them.
+  for(const name of ['showOpenFilePicker','showDirectoryPicker','showSaveFilePicker'])
+    window[name]=function(){probe.calls.push(name);return Promise.reject(new DOMException('Cross origin sub frames aren\'t allowed to show a file picker.','SecurityError'));};
+  const click=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){if(this.hasAttribute('download')){probe.calls.push('download '+this.download);return;}return click.call(this);};
+  window.addEventListener('error',event=>probe.errors.push(String(event.message)));
+  window.addEventListener('unhandledrejection',event=>probe.errors.push(String(event.reason && event.reason.message || event.reason)));
+}
+
+/* A stub of the claude.ai runtime (contract 0.2.99) in the editor frame: use('artifact') and
+   use('user') (with profiles for names) resolve after the first run, as the shell's do. publish(files) records each call in
+   sessionStorage (it survives the reload a conflict causes) and can reject with a code; on
+   conflict it reloads the frame, as the shell reloads every view to the winning version. */
+function stubClaude(config){
+  if(!/\/artifact\/index\.html$/.test(location.pathname))return;
+  const KEY='artifact-stub-publishes';
+  const calls=()=>{try{return JSON.parse(sessionStorage.getItem(KEY) || '[]');}catch(error){return [];}};
+  const artifact=Object.freeze({publish(files){
+    const list=calls();list.push(files);sessionStorage.setItem(KEY,JSON.stringify(list));
+    const reject=config.reject && (!config.reject.once || list.length===1)?config.reject.code:null;
+    if(!reject)return Promise.resolve({version:'v'+list.length});
+    if(reject==='conflict')setTimeout(()=>location.reload(),100);
+    return Promise.reject({code:reject,message:'stub '+reject});
+  }});
+  const id=config.userId===undefined?'user-1':config.userId;
+  // profiles(ids): config.profiles maps an id to its display name; other ids resolve to name "".
+  const names=config.profiles || {};
+  const user=Object.freeze({canEdit:()=>Promise.resolve(config.canEdit!==false),isOwner:()=>Promise.resolve(false),
+    can:()=>Promise.resolve(null),id:()=>Promise.resolve(id),me:()=>Promise.resolve({id,name:'',email:null,canEdit:config.canEdit!==false}),
+    profiles:ids=>Promise.resolve(Object.fromEntries(ids.map(one=>[one,{id:one,name:names[one] || '',isMe:one===id}])))});
+  window.claude=Object.freeze({use:name=>new Promise(resolve=>setTimeout(()=>resolve(
+    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:null),0))});
+}
+
+// Registers the host server for the calling spec file and returns its helpers.
+export function artifactHost(test){
+  let hostPage='',host;
+  test.beforeAll(async()=>{
+    // Unspecified address: dual-stack, so localhost reaches it over ::1 or 127.0.0.1.
+    host=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end(hostPage);});
+    await new Promise(resolve=>host.listen(0,resolve));
+  });
+  test.afterAll(async()=>{if(host)await new Promise(resolve=>host.close(resolve));});
+  async function openArtifact(page,server,audit,{claude=null}={}){
+    const url='http://localhost:'+host.address().port+'/claude-frame.html';
+    hostPage='<!doctype html><meta charset="utf-8"><title>Artifact host</title>'+
+      '<style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>'+
+      '<iframe title="Artifact" sandbox="'+SANDBOX+'" src="'+server.origin+'/artifact/index.html"></iframe>';
+    // The audit aborts other origins; this one exact page goes through to the host server.
+    await audit.mockExternal(url,route=>route.continue());
+    // The editor reads history.json at load (#1450); a freshly published artifact has none.
+    const history=server.origin+'/artifact/history.json';audit.allowStatus(404,value=>value===history);
+    await page.addInitScript(recordSandboxCalls);
+    if(claude)await page.addInitScript(stubClaude,claude);
+    await page.goto(url);
+    const frame=page.frame({url:server.origin+'/artifact/index.html'});
+    expect(frame,'the editor frame loaded from the page origin').not.toBeNull();
+    expect(new URL(page.url()).origin).not.toBe(server.origin);
+    return {editor:page.frameLocator('iframe'),frame};
+  }
+  return {openArtifact};
+}
+// #1456: the page opens read-only; an editor chooses Edit to open the Workbench editor.
+export async function editArtifact(editor){
+  await editor.locator('#artifact-reader').getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(editor.locator('#workbench-workspace')).toBeVisible();
+}
+export async function probe(frame){return frame.evaluate(()=>window.__artifactProbe);}
+export async function publishes(frame){return frame.evaluate(()=>JSON.parse(sessionStorage.getItem('artifact-stub-publishes') || '[]'));}

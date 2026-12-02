@@ -273,8 +273,11 @@ Edit uses), copies a handoff for any Claude session: the artifact's own
 (`<uuid>.frame.claudeusercontent.com`), writes it as the 22-character base58 id
 (Bitcoin alphabet, padded with `1`; `src/workbench/artifact-link.js`) and uses
 the link only when `artifact.metadata([link])` answers that uuid. Otherwise the
-text has "[paste this artifact's link]" in its place and the page says so. When
-the clipboard refuses, the text is shown selected in a read-only box.
+text has "[paste this artifact's link]" in its place and the page says so. The
+button shows "Checking link…", disabled, until that check answers (at most 10
+seconds, then the placeholder), so a click always copies at once: the clipboard
+accepts a write only inside the click. When the clipboard refuses, the text is
+shown selected in a read-only box.
 
 `build:viewer` emits native artifacts only; `build:runtime` emits native and backend
 artifacts. `check:viewer` now deletes the known generated outputs and compares two

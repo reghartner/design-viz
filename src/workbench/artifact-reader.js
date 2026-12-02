@@ -11,7 +11,9 @@
    Latest is flowspec.json; the newest stored copy is listed separately only when it differs.
 
    #1465: editors also get Work with an agent, which copies a handoff naming this artifact's own
-   claude.ai link (artifactOwnLink, workbench/artifact-link.js) and its agent guide. Without a
+   claude.ai link (artifactOwnLink, workbench/artifact-link.js) and its agent guide. The button
+   shows "Checking link…", disabled, until that link is checked, so a click always copies at once
+   (the clipboard accepts writes only inside the click). Without a
    confirmed link the text carries a paste placeholder and the page says so; when the clipboard
    refuses, the text is shown selected in a read-only box.
 
@@ -138,11 +140,23 @@ function initWorkbenchArtifactReader(opts){
     state();
   }
   function offerHandoff(artifact){
-    // Resolved now, so the click copies at once while it still counts as the viewer's gesture.
-    var own=artifactOwnLink(win,artifact),run=0;
-    var button=el('button',{type:'button',id:'artifact-agent-handoff',className:'bbtn',textContent:'Work with an agent',
+    /* The clipboard accepts a write only inside the viewer's click, so the click must copy at
+       once: the button stays disabled until the link check has settled (a confirmed link, or
+       null for the placeholder), and the click then writes that text synchronously. */
+    var settled=false,link=null,run=0;
+    var button=el('button',{type:'button',id:'artifact-agent-handoff',className:'bbtn',textContent:'Checking link…',disabled:true,
       title:'Copy a request for a Claude session to change this diagram; you review its proposal here'},actions);
     var panel=el('div',{id:'artifact-agent-handoff-panel',className:'artifact-handoff',hidden:true},notices);
+    function settle(found){
+      if(closed)return;
+      // A confirmed link may still arrive after the time limit; it then replaces the placeholder.
+      if(found)link=found;
+      if(settled)return;
+      settled=true;button.disabled=false;button.textContent='Work with an agent';
+    }
+    artifactOwnLink(win,artifact).then(settle);
+    // A check that never answers must not keep the button disabled: after 10 s it offers the placeholder.
+    win.setTimeout(function(){settle(null);},10000);
     function show(message,text){
       panel.replaceChildren();
       var status=el('p',{id:'artifact-agent-handoff-status',className:'artifact-handoff-status',textContent:message},panel);status.setAttribute('role','status');
@@ -156,19 +170,20 @@ function initWorkbenchArtifactReader(opts){
       panel.hidden=false;
     }
     button.addEventListener('click',function(){
-      var mine=++run;
-      own.then(function(link){
-        var text=artifactHandoffText(link),note=link?'':' This page could not confirm its own link: replace '+
-          ARTIFACT_LINK_PLACEHOLDER+' with this artifact\'s link before you send it.';
-        var clipboard=null;try{clipboard=win.navigator.clipboard;}catch(ex){clipboard=null;}
-        return Promise.resolve().then(function(){
-          if(!clipboard || typeof clipboard.writeText!=='function')throw Error('no clipboard');
-          return clipboard.writeText(text);
-        }).then(function(){
-          if(mine===run && !closed)show('Copied. Paste it into a Claude session.'+note,null);
-        },function(){
-          if(mine===run && !closed)show('Copy this text into a Claude session.'+note,text);
-        });
+      if(!settled)return;
+      var mine=++run,text=artifactHandoffText(link),note=link?'':' This page could not confirm its own link: replace '+
+        ARTIFACT_LINK_PLACEHOLDER+' with this artifact\'s link before you send it.';
+      var clipboard=null,written;
+      try{clipboard=win.navigator.clipboard;}catch(ex){clipboard=null;}
+      // Called here, in the click handler itself; only its answer is awaited.
+      try{
+        if(!clipboard || typeof clipboard.writeText!=='function')throw Error('no clipboard');
+        written=Promise.resolve(clipboard.writeText(text));
+      }catch(ex){written=Promise.reject(ex);}
+      written.then(function(){
+        if(mine===run && !closed)show('Copied. Paste it into a Claude session.'+note,null);
+      },function(){
+        if(mine===run && !closed)show('Copy this text into a Claude session.'+note,text);
       });
     });
   }

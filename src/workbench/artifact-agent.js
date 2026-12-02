@@ -3,20 +3,20 @@
    text), base (the version it was made on), from, at}. For editors the read-only view watches
    it, validates it with the page's own validator and answers in the decision document:
    {decision: accepted|rejected|invalid, text, findings, version (accepted), for (the proposal's
-   at), at}. Accept is a normal Save of the proposal (planArtifactSave, note "Agent: <summary>"),
-   then the proposal is cleared; Reject sends the editor's feedback and keeps it; an invalid
-   proposal is answered with its findings once and is not reviewable.
+   at), at}. Accept is a normal Save of the proposal (planArtifactSave, note "Agent: <summary>");
+   Reject sends the editor's feedback; an invalid proposal is answered with its findings once
+   and is not reviewable.
 
    Review (#1466): Accept saves only the exact proposal the editor previewed (its at and spec),
-   re-read just before saving. A proposal is deleted only while it is still the accepted one,
-   and one whose at already has an answer counts as answered. After the Save the editor always
-   sees "Saved as version N"; if the answer to the agent fails, Retry writes it again without
-   publishing twice. The accepted proposal's at is recorded in its history.json entry, so after a
-   reload a saved proposal is never offered for Accept again, only "Tell the agent". A proposal
-   that cannot be cleared after the answer is shown, with a Retry that only deletes.
-   Accept is offered only after history.json was read, and re-reads it just before saving: a
-   proposal it records as saved is never published again. On load, a proposal that already has
-   an accepted answer is cleared the same conditional way. */
+   re-read just before saving. A proposal whose at already has an answer counts as answered.
+   After the Save the editor always sees "Saved as version N"; if the answer to the agent fails,
+   Retry writes it again without publishing twice. The accepted proposal's at is recorded in its
+   history.json entry, so after a reload a saved proposal is never offered for Accept again, only
+   "Tell the agent". Accept is offered only after history.json was read, and re-reads it just
+   before saving: a proposal it records as saved is never published again.
+   Combined review (#1462): the page never deletes the proposal document. The db has no
+   conditional delete, so a delete could remove a replacement written in between; an answered
+   proposal simply stays hidden until the agent replaces it. */
 var ARTIFACT_AGENT_READ_ONLY=['not_writer','not_granted','capability_disabled','capability_removed','not_declared','consent_required'];
 
 /* A short, deterministic digest of a proposal's summary and spec (FNV-1a, 32 bits). An invalid
@@ -31,6 +31,8 @@ function artifactAgentFindings(data){
   if(!data || typeof data!=='object')return ['The proposal is not a document with summary, spec, base, from and at.'];
   var findings=[];
   if(typeof data.summary!=='string' || !data.summary.trim())findings.push('summary: a short description of the change is required.');
+  // base: the newest history.json version the agent read, 0 when there was no history.json.
+  if(!Number.isInteger(data.base) || data.base<0)findings.push('base: the history.json version the proposal was made on is required, as a whole number (0 when there was no history.json).');
   // at identifies the proposal in its decision and in the saved version's history entry.
   if(typeof data.at!=='string' || !data.at.trim())findings.push('at: the time the proposal was made (an ISO date string) is required.');
   if(typeof data.spec!=='string' || !data.spec.trim()){findings.push('spec: the full spec text is required.');return findings;}
@@ -48,7 +50,7 @@ function initWorkbenchArtifactAgent(opts){
   var proposalRef=null,decisionRef=null,artifact=null,user=null,busy=false;
   var current=null,decision=null,proposalLoaded=false,decisionLoaded=false;
   var previewed=null,previewedAny=false,accepted=new Set(),answeredInvalid=new Set(),message='',saved=new Map(),loadRun=0;
-  var historyState='pending',historyError='',clearing=new Set();
+  var historyState='pending',historyError='';
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var box=el('div',{id:'artifact-agent',className:'artifact-agent',hidden:true},reader.host);box.setAttribute('role','status');
   var outcome=el('div',{id:'artifact-agent-outcome',className:'artifact-agent-outcome',hidden:true},reader.host);outcome.setAttribute('role','status');
@@ -87,17 +89,12 @@ function initWorkbenchArtifactAgent(opts){
   }
   function proceed(){
     if(current){
-      var findings=artifactAgentFindings(current),key=keyOf(current),answered=answerKey(current);
+      var findings=artifactAgentFindings(current),answered=answerKey(current);
       // Answer an invalid proposal once: not again for a repeated snapshot or after a reload.
       if(findings.length && !answeredInvalid.has(answered) && answerFor(current)!=='invalid'){
         var fields={decision:'invalid',text:'The proposal is not a valid diagram.',findings:findings};
         if(!hasAt(current))fields.proposal=artifactAgentDigest(current);
         answeredInvalid.add(answered);answer(current,fields).catch(function(){answeredInvalid.delete(answered);});
-      }
-      // Answered accepted earlier but still here (its delete failed or was interrupted): clear it
-      // once, conditionally, as after an Accept. Never publishes.
-      if(hasAt(current) && answerFor(current)==='accepted' && !accepted.has(key) && !clearing.has(key)){
-        clearing.add(key);clear({key:key,proposal:current,fields:{version:decision.version}},true);
       }
     }
     render();
@@ -170,7 +167,7 @@ function initWorkbenchArtifactAgent(opts){
     });
     accept.addEventListener('click',function(){if(!busy && previewed===key && keyOf(current)===key)acceptProposal(proposal);});
   }
-  // retry: what Retry runs (tellAgent, or only the conditional delete); never a publish.
+  // retry: what Retry runs (tellAgent); never a publish.
   function showOutcome(version,text,retry){
     outcome.replaceChildren();outcome.hidden=false;
     el('span',{textContent:'Saved as version '+version+'.'+(text?' '+text:'')},outcome);
@@ -185,19 +182,8 @@ function initWorkbenchArtifactAgent(opts){
     answer(sent.proposal,sent.fields).then(function(){
       if(pending===sent)pending=null;
       accepted.add(sent.key);render();
-      showOutcome(sent.fields.version,'The agent was told.');clear(sent);
+      showOutcome(sent.fields.version,'The agent was told.');
     },function(ex){showOutcome(sent.fields.version,'The agent could not be told: '+failure(ex)+'.',tellAgent);});
-  }
-  // Delete the proposal only while it is still the accepted one; a newer one stays.
-  // quiet: on load nothing new happened, so only a failure is shown.
-  function clear(sent,quiet){
-    if(!sent || !hasAt(sent.proposal))return; // never clears a proposal without an at
-    proposalRef.get().then(function(snap){
-      var data=snap && snap.exists?snap.data():null;
-      if(hasAt(data) && keyOf(data)===sent.key)return proposalRef.delete();
-    }).then(function(){if(!quiet || !outcome.hidden)showOutcome(sent.fields.version,'The agent was told.');},function(ex){
-      showOutcome(sent.fields.version,'The agent was told. The accepted proposal could not be cleared: '+failure(ex)+'.',function(){clear(sent);});
-    });
   }
   /* Accept is a normal Save of the previewed proposal text: one files publish planned by
      planArtifactSave, so history, pruning and the whole-version conflict check are unchanged. */

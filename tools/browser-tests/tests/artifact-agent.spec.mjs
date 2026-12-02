@@ -308,3 +308,24 @@ test('on load, a proposal that already has an accepted answer is cleared, and a 
   expect(state.docs[DECISION]).toEqual(answered);
   expect(await publishes(frame)).toEqual([]);
 });
+
+/* Review (cycle 4): a proposal without a string `at` cannot be recorded durably, so it is invalid:
+   answered once (for: null) with a finding naming `at`, never offered for Accept, and not
+   answered again after a reload. */
+test('a proposal without at is invalid, answered once with an at finding, across a reload',async({page,server,audit})=>{
+  const {at,...noAt}=proposal(await renamed());void at;
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:noAt}}});
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:null});
+  const decision=(await dbState(frame)).docs[DECISION];
+  expect(decision.findings.some(finding=>/^at:/.test(finding)),'a finding names at').toBe(true);
+  await expect(notice(editor)).toBeVisible();
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  await expect(notice(editor).getByRole('button',{name:'Preview changes',exact:true})).toHaveCount(0);
+  await pause(frame);
+  await page.reload();
+  await expect(notice(editor)).toBeVisible();
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  const after=page.frame({url:server.origin+'/artifact/index.html'});await pause(after);
+  expect((await dbState(after)).log.filter(entry=>entry.path===DECISION),'answered exactly once').toHaveLength(1);
+  expect(await publishes(after)).toEqual([]);
+});

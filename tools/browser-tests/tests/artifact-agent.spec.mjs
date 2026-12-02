@@ -6,16 +6,19 @@ import {artifactHost,dbState,probe,publishes,FIXTURE} from '../helpers/artifact-
    db (flowview-agent/proposal: summary, spec, base, from, at). For editors the page validates
    it, shows "Agent proposal ready" in the read-only view with a preview of the changes, and
    Accept saves it as a normal version (note "Agent: <summary>") then answers accepted with
-   that version and clears the proposal; Reject answers with the editor's feedback; an invalid
-   proposal is answered with its findings and offers no Accept. Answers go to
-   flowview-agent/decision. Non-editors see nothing. Runs in the emulated claude.ai artifact
-   frame with a stub db (helpers/artifact-frame.mjs). Desktop only. */
+   that version; Reject answers with the editor's feedback; an invalid proposal is answered with
+   its findings and offers no Accept. Answers go to flowview-agent/decision. The page never
+   deletes the proposal document (combined review of #1462: the db has no conditional delete);
+   an answered proposal stays hidden until the agent replaces it. Non-editors see nothing. Runs
+   in the emulated claude.ai artifact frame with a stub db (helpers/artifact-frame.mjs). Desktop
+   only. */
 const {openArtifact}=artifactHost(test);
 const PROPOSAL='flowview-agent/proposal',DECISION='flowview-agent/decision',AT='2026-12-02T10:00:00.000Z';
 
 async function fixture(){return readFile(FIXTURE,'utf8');}
 async function renamed(){const raw=JSON.parse(await fixture());raw.page.blocks[0].diagram.nodes.sorter.title='Sorting hub';return JSON.stringify(raw,null,2);}
-function proposal(spec,extra={}){return {summary:'Rename the sorter',spec,base:null,from:'Claude',at:AT,...extra};}
+// base: the newest history.json version the agent saw, 0 when there was none (agent kit #1463).
+function proposal(spec,extra={}){return {summary:'Rename the sorter',spec,base:0,from:'Claude',at:AT,...extra};}
 const content=file=>file && typeof file==='object'?file.content:file;
 function freshArtifact(server,audit){const url=server.origin+'/artifact/history.json';audit.allowStatus(404,value=>value===url);}
 const notice=editor=>editor.locator('#artifact-agent');
@@ -43,8 +46,9 @@ test('a valid proposal is previewed and Accept saves it as a version, then answe
   expect(saved[1].by).toBe('user-1');
   await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT,findings:[]});
   const state=await dbState(frame);
-  expect(state.docs[PROPOSAL],'the accepted proposal is cleared').toBeUndefined();
-  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['set',DECISION],['delete',PROPOSAL]]);
+  expect(state.docs[PROPOSAL],'the accepted proposal is never deleted').toMatchObject({at:AT});
+  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['set',DECISION]]);
+  await expect(notice(editor),'it stays hidden as answered').toBeHidden();
   // The read-only view now shows the accepted diagram.
   await expect(editor.locator('#artifact-reader-view')).toContainText('Sorting hub');
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
@@ -208,8 +212,7 @@ test('the same invalid proposal is answered exactly once, across snapshots and r
 });
 
 /* Review (cycle 2): a saved proposal is recorded durably (its at in the history.json entry), so
-   after a reload it is never offered for Accept again, only "Tell the agent"; and a proposal
-   that cannot be cleared after the answer says so, with a Retry that only deletes. */
+   after a reload it is never offered for Accept again, only "Tell the agent". */
 // Serve what the stub published (history.json, flowspec.json, versions) beside the page, as the
 // real artifact does after a Save.
 async function servePublished(page,server,call){
@@ -234,29 +237,34 @@ test('after a reload, a saved proposal whose answer failed offers only Tell the 
   const after=page.frame({url:server.origin+'/artifact/index.html'});
   await expect.poll(async()=>(await dbState(after)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
   expect(await publishes(after),'never published again').toHaveLength(1);
+  await expect(notice(editor),'answered: hidden').toBeHidden();
+  await pause(after);
+  expect((await dbState(after)).docs[PROPOSAL],'and never deleted').toMatchObject({at:AT});
+  expect((await dbState(after)).log.some(entry=>entry.op==='delete')).toBe(false);
 });
 
-test('a proposal that cannot be cleared after the answer says so, and Retry only deletes',async({page,server,audit})=>{
+test('after Accept the proposal is never deleted, and there is nothing to clear or retry',async({page,server,audit})=>{
   freshArtifact(server,audit);
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())},dbFailDelete:{[PROPOSAL]:1}}});
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())}}});
   await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
   await preview(editor);
   await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
   await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
   const outcome=editor.locator('#artifact-agent-outcome');
-  await expect(outcome).toContainText('The accepted proposal could not be cleared');
-  expect((await dbState(frame)).docs[PROPOSAL]).toMatchObject({at:AT});
-  await outcome.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect.poll(async()=>(await dbState(frame)).docs[PROPOSAL]).toBeUndefined();
+  await expect(outcome).toContainText('Saved as version 2. The agent was told.');
+  await pause(frame);
   await expect(outcome).not.toContainText('could not be cleared');
+  await expect(outcome.getByRole('button',{name:'Retry',exact:true})).toHaveCount(0);
+  await expect(notice(editor)).toBeHidden();
+  const state=await dbState(frame);
+  expect(state.docs[PROPOSAL]).toMatchObject({at:AT});
+  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['set',DECISION]]);
   expect(await publishes(frame)).toHaveLength(1);
-  expect((await dbState(frame)).log.filter(entry=>entry.path===DECISION)).toHaveLength(1);
 });
 
 /* Review (cycle 3): Accept is offered only after history.json was read, and Accept re-reads it
-   just before saving, so a proposal already saved as a version is never published again; on
-   load, a proposal that already has an accepted answer is cleared (conditionally), and a
-   failure to clear it is shown with Retry. */
+   just before saving, so a proposal already saved as a version is never published again. A
+   proposal that already has an accepted answer stays hidden and is never deleted. */
 test('when history.json cannot be read there is no Accept, and Retry offers it once it can',async({page,server,audit})=>{
   const url=server.origin+'/artifact/history.json';let failing=true;
   audit.allowStatus(500,value=>value===url);
@@ -294,17 +302,16 @@ test('a proposal already saved by the time Accept runs is not published again',a
   expect(await publishes(frame),'no second publish').toEqual([]);
 });
 
-test('on load, a proposal that already has an accepted answer is cleared, and a failed clear is shown',async({page,server,audit})=>{
+test('on load, a proposal that already has an accepted answer stays hidden and is never deleted',async({page,server,audit})=>{
   const answered={decision:'accepted',text:'',findings:[],version:2,for:AT,at:'2026-12-02T10:05:00.000Z'};
-  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed()),[DECISION]:answered},dbFailDelete:{[PROPOSAL]:1}}});
-  const outcome=editor.locator('#artifact-agent-outcome');
-  await expect(outcome).toContainText('The accepted proposal could not be cleared');
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed()),[DECISION]:answered}}});
+  await expect(editor.locator('#artifact-reader')).toHaveAttribute('data-access','edit');
+  await pause(frame);
   await expect(notice(editor)).toBeHidden();
-  expect((await dbState(frame)).docs[PROPOSAL]).toMatchObject({at:AT});
-  await outcome.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect.poll(async()=>(await dbState(frame)).docs[PROPOSAL]).toBeUndefined();
+  await expect(editor.locator('#artifact-agent-outcome')).toBeHidden();
   const state=await dbState(frame);
-  expect(state.log.map(entry=>[entry.op,entry.path])).toEqual([['delete',PROPOSAL]]);
+  expect(state.docs[PROPOSAL]).toMatchObject({at:AT});
+  expect(state.log).toEqual([]);
   expect(state.docs[DECISION]).toEqual(answered);
   expect(await publishes(frame)).toEqual([]);
 });
@@ -385,3 +392,19 @@ test('an accepted decision with a blank for never clears a blank-at proposal',as
   await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
   expect(await publishes(frame)).toEqual([]);
 });
+
+/* Combined review of #1462: base must be an integer >= 0 (0 when the agent saw no history.json);
+   anything else makes the proposal invalid, with a finding naming base. */
+for(const [label,value] of [['missing',undefined],['null',null],['"3"','3'],['1.5',1.5],['-1',-1]]){
+  test('a proposal with base '+label+' is invalid with a base finding and offers no Accept',async({page,server,audit})=>{
+    const sent=proposal(await renamed());
+    if(value===undefined)delete sent.base;else sent.base=value;
+    const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:sent}}});
+    await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:AT});
+    const decision=(await dbState(frame)).docs[DECISION];
+    expect(decision.findings.some(finding=>/^base:/.test(finding)),'a finding names base').toBe(true);
+    await expect(notice(editor)).toContainText('not a valid diagram');
+    await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+    expect(await publishes(frame)).toEqual([]);
+  });
+}

@@ -2905,7 +2905,8 @@ function sectionIntroHTML(sec, gi, sectionReference){
       (proseStyle?' style="'+esc(proseStyle)+'"':'')+(defaultCollapsed ? ' hidden' : '') + '>';
     var texts = typeof sec.text === 'string' ? [sec.text] :
                 (Array.isArray(sec.text) ? sec.text : []);
-    texts.forEach(function(t, ti){ h += '<div class="sec-text" data-dv-para="' + ti + '">' + proseMarkup(t) + '</div>'; });
+    // Section text alone also takes headings, numbered lists and rules (#1469).
+    texts.forEach(function(t, ti){ h += '<div class="sec-text" data-dv-para="' + ti + '">' + proseMarkup(t, {blocks:true}) + '</div>'; });
     if (Array.isArray(sec.bullets) && sec.bullets.length) h += bulletsHTML(sec.bullets, true);
     h += '</div>';
     /* collapsed sections show one clamped line of the prose instead of
@@ -2914,7 +2915,7 @@ function sectionIntroHTML(sec, gi, sectionReference){
        stays the accessible control, so this row is aria-hidden. */
     var teaserSource = '';
     for (var tt = 0; tt < texts.length && !teaserSource; tt++){
-      if (typeof texts[tt] === 'string' && texts[tt]) teaserSource = texts[tt];
+      if (typeof texts[tt] === 'string' && texts[tt]) teaserSource = proseTeaserText(texts[tt]);
     }
     if (!teaserSource && Array.isArray(sec.bullets)){
       for (var bb = 0; bb < sec.bullets.length && !teaserSource; bb++){

@@ -21,6 +21,7 @@
    section.dataset.access: pending until the runtime answers, then read or edit. */
 function initWorkbenchArtifactReader(opts){
   var doc=opts.document,win=opts.window,latestText=opts.text,latest=normalize(JSON.parse(latestText)),closed=false,agent=null;
+  var linkTimer=null; // the Work with an agent link check's 10 s limit; cleared when the view goes
   var history=opts.history,versions=[],profiles={},shown='latest',token=0,editButton=null;
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var workspace=doc.getElementById('workbench-workspace');
@@ -131,6 +132,7 @@ function initWorkbenchArtifactReader(opts){
 
   function destroy(){
     if(closed)return;closed=true;token++;history.setViewer(null);
+    if(linkTimer!=null){win.clearTimeout(linkTimer);linkTimer=null;}
     if(agent)agent.destroy();
     topObserver.disconnect();canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
   }
@@ -156,7 +158,7 @@ function initWorkbenchArtifactReader(opts){
     }
     artifactOwnLink(win,artifact).then(settle);
     // A check that never answers must not keep the button disabled: after 10 s it offers the placeholder.
-    win.setTimeout(function(){settle(null);},10000);
+    linkTimer=win.setTimeout(function(){linkTimer=null;settle(null);},10000);
     function show(message,text){
       panel.replaceChildren();
       var status=el('p',{id:'artifact-agent-handoff-status',className:'artifact-handoff-status',textContent:message},panel);status.setAttribute('role','status');

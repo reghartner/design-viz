@@ -196,9 +196,11 @@ draft back. Viewers who cannot edit get no Edit and no Save.
 
 **History**, open to every viewer, lists the stored versions newest first:
 number, time, saver name (resolved from the stored id, "Someone" when it does
-not resolve), note and change counts. An entry written without counts (for
-example by an agent backfilling `history.json`) shows counts computed from the
-stored copies; viewing never writes `history.json`. It also says how many older versions were
+not resolve), note and change counts. An entry written without counts shows
+counts computed from the stored copies; viewing never writes `history.json`.
+(Backfilling `history.json`, for example from git commits, is a migration the
+owner runs outside the proposal workflow; agents working through proposals never
+write it.) It also says how many older versions were
 removed. Choosing a version compares it with the one before it in the shared
 compare view; any two versions can be compared. Each browser remembers the
 newest version it has looked at, and later offers "N changes since you last
@@ -235,7 +237,8 @@ the page and the kit (`ARTIFACT_AGENT_DB`):
   entry it was made on, 0 before the first Save), `from` and `at`;
 - decision: collection `flowview-agent`, document `decision`, fields `decision`
   (`accepted`, `rejected` or `invalid`), `text`, `findings` (strings),
-  `version` (when accepted), `for` (the proposal's `at`) and `at`;
+  `version` (when accepted), `for` (the proposal's `at`), `at`, and `proposal`
+  (a digest, only on `invalid` when the proposal had no usable `at`);
 - at most 262144 bytes (256 KiB) per document.
 
 `python3 tools/artifact_agent_kit.py --out <empty folder>` writes the same kit
@@ -247,19 +250,21 @@ and names that command.
 
 **Agent proposals** (#1462). An agent writes a proposal to the artifact's db
 document `flowview-agent/proposal`: `summary`, `spec` (the full spec text, at
-most 256 KiB), `base` (the version it was made on), `from` and `at`. For
+most 256 KiB), `base` (the version it was made on, a whole number; 0 without
+`history.json`), `from` and `at`. A `base` that is not a whole number of 0 or more
+makes the proposal invalid. For
 editors, the read-only view validates it with the page's own validator. A valid
 proposal shows "Agent proposal ready" with a preview of the changes and a
 warning when it was made on an older version. **Accept** is offered once the
 editor has previewed that exact proposal, and saves it as a normal
-version with the note "Agent: <summary>", answers `accepted` with that version
-in `flowview-agent/decision` and clears the proposal if it is still the one
-accepted; if the answer cannot be written, the page says so and offers Retry.
+version with the note "Agent: <summary>" and answers `accepted` with that version
+in `flowview-agent/decision`; if the answer cannot be written, the page says so
+and offers Retry. The page never deletes the proposal document (the db has no
+conditional delete): an answered proposal stays hidden until the agent replaces it.
 The version's `history.json` entry records the proposal's `at` (`proposal`), so
 after a reload a saved proposal is never offered for Accept again, only **Tell
 the agent**. Accept is offered only after `history.json` was read, and Accept
-reads it again just before saving. A proposal that already has an accepted
-answer but is still present is cleared on load. **Reject** answers
+reads it again just before saving. **Reject** answers
 `rejected` with the editor's feedback. An invalid proposal is answered `invalid`
 with its findings. Each decision also has `text`, `findings`, `for` (the
 proposal's `at`) and `at`. A proposal whose `at` is not a non-blank string is invalid; its

@@ -47,12 +47,13 @@ Write one document with the ArtifactData tool:
 |---|---|
 | `summary` | One line that says what the change does. The editor sees it, and an accepted version is saved with the note "Agent: <summary>". |
 | `spec` | The full spec text, as a string: the whole new `flowspec.json`, not a patch. |
-| `base` | The version number from `history.json` the proposal was made on (step 1). |
+| `base` | The version number from `history.json` the proposal was made on (step 1): a whole number, `0` when there is no `history.json`. |
 | `from` | Who made it, for example "Claude session for <person>". |
 | `at` | The time you send it, as an ISO 8601 UTC string, for example `2026-12-02T15:04:05Z`. |
 
-Every proposal must carry a non-blank `at`. The page answers a proposal without one `invalid` and
-never offers it for Accept.
+Every proposal must carry a non-blank `at` and a whole-number `base`. The page answers a proposal
+without them `invalid` and never offers it for Accept. The page never deletes your proposal; to
+send another, write the proposal document again with a new `at`.
 
 When `flowview-agent/proposal` does not exist yet, create it with `set` and no `if_version`.
 When it already exists, replace it with `set`, pinning `if_version` to the `version` you last read
@@ -76,6 +77,7 @@ The page answers in the document collection `flowview-agent`, doc_id `decision`.
 | `version` | For `accepted`: the number of the new saved version. |
 | `for` | The `at` of the proposal this answers. |
 | `at` | When the page decided. |
+| `proposal` | Only on `invalid` when your proposal had no usable `at`: a short digest of its summary and spec. |
 
 The page decides while an editor has it open, so the decision may take a while. Read it again
 later, or ask the person to open the artifact and review the proposal.

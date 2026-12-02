@@ -206,3 +206,49 @@ test('the same invalid proposal is answered exactly once, across snapshots and r
   const writes=(await dbState(after)).log.filter(entry=>entry.path===DECISION);
   expect(writes).toHaveLength(1);
 });
+
+/* Review (cycle 2): a saved proposal is recorded durably (its at in the history.json entry), so
+   after a reload it is never offered for Accept again, only "Tell the agent"; and a proposal
+   that cannot be cleared after the answer says so, with a Retry that only deletes. */
+// Serve what the stub published (history.json, flowspec.json, versions) beside the page, as the
+// real artifact does after a Save.
+async function servePublished(page,server,call){
+  const dir=server.origin+'/artifact/',json=body=>({status:200,contentType:'application/json',body});
+  for(const [path,file] of Object.entries(call))if(file)await page.context().route(dir+path,route=>route.fulfill(json(content(file))));
+}
+
+test('after a reload, a saved proposal whose answer failed offers only Tell the agent, never Accept',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())},dbFailSet:{[DECISION]:1}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  await expect(editor.locator('#artifact-agent-outcome')).toContainText('The agent could not be told');
+  const [call]=await publishes(frame);
+  expect(JSON.parse(content(call['history.json'])).versions[1]).toMatchObject({n:2,note:'Agent: Rename the sorter',proposal:AT});
+  await servePublished(page,server,call);
+  await page.reload();
+  await expect(notice(editor)).toContainText('saved as version 2');
+  await expect(notice(editor).getByRole('button',{name:'Accept',exact:true})).toHaveCount(0);
+  await notice(editor).getByRole('button',{name:'Tell the agent',exact:true}).click();
+  const after=page.frame({url:server.origin+'/artifact/index.html'});
+  await expect.poll(async()=>(await dbState(after)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
+  expect(await publishes(after),'never published again').toHaveLength(1);
+});
+
+test('a proposal that cannot be cleared after the answer says so, and Retry only deletes',async({page,server,audit})=>{
+  freshArtifact(server,audit);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:proposal(await renamed())},dbFailDelete:{[PROPOSAL]:1}}});
+  await expect(notice(editor)).toContainText('Agent proposal ready: Rename the sorter');
+  await preview(editor);
+  await notice(editor).getByRole('button',{name:'Accept',exact:true}).click();
+  await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'accepted',version:2,for:AT});
+  const outcome=editor.locator('#artifact-agent-outcome');
+  await expect(outcome).toContainText('The accepted proposal could not be cleared');
+  expect((await dbState(frame)).docs[PROPOSAL]).toMatchObject({at:AT});
+  await outcome.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect.poll(async()=>(await dbState(frame)).docs[PROPOSAL]).toBeUndefined();
+  await expect(outcome).not.toContainText('could not be cleared');
+  expect(await publishes(frame)).toHaveLength(1);
+  expect((await dbState(frame)).log.filter(entry=>entry.path===DECISION)).toHaveLength(1);
+});

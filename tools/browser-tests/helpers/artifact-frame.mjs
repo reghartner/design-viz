@@ -53,13 +53,15 @@ function stubClaude(config){
   /* #1464 db: config.db (path -> document data) seeds the store; without it use('db') is null.
      Documents and the log of page writes persist in sessionStorage, so a reload sees the same
      store (as the real db does). window.__stubDb.put() writes as an agent would.
-     config.dbFailSet {path: n} rejects the next n page writes to that path ('unavailable'). */
+     config.dbFailSet {path: n} rejects the next n page writes to that path ('unavailable');
+     config.dbFailDelete {path: n} does the same for deletes. */
   let db=null;
   if(config.db){
     const STORE='artifact-stub-db',copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
     let saved=null;try{saved=JSON.parse(sessionStorage.getItem(STORE) || 'null');}catch(error){saved=null;}
     const docs=new Map(Object.entries(saved?saved.docs:config.db)),log=saved?saved.log:[],failures=saved?saved.failures:Object.assign({},config.dbFailSet || {}),listeners=new Map();
-    const persist=()=>sessionStorage.setItem(STORE,JSON.stringify({docs:Object.fromEntries(docs),log,failures}));persist();
+    const deleteFailures=saved && saved.deleteFailures?saved.deleteFailures:Object.assign({},config.dbFailDelete || {});
+    const persist=()=>sessionStorage.setItem(STORE,JSON.stringify({docs:Object.fromEntries(docs),log,failures,deleteFailures}));persist();
     const snap=path=>({id:path.split('/').pop(),exists:docs.has(path),data:()=>copy(docs.get(path)),metadata:{fromCache:false,hasPendingWrites:false}});
     const notify=path=>(listeners.get(path) || new Set()).forEach(next=>setTimeout(()=>next(snap(path)),0));
     db=Object.freeze({doc(path){return Object.freeze({id:path.split('/').pop(),path,
@@ -68,7 +70,9 @@ function stubClaude(config){
         if(failures[path]>0){failures[path]--;persist();return Promise.reject({code:'unavailable',message:'stub write failure'});}
         log.push({op:'set',path,data:copy(data)});docs.set(path,copy(data));persist();notify(path);return Promise.resolve();},
       update(data){if(!docs.has(path))return Promise.reject({code:'invalid_argument',message:'no document'});log.push({op:'update',path,data:copy(data)});docs.set(path,Object.assign(copy(docs.get(path)),copy(data)));persist();notify(path);return Promise.resolve();},
-      delete(){log.push({op:'delete',path});docs.delete(path);persist();notify(path);return Promise.resolve();},
+      delete(){
+        if(deleteFailures[path]>0){deleteFailures[path]--;persist();return Promise.reject({code:'unavailable',message:'stub delete failure'});}
+        log.push({op:'delete',path});docs.delete(path);persist();notify(path);return Promise.resolve();},
       onSnapshot(next){if(!listeners.has(path))listeners.set(path,new Set());listeners.get(path).add(next);setTimeout(()=>next(snap(path)),0);return ()=>listeners.get(path).delete(next);}});}});
     window.__stubDb={log,put(path,data){docs.set(path,copy(data));persist();notify(path);},state:()=>({docs:Object.fromEntries([...docs].map(([key,value])=>[key,copy(value)])),log:copy(log)})};
   }

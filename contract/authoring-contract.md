@@ -280,24 +280,24 @@ One accent-colored bounding box on the page:
 message `text`, and a contract card's `note` or field gloss `g`): a small, safe subset. Authored HTML is always
 escaped. Node/edge labels, headings, other panel values, and contract keys/values stay
 literal; do not add Markdown to those labels.
-- `**bold**` → bold, `*italic*` → italic, `` `code` `` → monospace.
-  Italics use `*`, not `_`, so `snake_case` identifiers are left alone.
-- `[label](https://url)` → an underlined link (new tab). Only `http`/`https`
-  URLs become links; anything else renders as literal text.
+- `**bold**`, `*italic*` (not `_`, so `snake_case` stays), `` `code` ``, and
+  `[label](https://url)` links (new tab; non-http(s) URLs stay literal text).
 - Start each bullet on its own line with `- `, `* `, or `+ `. Indent child
   bullets by two spaces and continuation lines beneath their item. Blank
   lines end the list. In step `text`, use `\n` between items in JSON:
   `"text": "Request accepted.\n- **Validate** the payload\n  - Acknowledge"`.
-  Use section `bullets` / `sub` for independently editable or revealed points.
+  Markdown bullets in a step belong to that one beat; use section `bullets` /
+  `sub` for independently editable or revealed points.
 - Section `text` only: `# `, `## ` or `### ` starts a heading (h4, h5, h6
-  under the section heading), `1. ` a numbered list (nests and mixes with
-  bullets) and a `---` line a rule. Elsewhere these stay literal.
+  under the section heading); `1. ` (or any number, which sets the start) a
+  numbered list that nests and mixes with bullets; a line of `---`, `***` or
+  `___` (spaces allowed) a rule. Elsewhere these stay literal.
 - Code spans are literal: Markdown, HTML, and links inside backticks are not
   interpreted. Double backticks can enclose a single backtick.
 - Triple backticks on their own lines enclose a code block, with an optional
-  language tag such as `json` (no highlighting). Whitespace is preserved; long
-  lines scroll. A closing fence has at least as many backticks as its opener;
-  an unfinished fence runs to the end of the text.
+  language tag such as `json` (no highlighting, no external assets). Whitespace
+  is kept; long lines scroll. A closing fence has at least as many backticks as
+  its opener; an unfinished fence runs to the end of the text.
 
 For example, a section paragraph or step caption can use this JSON string:
 

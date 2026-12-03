@@ -61,7 +61,7 @@ function initWorkbenchArtifactSave(opts){
   function save(done){
     if(busy || closed || !artifact || !unsaved())return;
     var text=source.text();
-    try{var findings=validate(normalize(JSON.parse(text)));if(findings.errors.length)throw Error(findings.errors[0]);}
+    try{var errors=artifactSpecErrors(normalize(JSON.parse(text)));if(errors.length)throw Error(errors[0]);}
     catch(ex){say('Not saved: fix the diagram first. '+ex.message,'error');return;}
     busy=true;refresh();say('Saving…');
     // A conflict reloads this view: the draft must already be in browser storage.

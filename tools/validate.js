@@ -47,6 +47,11 @@ const HEARTBEAT_PAUSED = 'The Workbench heartbeat is temporarily paused. Bring t
   'to the front and retry; do not reconnect just for a stale heartbeat.';
 const MISSING_COPY = 'The Workbench provider copy (providers.json) that state.json names is missing, so it is ' +
   'out of date. Retry once the Workbench has finished updating, or reconnect.';
+/* #1475 The artifact agent kit's validate.cjs sets this to ARTIFACT_STANDALONE_REMEDY
+   (src/workbench/artifact-agent-contract.js): an artifact holds only standalone specs, so a spec
+   with topology declarations is refused with that remedy and no providers are loaded. */
+const ARTIFACT_STANDALONE_REMEDY = null;
+const UNRESOLVED_TOPOLOGY = ': unresolved topology declarations';
 const OVERSIZE = 'The Workbench provider set is too large to copy into this folder. Validate it with ' +
   '--resolve-imports <repository folder or registry> instead.';
 const HEARTBEAT_MAX_AGE_MS = 15000; // tools/folder-agent.py HEARTBEAT_MAX_AGE_MS
@@ -184,7 +189,7 @@ async function main(argv){
 
   let resolved = entries.map(entry => entry.raw);
   const topology = entries.filter(entry => hasTopologyDeclarations(entry.raw));
-  if (!resolveImports && topology.length){
+  if (!resolveImports && topology.length && !ARTIFACT_STANDALONE_REMEDY){
     const copy = providerCopy(bundledSession());
     if (copy && copy.error){
       for (const entry of topology){
@@ -232,8 +237,11 @@ async function main(argv){
     const v = core.validateSpec(raw);
     for (const message of core.compatibility.check(raw).messages)
       if (!quiet) console.log(file + ': compatibility: ' + message);
-    const lint = v.errors.length ? [] : C.lintPage(page);
-    for (const e of v.errors) console.log(file + ': ERROR ' + e);
+    let errors = v.errors;
+    const unresolved = ARTIFACT_STANDALONE_REMEDY ? errors.filter(e => e.includes(UNRESOLVED_TOPOLOGY)) : [];
+    if (unresolved.length) errors = unresolved.map(e => e.slice(0, e.indexOf(UNRESOLVED_TOPOLOGY)) + ': ' + ARTIFACT_STANDALONE_REMEDY);
+    const lint = errors.length ? [] : C.lintPage(page);
+    for (const e of errors) console.log(file + ': ERROR ' + e);
     if (!quiet){
       for (const w of v.warnings) console.log(file + ': warn  ' + w);
       for (const w of lint) console.log(file + ': lint  ' + w);
@@ -241,10 +249,10 @@ async function main(argv){
     }
     // Notes (#1216) never count as warnings; the count appears only when there is one.
     const notes = (v.notes || []).length;
-    console.log(file + ': ' + v.errors.length + ' errors, ' +
+    console.log(file + ': ' + errors.length + ' errors, ' +
                 (v.warnings.length + lint.length) + ' warnings' +
                 (notes ? ', ' + notes + (notes === 1 ? ' note' : ' notes') : ''));
-    if (v.errors.length) anyErrors = true;
+    if (errors.length) anyErrors = true;
   });
   return anyErrors ? 1 : 0;
 }

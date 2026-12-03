@@ -6,7 +6,8 @@ A Claude session that has only the artifact's link reads these files with the Ar
                    (src/workbench/artifact-agent-readme.md; db paths in artifact-agent-contract.js)
   spec-edit.md     the edit-mode authoring packet (tools/authoring-packet.py)
   spec-contract.md the full authoring contract, with any company fragments
-  validate.cjs     tools/validate.js with the backend runtime inlined: one file, same output
+  validate.cjs     tools/validate.js with the backend runtime inlined: one file, same output,
+                   except that it refuses topology declarations (ARTIFACT_STANDALONE_REMEDY, #1475)
 
 build.py --artifact writes them to workbench/agent/. Standalone, after python3 tools/build.py
 has written the runtime (it is generated and git-ignored):
@@ -14,6 +15,8 @@ has written the runtime (it is generated and git-ignored):
 Deterministic: same sources -> byte-identical files.
 """
 import argparse
+import json
+import re
 import importlib.util
 import pathlib
 import sys
@@ -21,6 +24,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = 'src/workbench/artifact-agent-readme.md'
 RUNTIME = 'tools/canon/generated-runtime.cjs'
+CONTRACT = 'src/workbench/artifact-agent-contract.js'
+REMEDY_UNSET = 'const ARTIFACT_STANDALONE_REMEDY = null;\n'
 CORE_REQUIRE = "const core = require('./canon/core.cjs');\n"
 GENERATED = ('/* GENERATED FILE: python3 tools/build.py --artifact (tools/artifact_agent_kit.py). '
              'tools/validate.js with the Flowview backend runtime inlined, so it needs no other file. */\n')
@@ -36,9 +41,25 @@ def _packet_module(root):
     return module
 
 
+def standalone_remedy(root):
+    """ARTIFACT_STANDALONE_REMEDY from the shared contract (#1475): one double-quoted string line."""
+    found = re.findall(r'^var ARTIFACT_STANDALONE_REMEDY=("(?:[^"\\]|\\.)*");$',
+                       (pathlib.Path(root) / CONTRACT).read_text(), re.M)
+    if len(found) != 1:
+        raise SystemExit('artifact agent kit: ' + CONTRACT + ' must define ARTIFACT_STANDALONE_REMEDY once, '
+                         'as one double-quoted string line')
+    return json.loads(found[0])
+
+
 def single_file_validator(root, runtime):
-    """tools/validate.js with its one local require replaced by the runtime, wrapped as a module."""
+    """tools/validate.js with its one local require replaced by the runtime, wrapped as a module,
+    and the standalone rule of an artifact switched on."""
     source = (pathlib.Path(root) / 'tools/validate.js').read_text()
+    if source.count(REMEDY_UNSET) != 1:
+        raise SystemExit('artifact agent kit: tools/validate.js no longer has ' + REMEDY_UNSET.strip() +
+                         ' exactly once; update tools/artifact_agent_kit.py')
+    source = source.replace(REMEDY_UNSET, 'const ARTIFACT_STANDALONE_REMEDY = ' +
+                            json.dumps(standalone_remedy(root)) + ';\n')
     if source.count(CORE_REQUIRE) != 1:
         raise SystemExit('artifact agent kit: tools/validate.js no longer loads ' + CORE_REQUIRE.strip() +
                          ' exactly once; update tools/artifact_agent_kit.py')

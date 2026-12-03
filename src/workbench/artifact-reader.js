@@ -80,8 +80,8 @@ function initWorkbenchArtifactReader(opts){
     history.copy(n).then(function(text){
       if(text==null)throw Error('the file is missing');
       var raw;try{raw=JSON.parse(text);}catch(ex){throw Error('it is not valid JSON');}
-      var page=normalize(raw),findings=validate(page);
-      if(findings.errors.length)throw Error(findings.errors[0]);
+      var page=normalize(raw),errors=artifactSpecErrors(page);
+      if(errors.length)throw Error(errors[0]);
       return page;
     }).then(function(page){
       if(run!==token || closed)return;

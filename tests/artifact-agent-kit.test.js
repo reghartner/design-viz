@@ -79,10 +79,13 @@ test('validate.cjs alone in an empty folder prints the same findings as tools/va
       is a string naming both declarations, "standalone", "in the diagram's repository",
       python3 tools/build.py and local-imports.mjs -> page and kit texts kept in two places.
    2. Kit refusal. validate.cjs alone in a temp folder with checkout-nested.json; then with
-      checkout-shared.json and platform.json beside it; then platform.json alone -> exit 1 and the
+      checkout-shared.json and platform.json beside it; then platform.json alone; then mixed.json
+      (the flattened checkout-nested section first, the unresolved one second) -> exit 1 and the
       ERROR line of the refused file contains the contract remedy and neither --resolve-imports nor
-      refresh-sources -> a kit validator that resolves providers passed beside the spec (0 errors
-      for a spec the page refuses), checks only imports, or keeps the repository-only remedy.
+      refresh-sources; for mixed.json the one ERROR names sections[1].diagram and none names
+      sections[0] -> a kit validator that resolves providers passed beside the spec (0 errors
+      for a spec the page refuses), checks only imports, checks only the first section, or keeps
+      the repository-only remedy.
    3. Repository unchanged. tools/validate.js on checkout-nested.json alone and with its providers
       -> exact {status, stdout, stderr} of b2ccfae7 -> a change that leaks the artifact rule into
       the repository validator.
@@ -125,6 +128,21 @@ test('validate.cjs refuses a spec that still imports topology and names the flat
     assert.ok(typeof remedy==='string' && line.includes(remedy),'the ERROR line carries the contract remedy: '+line);
     assert.ok(!line.includes('--resolve-imports') && !line.includes('refresh-sources'),'no repository-only remedy: '+line);
   }
+  /* Only the second section imports: the flattened checkout-nested section first, the
+     unresolved one second. The refusal names sections[1] and nothing in sections[0]. */
+  const flat=JSON.parse(execFileSync(process.execPath,[path.join(root,'tools/canon/local-imports.mjs'),path.join(root,TOPOLOGY[0]),
+    path.join(root,'examples/canon/topology/registry.json')],{cwd:root,encoding:'utf8'}));
+  const raw=JSON.parse(fs.readFileSync(path.join(root,TOPOLOGY[0]),'utf8'));
+  flat.page.sections=[Object.assign({},flat.page.sections[0],{id:'snapshot',heading:'Flattened checkout'}),raw.page.sections[0]];
+  assert.ok(!('topologyImports' in flat.page.sections[0].diagram) && !('topologyExports' in flat.page.sections[0].diagram),'sections[0] is flattened');
+  assert.ok('topologyImports' in flat.page.sections[1].diagram,'sections[1] imports topology');
+  fs.writeFileSync(path.join(alone,'mixed.json'),JSON.stringify(flat,null,2));
+  const mixed=runIn(alone,'validate.cjs',['mixed.json']);
+  assert.equal(mixed.status,1,mixed.stdout);
+  const errors=mixed.stdout.split('\n').filter(text=>text.startsWith('mixed.json: ERROR '));
+  assert.equal(errors.length,1,mixed.stdout);
+  assert.ok(typeof remedy==='string' && errors[0]==='mixed.json: ERROR sections[1].diagram: '+remedy,errors[0]);
+  assert.ok(!mixed.stdout.includes('sections[0]'),mixed.stdout);
   // A provider is refused too: flattening drops its topologyExports.
   const provider=runIn(alone,'validate.cjs',['platform.json']);
   assert.equal(provider.status,1,provider.stdout);

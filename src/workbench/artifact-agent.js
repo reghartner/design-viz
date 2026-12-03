@@ -38,7 +38,7 @@ function artifactAgentFindings(data){
   if(typeof data.spec!=='string' || !data.spec.trim()){findings.push('spec: the full spec text is required.');return findings;}
   var raw;
   try{raw=JSON.parse(data.spec);}catch(ex){findings.push('spec: JSON parse: '+ex.message);return findings;}
-  try{findings=findings.concat(validate(normalize(raw)).errors);}catch(ex){findings.push('spec: '+(ex && ex.message || ex));}
+  try{findings=findings.concat(artifactSpecErrors(normalize(raw)));}catch(ex){findings.push('spec: '+(ex && ex.message || ex));}
   return findings;
 }
 

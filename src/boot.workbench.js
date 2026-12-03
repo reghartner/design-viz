@@ -508,7 +508,7 @@ function openWorkbenchArtifact(builder,welcome){
   }).then(function(text){
     var raw;
     try{raw=JSON.parse(text);}catch(ex){throw Error('JSON parse: '+ex.message);}
-    var findings=validate(normalize(raw));if(findings.errors.length)throw Error(findings.errors.join('\n'));
+    var errors=artifactSpecErrors(normalize(raw));if(errors.length)throw Error(errors.join('\n'));
     // #1450: one version store for Save and History; History is open to every viewer.
     var versionStore=createArtifactVersionStore(window);
     var history=initWorkbenchArtifactHistory({document:document,window:window,store:versionStore,

@@ -19,7 +19,7 @@ file's `path`. Read and write the database with the ArtifactData tool and the sa
 | `agent/README.md` | This guide. |
 | `agent/spec-edit.md` | The rules for editing a Flowview spec: the shape of a page, sections, diagrams, nodes, rows, edges, steps and validation. Read it before you edit. |
 | `agent/spec-contract.md` | The full authoring contract, including every panel type. Read the parts the diagram uses. |
-| `agent/validate.cjs` | A validator in one file. Save it and the spec locally, then run `node validate.cjs flowspec.json`. It prints the same errors, warnings and lint findings as the repository's `tools/validate.js`. |
+| `agent/validate.cjs` | A validator in one file. Save it and the spec locally, then run `node validate.cjs flowspec.json`. It prints the same errors, warnings and lint findings as the repository's `tools/validate.js`, and it also refuses a spec that imports or exports topology. |
 
 Paths and links inside the two spec documents name files in the design-viz repository. Those
 files are not published here; the two spec documents hold the rules you need.
@@ -50,6 +50,13 @@ Write one document with the ArtifactData tool:
 | `base` | The version number from `history.json` the proposal was made on (step 1): a whole number, `0` when there is no `history.json`. |
 | `from` | Who made it, for example "Claude session for <person>". |
 | `at` | The time you send it, as an ISO 8601 UTC string, for example `2026-12-02T15:04:05Z`. |
+
+A proposal must be a standalone spec: no section's diagram may have `topologyImports` or
+`topologyExports`. This artifact holds no other diagrams to import from, so the page answers such a
+proposal `invalid`, and `validate.cjs` reports it as an `ERROR`. A diagram whose sections carry
+`topologyProvenance` was flattened from imports with `tools/canon/local-imports.mjs` in its
+repository: edit the inlined nodes, edges and groups in place and never add the imports back. The
+editor keeps imported structure read only, so change only what the person asked for.
 
 Every proposal must carry a non-blank `at` and a whole-number `base`. The page answers a proposal
 without them `invalid` and never offers it for Accept. The page never deletes your proposal; to

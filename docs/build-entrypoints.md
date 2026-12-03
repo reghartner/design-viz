@@ -179,7 +179,23 @@ To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
 `{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}}`
 (the profile scope lets History show savers' names; the db rule keeps agent
-proposals and decisions to Editors and the Owner). Edits stay a browser draft until **Save**. Each
+proposals and decisions to Editors and the Owner).
+
+**Imports are flattened before publishing (#1475).** The artifact holds one
+`flowspec.json` and no provider diagrams, so every spec in it is a standalone
+snapshot: `flowspec.json`, each `versions/<n>.spec.json` and each agent
+proposal. When any section of the spec has `topologyImports`, or
+`topologyExports` (a provider diagram), run `python3 tools/build.py` in the
+diagram's repository, then
+`node tools/canon/local-imports.mjs <spec> <repository folder or registry.json>`,
+and publish its output as `flowspec.json`. The output inlines the imported
+nodes, edges and groups, records them in `topologyProvenance`, and drops
+`topologyImports` and `topologyExports`; a flattened provider no longer
+exports anything. The published diagram is a snapshot of the providers at
+publish time: provider changes reach the artifact only when it is republished
+from a fresh resolve. The artifact editor keeps imported structure read only,
+as in any resolved snapshot. The page, and the agent kit's `validate.cjs`,
+refuse a spec that still has either declaration and name this command. Edits stay a browser draft until **Save**. Each
 Save is one `artifact.publish(files)` call that writes these files:
 
 - `flowspec.json`;
@@ -200,7 +216,10 @@ not resolve), note and change counts. An entry written without counts shows
 counts computed from the stored copies; viewing never writes `history.json`.
 (Backfilling `history.json`, for example from git commits, is a migration the
 owner runs outside the proposal workflow; agents working through proposals never
-write it.) It also says how many older versions were
+write it. Each backfilled `versions/<n>.spec.json` must be standalone too:
+resolve the spec of each commit against the providers at the same commit, not
+today's providers, for example by extracting that commit to a scratch folder
+and running `local-imports.mjs` inside it.) It also says how many older versions were
 removed. Choosing a version compares it with the one before it in the shared
 compare view; any two versions can be compared. Each browser remembers the
 newest version it has looked at, and later offers "N changes since you last
@@ -227,7 +246,9 @@ the artifact link can read them with the Artifact tool (`action: "read"`, `path`
   full authoring contract. Both are generated from their sources at build time.
 - `agent/validate.cjs`: `tools/validate.js` with the backend runtime inlined.
   `node validate.cjs flowspec.json` needs no other file and prints the same
-  findings.
+  findings, except that it refuses a spec with `topologyImports` or
+  `topologyExports` (an artifact holds only standalone specs) instead of
+  loading providers.
 
 `src/workbench/artifact-agent-contract.js` defines the database paths once for
 the page and the kit (`ARTIFACT_AGENT_DB`):

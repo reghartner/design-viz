@@ -68,3 +68,70 @@ test('validate.cjs alone in an empty folder prints the same findings as tools/va
   // Nothing else was needed beside the validator.
   assert.deepEqual(fs.readdirSync(alone).sort(),['invalid.json','lint.json','not-json.json','valid.json','validate.cjs']);
 });
+
+/* #1475 An artifact holds only standalone specs (option B, Chuck 2026-12-02). The kit's
+   validator refuses any spec that still imports or exports topology, even with its providers
+   passed beside it, and names the flattening command (ARTIFACT_STANDALONE_REMEDY, the same text
+   the page uses). The repository's tools/validate.js keeps its own behavior byte for byte. */
+const TOPOLOGY=['examples/canon/topology/checkout-nested.json','examples/canon/topology/checkout-shared.json','examples/canon/topology/platform.json'];
+function contractRemedy(){
+  const context={};vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(root,'src/workbench/artifact-agent-contract.js'),'utf8')+
+    '\nthis.REMEDY=typeof ARTIFACT_STANDALONE_REMEDY==="string"?ARTIFACT_STANDALONE_REMEDY:null;',context);
+  return context.REMEDY;
+}
+const runIn=(cwd,script,files)=>{
+  const result=spawnSync(process.execPath,[script,...files],{cwd,encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024});
+  return {status:result.status,stdout:result.stdout,stderr:result.stderr};
+};
+
+test('the shared contract holds the flatten remedy the page and the kit print',()=>{
+  const remedy=contractRemedy();
+  assert.equal(typeof remedy,'string','ARTIFACT_STANDALONE_REMEDY is defined in src/workbench/artifact-agent-contract.js');
+  for(const words of ['topologyImports','topologyExports','standalone','in the diagram\'s repository','python3 tools/build.py','local-imports.mjs'])
+    assert.ok(remedy.includes(words),words);
+});
+
+test('validate.cjs refuses a spec that still imports topology and names the flatten remedy, alone or with its providers',()=>{
+  assert.equal(generated,null,'tools/artifact_agent_kit.py --out failed');
+  const remedy=contractRemedy(),alone=fs.mkdtempSync(path.join(os.tmpdir(),'artifact-agent-flatten-'));
+  fs.copyFileSync(path.join(kit,'validate.cjs'),path.join(alone,'validate.cjs'));
+  const names=TOPOLOGY.map(file=>{const name=path.basename(file);fs.copyFileSync(path.join(root,file),path.join(alone,name));return name;});
+  for(const files of [[names[0]],names]){
+    const result=runIn(alone,'validate.cjs',files);
+    assert.equal(result.status,1,files.join(' ')+': '+result.stdout);
+    const line=result.stdout.split('\n').find(text=>text.startsWith('checkout-nested.json: ERROR '));
+    assert.ok(line,'checkout-nested.json gets an ERROR line ('+files.join(' ')+'): '+result.stdout);
+    assert.ok(typeof remedy==='string' && line.includes(remedy),'the ERROR line carries the contract remedy: '+line);
+    assert.ok(!line.includes('--resolve-imports') && !line.includes('refresh-sources'),'no repository-only remedy: '+line);
+  }
+  // A provider is refused too: flattening drops its topologyExports.
+  const provider=runIn(alone,'validate.cjs',['platform.json']);
+  assert.equal(provider.status,1,provider.stdout);
+  assert.ok(typeof remedy==='string' && provider.stdout.includes('platform.json: ERROR ') && provider.stdout.includes(remedy),provider.stdout);
+});
+
+test('tools/validate.js in the repository keeps its output on an importing spec byte for byte',()=>{
+  const nested=TOPOLOGY[0];
+  assert.deepEqual(runIn(root,path.join(root,'tools/validate.js'),[nested]),{status:1,stderr:'',stdout:
+    nested+': ERROR Topology checkout-nested section flow import checkout (checkout-shared export checkout): missing spec checkout-shared. '+
+    'To load providers, pass --resolve-imports <repository folder or registry>, or in a connected folder run folder-agent.py refresh-sources --source-repo <repository>.\n'+
+    nested+': 1 errors, 0 warnings\n'});
+  assert.deepEqual(runIn(root,path.join(root,'tools/validate.js'),TOPOLOGY),{status:0,stderr:'',
+    stdout:TOPOLOGY.map(file=>file+': 0 errors, 0 warnings\n').join('')});
+});
+
+test('the README says a proposal must be a standalone spec and how a snapshot is edited',()=>{
+  const readme=read('README.md');
+  for(const words of ['standalone','topologyImports','topologyExports','topologyProvenance','local-imports.mjs'])
+    assert.ok(readme.includes(words),'README names '+words);
+});
+
+test('the artifact publish recipe flattens imports and the history backfill resolves each version at its own commit',()=>{
+  const docs=fs.readFileSync(path.join(root,'docs/build-entrypoints.md'),'utf8');
+  const start=docs.indexOf('`--artifact` also writes `workbench/artifact.html`'),end=docs.indexOf('`build:viewer` emits');
+  assert.ok(start>=0 && end>start,'the artifact section of docs/build-entrypoints.md');
+  const section=docs.slice(start,end);
+  for(const words of ['tools/canon/local-imports.mjs','python3 tools/build.py','topologyProvenance','topologyExports','snapshot','same commit'])
+    assert.ok(section.includes(words),'the artifact section names '+words);
+});

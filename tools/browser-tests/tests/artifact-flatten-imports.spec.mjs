@@ -21,7 +21,7 @@ import {repo} from '../helpers/prepare.mjs';
       providers, no .workbench-artifact-error -> a page that refuses topologyProvenance or treats
       any provenance as unresolved.
    2. Snapshot edits and saves. local-imports(checkout) (local node client + imported platform
-      nodes) -> renaming imported node checkout::platform::api in Inspect is refused in the form
+      nodes) -> renaming imported node platform::api (title API) in Inspect is refused in the form
       ("Imported topology structure is read only in this snapshot") and the diagram keeps its
       title; renaming local client saves; in the one publish, flowspec.json and
       versions/2.spec.json have no topologyImports/topologyExports in any section, the same
@@ -87,14 +87,17 @@ test('Edit and Save of a flattened snapshot keep its topologyProvenance and add 
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
   const rename=async(from,to)=>{
     await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill(from);
-    await editor.locator('.outline-item').filter({hasText:from}).first().click();await editor.locator('#outline-inspect').click();
+    // The outline item whose label is exactly the node title (its <span>), not one that only contains it.
+    await editor.locator('.outline-item > span:text-is("'+from+'")').click();await editor.locator('#outline-inspect').click();
     const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill(to);await name.press('Enter');
   };
   // Imported structure is read only in the snapshot: renaming an imported node is refused in the form.
-  expect(diagram.nodes['checkout::platform::api'].title).toBe('Checkout API');
-  await rename('Checkout API','Renamed API');
+  // checkout imports the platform export as platform::*: ids carry the import's as, not checkout::.
+  expect(diagram.topologyProvenance.imports.flatMap(entry=>entry.nodes)).toContain('platform::api');
+  expect(diagram.nodes['platform::api'].title).toBe('API');
+  await rename('API','Renamed API');
   await expect(editor.locator('#guide [role=alert]').filter({hasText:'Imported topology structure is read only in this snapshot'})).toBeVisible();
-  await expect(editor.locator('#docview [data-dv-node="checkout::platform::api"]')).toContainText('Checkout API');
+  await expect(editor.locator('#docview [data-dv-node="platform::api"]')).toContainText('API');
   await expect(editor.locator('#docview')).not.toContainText('Renamed API');
   // The local node is editable.
   await rename('Checkout client','Checkout web client');
@@ -110,7 +113,7 @@ test('Edit and Save of a flattened snapshot keep its topologyProvenance and add 
     expect(declarations(saved),file+' has no topology declarations').toEqual([]);
     expect(savedDiagram.topologyProvenance,file+' keeps the provenance').toEqual(diagram.topologyProvenance);
     expect(savedDiagram.nodes.client.title).toBe('Checkout web client');
-    expect(savedDiagram.nodes['checkout::platform::api'].title,file+' keeps the imported title').toBe('Checkout API');
+    expect(savedDiagram.nodes['platform::api'].title,file+' keeps the imported title').toBe('API');
     for(const id of diagram.topologyProvenance.imports.flatMap(entry=>entry.nodes))
       expect(savedDiagram.nodes[id],file+' keeps imported node '+id).toEqual(diagram.nodes[id]);
   }

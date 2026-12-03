@@ -72,7 +72,27 @@ test('validate.cjs alone in an empty folder prints the same findings as tools/va
 /* #1475 An artifact holds only standalone specs (option B, Chuck 2026-12-02). The kit's
    validator refuses any spec that still imports or exports topology, even with its providers
    passed beside it, and names the flattening command (ARTIFACT_STANDALONE_REMEDY, the same text
-   the page uses). The repository's tools/validate.js keeps its own behavior byte for byte. */
+   the page uses). The repository's tools/validate.js keeps its own behavior byte for byte.
+
+   Contract matrix (fixture -> assertion, scoped -> broken implementation it rejects):
+   1. Shared remedy. src/workbench/artifact-agent-contract.js run in a vm -> ARTIFACT_STANDALONE_REMEDY
+      is a string naming both declarations, "standalone", "in the diagram's repository",
+      python3 tools/build.py and local-imports.mjs -> page and kit texts kept in two places.
+   2. Kit refusal. validate.cjs alone in a temp folder with checkout-nested.json; then with
+      checkout-shared.json and platform.json beside it; then platform.json alone -> exit 1 and the
+      ERROR line of the refused file contains the contract remedy and neither --resolve-imports nor
+      refresh-sources -> a kit validator that resolves providers passed beside the spec (0 errors
+      for a spec the page refuses), checks only imports, or keeps the repository-only remedy.
+   3. Repository unchanged. tools/validate.js on checkout-nested.json alone and with its providers
+      -> exact {status, stdout, stderr} of b2ccfae7 -> a change that leaks the artifact rule into
+      the repository validator.
+   4. README rule. agent/README.md, only the "## Send the proposal" section -> it says a proposal
+      must be standalone, names topologyImports, topologyExports, local-imports.mjs and
+      topologyProvenance and says to edit inlined structure in place -> a rule that is missing or
+      sits only in an unrelated section.
+   5. Docs. docs/build-entrypoints.md from "`--artifact` also writes" to "`build:viewer` emits"
+      -> names local-imports.mjs, python3 tools/build.py, topologyProvenance, topologyExports,
+      snapshot and "same commit" -> a publish recipe or backfill note without the flatten step. */
 const TOPOLOGY=['examples/canon/topology/checkout-nested.json','examples/canon/topology/checkout-shared.json','examples/canon/topology/platform.json'];
 function contractRemedy(){
   const context={};vm.createContext(context);
@@ -122,9 +142,12 @@ test('tools/validate.js in the repository keeps its output on an importing spec 
 });
 
 test('the README says a proposal must be a standalone spec and how a snapshot is edited',()=>{
-  const readme=read('README.md');
-  for(const words of ['standalone','topologyImports','topologyExports','topologyProvenance','local-imports.mjs'])
-    assert.ok(readme.includes(words),'README names '+words);
+  const readme=read('README.md'),start=readme.indexOf('\n## Send the proposal\n');
+  assert.ok(start>=0,'the README has a "## Send the proposal" section');
+  const next=readme.indexOf('\n## ',start+1),section=readme.slice(start,next<0?readme.length:next);
+  assert.match(section,/proposal[^.]*must be a standalone spec/,'the proposal rules say a proposal must be a standalone spec');
+  for(const words of ['topologyImports','topologyExports','local-imports.mjs','topologyProvenance','in place'])
+    assert.ok(section.includes(words),'the proposal rules name '+words);
 });
 
 test('the artifact publish recipe flattens imports and the history backfill resolves each version at its own commit',()=>{

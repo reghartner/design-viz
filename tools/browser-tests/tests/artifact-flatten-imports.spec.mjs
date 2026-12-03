@@ -13,7 +13,32 @@ import {repo} from '../helpers/prepare.mjs';
    that still imports or exports topology is refused with a message that says to flatten it with
    local-imports.mjs in the diagram's repository, not with the validator's generic "unresolved
    topology declarations" text. Snapshots are made at test time from examples/canon/topology, so
-   no committed copy can fall behind the examples. Desktop only. */
+   no committed copy can fall behind the examples. Desktop only.
+
+   Contract matrix (fixture -> assertion, scoped -> broken implementation it rejects):
+   1. Snapshot opens. local-imports(checkout-nested) as flowspec.json -> every node id listed in
+      topologyProvenance.imports[].nodes is drawn once in #artifact-reader-view, titles from the
+      providers, no .workbench-artifact-error -> a page that refuses topologyProvenance or treats
+      any provenance as unresolved.
+   2. Snapshot edits and saves. local-imports(checkout) (local node client + imported platform
+      nodes) -> renaming imported node checkout::platform::api in Inspect is refused in the form
+      ("Imported topology structure is read only in this snapshot") and the diagram keeps its
+      title; renaming local client saves; in the one publish, flowspec.json and
+      versions/2.spec.json have no topologyImports/topologyExports in any section, the same
+      topologyProvenance and equal imported node objects, and versions/1 is the published
+      text -> a Save that drops provenance, re-adds imports, or lets imported structure change.
+   3. Unresolved flowspec.json. examples/canon/topology/checkout-nested.json as published ->
+      .workbench-artifact-error (role alert) names flowspec.json, local-imports.mjs, "standalone",
+      "in the diagram's repository" and not the validator's generic text; no read-only view ->
+      a page that shows only the generic validator error, or renders without the providers.
+   4. Unresolved stored version. history.json versions 1 (unresolved checkout-nested) and 2
+      (snapshot, = flowspec.json) -> choosing Version 1 shows #artifact-version-error with the same
+      remedy, the picker returns to Latest and the snapshot's imported node is still drawn -> a
+      version view that checks only flowspec.json.
+   5. Agent proposal. Spec checkout-nested (imports, no exports in any section) and platform
+      (exports, no imports in any section) -> decision {decision:'invalid', for:at} whose findings
+      carry the remedy, no Accept, no publish -> a proposal check that ignores topology
+      declarations, or that catches imports but not exports. */
 const {openArtifact}=artifactHost(test);
 const TOPOLOGY=path.join(repo,'examples/canon/topology');
 const PROPOSAL='flowview-agent/proposal',DECISION='flowview-agent/decision',AT='2026-12-02T12:00:00.000Z';
@@ -25,6 +50,7 @@ const resolved=name=>execFileSync(process.execPath,[path.join(repo,'tools/canon/
 const unresolved=name=>readFile(path.join(TOPOLOGY,name+'.json'),'utf8');
 const diagrams=raw=>(raw.page.sections || raw.page.blocks).map(section=>section.diagram).filter(Boolean);
 const declarations=raw=>diagrams(raw).flatMap(diagram=>['topologyImports','topologyExports'].filter(key=>Object.hasOwn(diagram,key)));
+const declares=(raw,key)=>diagrams(raw).some(diagram=>Object.hasOwn(diagram,key));
 const json=body=>({status:200,contentType:'application/json',body});
 async function serveFlowspec(page,server,body){await page.context().route(server.origin+'/artifact/flowspec.json',route=>route.fulfill(json(body)));}
 const content=file=>file && typeof file==='object'?file.content:file;
@@ -59,9 +85,19 @@ test('Edit and Save of a flattened snapshot keep its topologyProvenance and add 
   expect(diagram.nodes.client.title).toBe('Checkout client');
   await serveFlowspec(page,server,text);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
-  await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill('Checkout client');
-  await editor.locator('.outline-item').filter({hasText:'Checkout client'}).click();await editor.locator('#outline-inspect').click();
-  const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill('Checkout web client');await name.press('Enter');
+  const rename=async(from,to)=>{
+    await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill(from);
+    await editor.locator('.outline-item').filter({hasText:from}).first().click();await editor.locator('#outline-inspect').click();
+    const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill(to);await name.press('Enter');
+  };
+  // Imported structure is read only in the snapshot: renaming an imported node is refused in the form.
+  expect(diagram.nodes['checkout::platform::api'].title).toBe('Checkout API');
+  await rename('Checkout API','Renamed API');
+  await expect(editor.locator('#guide [role=alert]').filter({hasText:'Imported topology structure is read only in this snapshot'})).toBeVisible();
+  await expect(editor.locator('#docview [data-dv-node="checkout::platform::api"]')).toContainText('Checkout API');
+  await expect(editor.locator('#docview')).not.toContainText('Renamed API');
+  // The local node is editable.
+  await rename('Checkout client','Checkout web client');
   await expect(editor.locator('#docview')).toContainText('Checkout web client');
   await editor.locator('#artifact-save').click();
   const form=editor.locator('#artifact-save-form');await expect(form).toBeVisible();
@@ -74,6 +110,7 @@ test('Edit and Save of a flattened snapshot keep its topologyProvenance and add 
     expect(declarations(saved),file+' has no topology declarations').toEqual([]);
     expect(savedDiagram.topologyProvenance,file+' keeps the provenance').toEqual(diagram.topologyProvenance);
     expect(savedDiagram.nodes.client.title).toBe('Checkout web client');
+    expect(savedDiagram.nodes['checkout::platform::api'].title,file+' keeps the imported title').toBe('Checkout API');
     for(const id of diagram.topologyProvenance.imports.flatMap(entry=>entry.nodes))
       expect(savedDiagram.nodes[id],file+' keeps imported node '+id).toEqual(diagram.nodes[id]);
   }
@@ -111,10 +148,13 @@ test('a stored version that still imports topology is reported with the flatten 
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 
-for(const [label,name] of [['imports topology','checkout-nested'],['exports topology','platform']]){
+for(const [label,name,has,hasNot] of [['imports topology','checkout-nested','topologyImports','topologyExports'],
+  ['exports topology','platform','topologyExports','topologyImports']]){
   test('an agent proposal that still '+label+' is answered invalid with the flatten remedy',async({page,server,audit})=>{
-    const spec=await unresolved(name);
-    expect(declarations(JSON.parse(spec)).length).toBeGreaterThan(0);
+    const spec=await unresolved(name),raw=JSON.parse(spec);
+    // Each fixture carries only its own kind of declaration, so the two cases stay distinct.
+    expect(declares(raw,has),name+' has '+has).toBe(true);
+    expect(declares(raw,hasNot),name+' has no '+hasNot+' in any section').toBe(false);
     await serveFlowspec(page,server,resolved('checkout-nested'));
     const {editor,frame}=await openArtifact(page,server,audit,{claude:{db:{[PROPOSAL]:{summary:'Use the shared checkout',spec,base:0,from:'Claude',at:AT}}}});
     await expect.poll(async()=>(await dbState(frame)).docs[DECISION]).toMatchObject({decision:'invalid',for:AT});

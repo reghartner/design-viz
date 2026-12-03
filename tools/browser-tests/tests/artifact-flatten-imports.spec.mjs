@@ -21,9 +21,9 @@ import {repo} from '../helpers/prepare.mjs';
       providers, no .workbench-artifact-error -> a page that refuses topologyProvenance or treats
       any provenance as unresolved.
    2. Snapshot edits and saves. local-imports(checkout) (local node client + imported platform
-      nodes) -> renaming imported node platform::api (title API) in Inspect is refused in the form
-      ("Imported topology structure is read only in this snapshot") and the diagram keeps its
-      title; renaming local client saves; in the one publish, flowspec.json and
+      nodes) -> Inspect on imported node platform::api (title API) says "Read-only topology
+      structure from platform / core" and offers no Name field, and the diagram keeps its title;
+      renaming local client saves; in the one publish, flowspec.json and
       versions/2.spec.json have no topologyImports/topologyExports in any section, the same
       topologyProvenance and equal imported node objects, and versions/1 is the published
       text -> a Save that drops provenance, re-adds imports, or lets imported structure change.
@@ -85,22 +85,23 @@ test('Edit and Save of a flattened snapshot keep its topologyProvenance and add 
   expect(diagram.nodes.client.title).toBe('Checkout client');
   await serveFlowspec(page,server,text);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{}});await editArtifact(editor);
-  const rename=async(from,to)=>{
-    await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill(from);
+  const guide=editor.locator('#guide'),nameField=guide.getByLabel('Name',{exact:true});
+  const inspect=async title=>{
+    await editor.locator('#editor-tab-outline').click();await editor.locator('#outline-search').fill(title);
     // The outline item whose label is exactly the node title (its <span>), not one that only contains it.
-    await editor.locator('.outline-item > span:text-is("'+from+'")').click();await editor.locator('#outline-inspect').click();
-    const name=editor.locator('#guide').getByLabel('Name',{exact:true});await name.fill(to);await name.press('Enter');
+    await editor.locator('.outline-item > span:text-is("'+title+'")').click();await editor.locator('#outline-inspect').click();
   };
-  // Imported structure is read only in the snapshot: renaming an imported node is refused in the form.
+  // Imported structure is read only in the snapshot: Inspect says so and offers no Name field.
   // checkout imports the platform export as platform::*: ids carry the import's as, not checkout::.
   expect(diagram.topologyProvenance.imports.flatMap(entry=>entry.nodes)).toContain('platform::api');
   expect(diagram.nodes['platform::api'].title).toBe('API');
-  await rename('API','Renamed API');
-  await expect(editor.locator('#guide [role=alert]').filter({hasText:'Imported topology structure is read only in this snapshot'})).toBeVisible();
+  await inspect('API');
+  await expect(guide).toContainText('Read-only topology structure from platform / core');
+  await expect(nameField).toHaveCount(0);
   await expect(editor.locator('#docview [data-dv-node="platform::api"]')).toContainText('API');
-  await expect(editor.locator('#docview')).not.toContainText('Renamed API');
   // The local node is editable.
-  await rename('Checkout client','Checkout web client');
+  await inspect('Checkout client');
+  await nameField.fill('Checkout web client');await nameField.press('Enter');
   await expect(editor.locator('#docview')).toContainText('Checkout web client');
   await editor.locator('#artifact-save').click();
   const form=editor.locator('#artifact-save-form');await expect(form).toBeVisible();

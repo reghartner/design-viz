@@ -53,13 +53,15 @@ function context(){
   return C;
 }
 const C = context();
+/* Safe wrappers: null while src/core/sequence.js does not define the function, so each test
+   fails at RED on its own contract assertion (an expected/actual diff), not on a TypeError or
+   a shared guard. Every helper and assertion below is written to accept that null. */
 function model(diagram, options){
-  assert.equal(typeof C.sequenceModel, 'function', 'sequenceModel is defined by src/core/sequence.js');
-  return plain(C.sequenceModel(diagram, options || {}));
+  return typeof C.sequenceModel === 'function' ? plain(C.sequenceModel(diagram, options || {})) : null;
 }
 function markdown(diagram, options, page){
-  assert.equal(typeof C.sequenceStepsMarkdown, 'function', 'sequenceStepsMarkdown is defined by src/core/sequence.js');
-  return C.sequenceStepsMarkdown(C.sequenceModel(diagram, options || {}), C.resolveProtocols(page || {}));
+  return typeof C.sequenceModel === 'function' && typeof C.sequenceStepsMarkdown === 'function'
+    ? C.sequenceStepsMarkdown(C.sequenceModel(diagram, options || {}), C.resolveProtocols(page || {})) : null;
 }
 
 /* Canon fixture: checkout imports platform/core (platform::api, platform::store and
@@ -99,7 +101,8 @@ function hand(diagramPatch){
   assert.equal(C.validate(page).errors.length, 0, 'hand fixture is valid: ' + C.validate(page).errors.join('; '));
   return page.sections[0].diagram;
 }
-const steps = m => m.groups.flatMap(group => group.steps);
+const steps = m => m ? m.groups.flatMap(group => group.steps) : [];
+const columns = (m, key = 'id') => m ? m.columns.map(c => c[key]) : null;
 const entries = m => steps(m).flatMap(step => step.entries.map(entry => Object.assign({number:step.number}, entry)));
 const brief = entry => [entry.number, entry.type, entry.from || null, entry.to || null];
 
@@ -107,13 +110,13 @@ const brief = entry => [entry.number, entry.type, entry.from || null, entry.to |
 
 test('columns follow first use across the shown steps; unused nodes are left out', () => {
   const m = model(hand());
-  assert.deepEqual(m.columns.map(c => c.id), ['a', 'b', 'c', 'd']);
-  assert.deepEqual(m.columns.map(c => c.title), ['Ay', 'Bee', 'Cee', 'Dee']);
+  assert.deepEqual(columns(m), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(columns(m, 'title'), ['Ay', 'Bee', 'Cee', 'Dee']);
 });
 
 test('a failure-only step adds its failure keys as columns', () => {
   const m = model(hand({steps:[{id:'only', failures:{'c->d':'blocked'}, text:'Not sent'}]}));
-  assert.deepEqual(m.columns.map(c => c.id), ['c', 'd']);
+  assert.deepEqual(columns(m), ['c', 'd']);
 });
 
 test('a multi-edge step gives one entry per edge, in list order, sharing one number', () => {
@@ -125,19 +128,19 @@ test('a multi-edge step gives one entry per edge, in list order, sharing one num
 test('return, kind and dropped are carried on each entry', () => {
   const all = entries(model(hand()));
   const by = (from, to) => all.find(entry => entry.from === from && entry.to === to);
-  assert.deepEqual([by('a', 'b').edgeKind, by('a', 'b').ret, by('a', 'b').failure], ['https', false, null]);
-  assert.deepEqual([by('c', 'b').ret, by('c', 'b').label], [true, 'Reply']);
-  assert.deepEqual([by('c', 'd').type, by('c', 'd').failure], ['message', 'dropped']);
+  assert.deepEqual([by('a', 'b')?.edgeKind, by('a', 'b')?.ret, by('a', 'b')?.failure], ['https', false, null]);
+  assert.deepEqual([by('c', 'b')?.ret, by('c', 'b')?.label], [true, 'Reply']);
+  assert.deepEqual([by('c', 'd')?.type, by('c', 'd')?.failure], ['message', 'dropped']);
   assert.equal(all.filter(entry => entry.key === 'c->d').length, 1, 'a dropped edge is one entry, not two');
-  assert.deepEqual([by('a', 'b').fromTitle, by('a', 'b').toTitle], ['Ay', 'Bee']);
+  assert.deepEqual([by('a', 'b')?.fromTitle, by('a', 'b')?.toTitle], ['Ay', 'Bee']);
 });
 
 test('arrow labels: the edge label, else "From → To" with node titles', () => {
   const all = entries(model(hand()));
   const by = (from, to) => all.find(entry => entry.from === from && entry.to === to);
-  assert.equal(by('a', 'b').arrowLabel, 'Ask');
-  assert.equal(by('b', 'c').label, null);
-  assert.equal(by('b', 'c').arrowLabel, 'Bee → Cee');
+  assert.equal(by('a', 'b')?.arrowLabel, 'Ask');
+  assert.equal(by('b', 'c')?.arrowLabel, 'Bee → Cee');
+  assert.equal(by('b', 'c')?.label, null);
 });
 
 test('hidden edges, and edges to a hidden node, are left out as on the diagram', () => {
@@ -147,8 +150,8 @@ test('hidden edges, and edges to a hidden node, are left out as on the diagram',
   diagram.edges.push({from:'a', to:'c', kind:'https', hidden:true}, {from:'b', to:'e', kind:'https'});
   diagram.steps.push({id:'mix', edges:['a->c', 'b->e', 'a->b'], text:'Mixed'});
   const m = model(diagram), last = steps(m).pop();
-  assert.deepEqual(last.entries.map(entry => entry.key), ['a->b']);
-  assert.ok(!m.columns.some(c => c.id === 'e'), 'a hidden node is not a column');
+  assert.deepEqual(last?.entries?.map(entry => entry.key), ['a->b']);
+  assert.ok(!(columns(m) || []).includes('e'), 'a hidden node is not a column');
 });
 
 test('a step without edges or failures is a note over its nodes, else over its tone keys', () => {
@@ -160,30 +163,30 @@ test('a step with nothing to draw is one empty entry and keeps its number', () =
   const diagram = hand();
   diagram.steps.splice(1, 0, {id:'pause', text:'Wait'});
   const m = model(diagram);
-  assert.deepEqual(steps(m)[1].entries.map(entry => entry.type), ['empty']);
+  assert.deepEqual(steps(m)[1]?.entries?.map(entry => entry.type), ['empty']);
   assert.deepEqual(steps(m).map(step => step.number), [1, 2, 3, 4, 5, 6, 7]);
 });
 
 test('checkout: imported nodes are columns in first-use order', () => {
   const m = model(checkout());
-  assert.deepEqual(m.columns.map(c => c.id), ['client', 'platform::api', 'platform::store']);
-  assert.deepEqual(m.columns.map(c => c.title), ['Checkout client', 'API', 'Store']);
+  assert.deepEqual(columns(m), ['client', 'platform::api', 'platform::store']);
+  assert.deepEqual(columns(m, 'title'), ['Checkout client', 'API', 'Store']);
 });
 
 test('checkout: one group per path, titled with its label; the shared step is in each', () => {
   const m = model(checkout());
-  assert.deepEqual(m.groups.map(g => [g.pathId, g.label]), [['success', 'Success'], ['failure', 'Storage failure']]);
-  const rows = group => group.steps.flatMap(step => step.entries.map(entry => brief(Object.assign({number:step.number}, entry))));
-  assert.deepEqual(rows(m.groups[0]), [[1, 'message', 'client', 'platform::api'], [2, 'message', 'platform::api', 'platform::store']]);
-  assert.deepEqual(rows(m.groups[1]), [[1, 'message', 'client', 'platform::api'], [2, 'blocked', 'platform::api', 'platform::store']]);
-  assert.deepEqual(m.groups.map(g => g.steps[0].sourceIndex), [0, 0], 'request is source step 0 in both paths');
+  assert.deepEqual(m?.groups?.map(g => [g.pathId, g.label]), [['success', 'Success'], ['failure', 'Storage failure']]);
+  const rows = group => group ? group.steps.flatMap(step => step.entries.map(entry => brief(Object.assign({number:step.number}, entry)))) : null;
+  assert.deepEqual(rows(m?.groups?.[0]), [[1, 'message', 'client', 'platform::api'], [2, 'message', 'platform::api', 'platform::store']]);
+  assert.deepEqual(rows(m?.groups?.[1]), [[1, 'message', 'client', 'platform::api'], [2, 'blocked', 'platform::api', 'platform::store']]);
+  assert.deepEqual(m?.groups?.map(g => g.steps[0].sourceIndex), [0, 0], 'request is source step 0 in both paths');
 });
 
 test('checkout: the imported edge is carried the same as the local edge and flagged imported', () => {
-  const [local, imported] = model(checkout()).groups[0].steps.map(step => step.entries[0]);
-  assert.deepEqual([imported.type, imported.edgeKind, imported.ret, imported.failure], [local.type, local.edgeKind, local.ret, local.failure]);
-  assert.equal(imported.label, 'Persist', 'the provider edge label is used');
-  assert.deepEqual([local.imported, imported.imported], [false, true]);
+  const [local, imported] = model(checkout())?.groups?.[0]?.steps?.map(step => step.entries[0]) || [];
+  assert.deepEqual([local?.imported, imported?.imported], [false, true]);
+  assert.equal(imported?.label, 'Persist', 'the provider edge label is used');
+  assert.deepEqual([imported?.type, imported?.edgeKind, imported?.ret, imported?.failure], [local?.type, local?.edgeKind, local?.ret, local?.failure]);
 });
 
 test('a step shared by paths is numbered by its position in each path', () => {
@@ -191,7 +194,7 @@ test('a step shared by paths is numbered by its position in each path', () => {
     {id:'long', label:'Long', steps:['fan', 'reply', 'done']},
     {id:'short', label:'Short', steps:['reply']}
   ]}));
-  assert.deepEqual(m.groups.map(g => g.steps.find(step => step.sourceIndex === 1).number), [2, 1]);
+  assert.deepEqual(m?.groups?.map(g => g.steps.find(step => step.sourceIndex === 1).number), [2, 1]);
 });
 
 test('pathId shows only that path, and columns come from its steps only', () => {
@@ -200,14 +203,14 @@ test('pathId shows only that path, and columns come from its steps only', () => 
     {id:'short', label:'Short', steps:['look']}
   ]});
   const m = model(diagram, {pathId:'short'});
-  assert.deepEqual(m.groups.map(g => g.pathId), ['short']);
-  assert.deepEqual(m.columns.map(c => c.id), ['d', 'a']);
+  assert.deepEqual(m?.groups?.map(g => g.pathId), ['short']);
+  assert.deepEqual(columns(m), ['d', 'a']);
 });
 
 test('a diagram without paths has one group', () => {
   const m = model(hand());
-  assert.equal(m.groups.length, 1);
-  assert.equal(m.groups[0].steps.length, 6);
+  assert.equal(m?.groups?.length, 1);
+  assert.equal(m?.groups?.[0]?.steps?.length, 6);
 });
 
 test('step text and story time: reuses storyTimeSequence and storyTimeLabel, null when off', () => {
@@ -226,9 +229,10 @@ test('step text and story time: reuses storyTimeSequence and storyTimeLabel, nul
 
 test('the diagram is not changed', () => {
   const diagram = checkout(), before = JSON.stringify(diagram);
-  model(diagram);
-  model(diagram, {pathId:'failure'});
-  markdown(diagram);
+  // The model and the Markdown are built from this very diagram, then it is compared.
+  assert.deepEqual(columns(model(diagram)), ['client', 'platform::api', 'platform::store']);
+  assert.deepEqual(model(diagram, {pathId:'failure'})?.groups?.map(g => g.pathId), ['failure']);
+  assert.equal(typeof markdown(diagram), 'string');
   assert.equal(JSON.stringify(diagram), before);
 });
 
@@ -245,8 +249,8 @@ test('code refs are listed: label fallback, codeUrl link, and a ref without a co
     {id:'chime.play', repository:REPO, path:'src/chime.c', revision:SHA, anchor:ANCHOR},
     {id:'no.revision', repository:REPO, path:'src/x.c', anchor:ANCHOR, startLine:7, purpose:'Not pinned'}
   ];
-  const refs = steps(model(diagram))[0].codeRefs;
-  assert.deepEqual(refs.map(ref => [ref.label, ref.path, ref.startLine, ref.endLine, ref.purpose]), [
+  const refs = steps(model(diagram))[0]?.codeRefs;
+  assert.deepEqual(refs?.map(ref => [ref.label, ref.path, ref.startLine, ref.endLine, ref.purpose]), [
     ['Press handler', 'src/button.c', 40, 58, 'Press is debounced'],
     ['chime.play', 'src/chime.c', null, null, null],
     ['no.revision', 'src/x.c', 7, null, 'Not pinned']
@@ -255,7 +259,7 @@ test('code refs are listed: label fallback, codeUrl link, and a ref without a co
     C.FlowCanon.codeUrl(diagram.steps[0].codeRefs[0]), C.FlowCanon.codeUrl(diagram.steps[0].codeRefs[1]), null
   ]);
   assert.match(refs[0].url, /^https:\/\/github\.com\/example\/doorbell\/blob\/1{40}\/src\/button\.c#L40-L58$/);
-  assert.deepEqual(steps(model(diagram))[1].codeRefs, [], 'a step without codeRefs has none');
+  assert.deepEqual(steps(model(diagram))[1]?.codeRefs, [], 'a step without codeRefs has none');
 });
 
 test('step link: an https link has a url; any other value is kept as plain text with url null', () => {

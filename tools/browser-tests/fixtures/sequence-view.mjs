@@ -117,3 +117,15 @@ export function deliveryExplore(){
   raw.page.defaultView='explore';
   return valid(raw,'deliveryExplore');
 }
+
+/* checkout() opened on a named view (layout "brief") that limits playback to the Success path
+   and its first two steps. The Sequence and Steps views ignore named views (issue #1477), so
+   they still list both paths and every step, "Confirm the order" included. */
+export function checkoutBrief(){
+  const raw=checkout('aurora'),d=raw.page.sections[0].diagram;
+  const tiles={default:[{x:0,y:0,w:12,h:12},{controls:'steps',x:0,y:12,w:12,h:4}]};
+  d.layouts=[{id:'full',name:'Full',presentation:'standard',sectionLayout:tiles},
+    {id:'brief',name:'Brief',presentation:'standard',sectionLayout:tiles,paths:['success'],steps:['request','persist']}];
+  d.defaultLayout='brief';
+  return valid(raw,'checkoutBrief');
+}

@@ -8,6 +8,8 @@
      diagram with steps. Standard: inside the section card, after the section text, before the
      diagram's toolbar (.diagram-views) and board. Explore: in .section-show-float at the
      top-left of .explore-stage while Diagram is on; at the top of .explore-alt otherwise.
+   - In Explore with Sequence or Steps on, .explore-alt holds, from the top: the switch, the
+     section heading (.section-alt-heading), the section notes (.section-alt-notes), then the view.
    - Sequence or Steps on: .section-alt (Standard) or .explore-alt (Explore) holds the
      "Paths" group (role=group, buttons "All paths" and each path label, only with more than one
      path) and .sequence-view or .steps-view. Board, legend, step bar, caption and panels are
@@ -32,6 +34,7 @@
    | blocked marker, label fallback "From title → To title"                 | 2    |
    | edge colouring and dashes equal the legend, both skins, imported=local | 3    |
    | path filter: All paths stacked, pick one, shared by Sequence and Steps  | 4    |
+   | a path choice is not written to the address bar or storage             | 4    |
    | sequence column header opens the diagram's node-links menu             | 5    |
    | Steps node name opens the same menu                                    | 6    |
    | Steps content: tags, protocol colour, time, prose, code, source, notes | 7    |
@@ -44,6 +47,7 @@
    | changing the version keeps Sequence/Steps and redraws; back to Latest  | 13   |
    | artifact compare view: each pane has its own switch and version        | 14   |
    | Copy as text in an older version copies that version's Markdown        | 15   |
+   | the views ignore named views: every path and step is listed            | 16   |
 
    Artifact History fixtures (12–15): version 1 is checkout without the local return step
    "confirm"; version 2, also flowspec.json and Latest, has it. So the Success path has 2 steps
@@ -54,7 +58,7 @@ import path from 'node:path';
 import {test,expect,paste,closeTools} from '../helpers/test.mjs';
 import {artifactHost,probe} from '../helpers/artifact-frame.mjs';
 import {repo} from '../helpers/prepare.mjs';
-import {C,checkout,doorbell,delivery,deliveryExplore,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
+import {C,checkout,checkoutBrief,doorbell,delivery,deliveryExplore,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
 
 const {openArtifact}=artifactHost(test);
 
@@ -68,6 +72,10 @@ async function open(page,server,raw,name){
 const showGroup=sec=>sec.getByRole('group',{name:'Show',exact:true});
 const show=(sec,name)=>showGroup(sec).getByRole('button',{name,exact:true});
 const pathChoice=(sec,name)=>sec.getByRole('group',{name:'Paths',exact:true}).getByRole('button',{name,exact:true});
+/* Every click on new UI first asserts the control is visible, so a RED failure is an expect()
+   assertion on the contract ("element(s) not found"), not a click timeout. */
+async function choose(sec,name){const button=show(sec,name);await expect(button).toBeVisible();await button.click();}
+async function choosePath(sec,name){const button=pathChoice(sec,name);await expect(button).toBeVisible();await button.click();}
 const sequence=sec=>sec.locator('.sequence-view');
 const stepsView=sec=>sec.locator('.steps-view');
 // Ids of the elements matching selector, ordered left to right (x) or top to bottom (y).
@@ -104,7 +112,7 @@ test('1 Standard: the switch sits under the section text, only with steps, and S
   await expect.poll(()=>caption(sec)).toContain('Deliver the clip');
   const before=await storage(page);
   for(const view of ['Sequence','Steps']){
-    await show(sec,view).click();await expect(show(sec,view)).toHaveAttribute('aria-pressed','true');
+    await choose(sec,view);await expect(show(sec,view)).toHaveAttribute('aria-pressed','true');
     await expect(show(sec,'Diagram')).toHaveAttribute('aria-pressed','false');
     await expect(view==='Sequence'?sequence(sec):stepsView(sec)).toBeVisible();
     for(const hidden of ['.boardcanvas','.lg','.termbar','.step-text','[data-dv-panel="0"]','.diagram-views'])await expect(sec.locator(hidden).first(),view+' hides '+hidden).toBeHidden();
@@ -112,7 +120,7 @@ test('1 Standard: the switch sits under the section text, only with steps, and S
   }
   // Section notes stay at the top in Standard.
   await expect(sec.locator('.sec-prose,.sec-teaser').first()).toBeVisible();
-  await show(sec,'Diagram').click();
+  await choose(sec,'Diagram');
   await expect(sec.locator('.boardcanvas')).toBeVisible();await expect(sec.locator('.termbar')).toBeVisible();await expect(sec.locator('[data-dv-panel="0"]').first()).toBeVisible();
   await expect(sec.locator('.section-alt')).toBeHidden();
   await expect.poll(()=>caption(sec)).toContain('Deliver the clip');
@@ -123,7 +131,7 @@ test('2 Sequence: columns in first-use order with imported nodes, one titled gro
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-checkout'),sec=root.locator('#section-checkout');
   await diagramShown(sec);
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   await expect(pathChoice(sec,'All paths')).toHaveAttribute('aria-pressed','true');
   expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
   for(const [id,title] of [['client','Checkout client'],['platform::api','API'],['platform::store','Store']])
@@ -148,7 +156,7 @@ for(const skin of ['aurora','daylight'])test('3 Sequence arrows use the legend c
   await diagramShown(sec);
   await expect(legendLine(root,'HTTPS')).toBeAttached();await expect(legendLine(root,'response')).toBeAttached();
   const https=await strokeOf(legendLine(root,'HTTPS')),response=await strokeOf(legendLine(root,'response'));
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   const arrow=key=>sec.locator('.sequence-view .seq-entry[data-seq-path="success"][data-seq-key="'+key+'"] .seq-arrow');
   const local=await strokeOf(arrow('client->platform::api')),imported=await strokeOf(arrow('platform::api->platform::store')),ret=await strokeOf(arrow('platform::api->client'));
   expect(local).toEqual(https);
@@ -161,17 +169,22 @@ test('4 the path filter shows all paths stacked by default, then only the picked
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-paths'),sec=root.locator('#section-checkout');
   await diagramShown(sec);
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   expect(await ordered(sec,'.steps-view .steps-group','data-seq-path','y')).toEqual(['success','failure']);
   // The shared step "request" is listed in each path.
   for(const id of ['success','failure'])await expect(sec.locator('.steps-group[data-seq-path="'+id+'"] li.steps-step[data-seq-number="1"]')).toContainText('Submit checkout');
-  await pathChoice(sec,'Storage failure').click();
+  const beforePick=await storage(page);
+  await choosePath(sec,'Storage failure');
   await expect(pathChoice(sec,'Storage failure')).toHaveAttribute('aria-pressed','true');await expect(pathChoice(sec,'All paths')).toHaveAttribute('aria-pressed','false');
   expect(await ordered(sec,'.steps-view .steps-group','data-seq-path','y')).toEqual(['failure']);
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choosePath(sec,'All paths');expect(await ordered(sec,'.steps-view .steps-group','data-seq-path','y')).toEqual(['success','failure']);
+  // A path choice is not written to the address bar or storage either.
+  expect(await storage(page)).toEqual(beforePick);
+  await choosePath(sec,'Storage failure');
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   await expect(pathChoice(sec,'Storage failure')).toHaveAttribute('aria-pressed','true');
   expect((await entries(sec)).map(e=>e[0])).toEqual(['failure','failure']);
-  await pathChoice(sec,'All paths').click();
+  await choosePath(sec,'All paths');
   expect(await ordered(sec,'.sequence-view [data-seq-group]','data-seq-group','y')).toEqual(['success','failure']);
 });
 
@@ -188,10 +201,10 @@ test('5 a sequence column header opens the diagram\'s node-links menu with the s
   expect(expected.client).toContainEqual(['Backstage · checkout-client ↗',CLIENT_CATALOG]);
   expect(expected.client.some(([text])=>text.startsWith('Code · Submit handler'))).toBe(true);
   expect(expected['platform::api'].some(([text])=>text.startsWith('Code · API entry'))).toBe(true);
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   for(const [id,title] of [['client','Checkout client'],['platform::api','API']]){
     const trigger=sec.locator('.sequence-view [data-seq-node="'+id+'"] .nrefs-trigger');
-    await trigger.click();await expect(trigger).toHaveAttribute('aria-expanded','true');
+    await expect(trigger).toBeVisible();await trigger.click();await expect(trigger).toHaveAttribute('aria-expanded','true');
     const dialog=page.getByRole('dialog',{name:'Links for '+title,exact:true});await expect(dialog).toBeVisible();
     expect(await linksOf(dialog)).toEqual(expected[id]);
     await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(trigger).toBeFocused();
@@ -206,7 +219,7 @@ test('6 a node name in the Steps view opens the same node-links menu',async({pag
   await sec.locator('.boardcanvas [data-dv-node="client"] .nrefs-trigger').click();
   const dialog=page.getByRole('dialog',{name:'Links for Checkout client',exact:true});await expect(dialog).toBeVisible();
   const expected=await linksOf(dialog);await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   const name=sec.locator('.steps-group[data-seq-path="success"] li.steps-step[data-seq-number="1"] .steps-connection .nrefs-trigger[data-dv-node-id="client"]');
   await expect(name).toHaveText('Checkout client');
   await name.click();await expect(dialog).toBeVisible();
@@ -222,7 +235,7 @@ test('7 Steps lists connections with tags, story time, prose, code refs and the 
   const mqtt=await legendLine(root,'MQTT').evaluate(n=>getComputedStyle(n).stroke);
   const d=C.normalize(raw).sections[0].diagram,story=C.storyTimeSequence(C.diagramForPath(d,'happy'));
   const at=i=>C.storyTimeLabel(story.times[i],story.config);
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   await expect(sec.getByRole('group',{name:'Paths',exact:true})).toHaveCount(0);
   const step=n=>sec.locator('li.steps-step[data-seq-number="'+n+'"]');
   await expect(sec.locator('li.steps-step')).toHaveCount(4);
@@ -251,7 +264,7 @@ test('7 Steps lists connections with tags, story time, prose, code refs and the 
   await expect(step(4).locator('.steps-connection')).toHaveText('No connection or node');
   await expect(step(4).locator('.steps-text')).toHaveText('Nothing happens.');
   // Sequence: the same steps as a note, an arrow, a dropped arrow and a full-width row.
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   expect((await entries(sec)).map(e=>[e[1],e[2],e[3]])).toEqual([[1,'note',null],[2,'message','button->chime'],[3,'message','chime->app'],[4,'empty',null]]);
   const dropped=sec.locator('.sequence-view .seq-entry[data-seq-key="chime->app"]');
   await expect(dropped.locator('.comm-failure.comm-dropped')).toHaveCount(1);
@@ -265,9 +278,9 @@ test('8 Copy as text puts the steps on the clipboard as Markdown',async({page,se
   await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:server.origin});
   const root=await open(page,server,checkout('aurora'),'sequence-copy'),sec=root.locator('#section-checkout');
   await diagramShown(sec);
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   await page.evaluate(()=>navigator.clipboard.writeText(''));
-  await sec.getByRole('button',{name:'Copy as text',exact:true}).click();
+  const copy=sec.getByRole('button',{name:'Copy as text',exact:true});await expect(copy).toBeVisible();await copy.click();
   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(CHECKOUT_MARKDOWN);
 });
 
@@ -291,18 +304,19 @@ test('9 Explore: the switch floats at the top-left of the canvas; Sequence and S
   for(const w of windows)await expect(sec.locator(w)).toBeVisible();
   const before=await camera();
   for(const view of ['Sequence','Steps']){
-    await show(sec,view).click();
+    await choose(sec,view);
     const alt=sec.locator('.explore-alt');await expect(alt).toBeVisible();
     for(const hidden of ['.explore-canvas','.explore-player','.explore-tools',...windows])await expect(sec.locator(hidden).first(),view+' hides '+hidden).toBeHidden();
     await expect(showGroup(alt)).toBeVisible();await expect(float).toBeHidden();
-    await expect(alt).toContainText('Delivery explained');
     await expect(alt.locator('.section-alt-notes')).toContainText('The visitor gets a recording even when the upload must wait.');
     // Order from the top: switch, heading, notes box, the view.
-    const tops=await alt.evaluate(a=>['[role="group"][aria-label="Show"]','.section-alt-notes',a.querySelector('.sequence-view')?'.sequence-view':'.steps-view'].map(s=>a.querySelector(s).getBoundingClientRect().top));
+    await expect(alt.locator('.section-alt-heading')).toHaveText('Delivery explained');
+    const tops=await alt.evaluate(a=>['[role="group"][aria-label="Show"]','.section-alt-heading','.section-alt-notes',a.querySelector('.sequence-view')?'.sequence-view':'.steps-view'].map(s=>a.querySelector(s).getBoundingClientRect().top));
+    expect(new Set(tops).size,'switch, heading, notes and view are on separate rows').toBe(4);
     expect(tops).toEqual([...tops].sort((x,y)=>x-y));
     await expect(alt.locator(view==='Sequence'?'.sequence-view':'.steps-view')).toBeVisible();
   }
-  await show(sec,'Diagram').click();
+  await choose(sec,'Diagram');
   await expect(sec.locator('.explore-canvas')).toBeVisible();await expect(sec.locator('.explore-player')).toBeVisible();await expect(sec.locator('.explore-tools')).toBeVisible();
   await expect(float).toBeVisible();await expect(sec.locator('.explore-alt')).toBeHidden();
   expect(await camera()).toEqual(before);
@@ -313,12 +327,12 @@ test('10 Workbench preview: switching views leaves the spec byte-identical, and 
   const raw=checkout('aurora');await paste(page,JSON.stringify(raw));await closeTools(page);
   const sec=page.locator('#docview #section-checkout'),before=await page.locator('#src').inputValue();
   await diagramShown(sec);
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
-  await show(sec,'Steps').click();await pathChoice(sec,'Storage failure').click();
-  await show(sec,'Sequence').click();await show(sec,'Diagram').click();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Steps');await choosePath(sec,'Storage failure');
+  await choose(sec,'Sequence');await choose(sec,'Diagram');
   await expect(sec.locator('.boardcanvas')).toBeVisible();
   await expect(page.locator('#src')).toHaveValue(before);
-  await show(sec,'Sequence').click();await pathChoice(sec,'Storage failure').click();
+  await choose(sec,'Sequence');await choosePath(sec,'Storage failure');
   expect((await entries(sec)).map(e=>e[0])).toEqual(['failure','failure']);
   await page.locator('#editor-tab-json').click();raw.page.title='Checkout renamed';await page.locator('#src').fill(JSON.stringify(raw));await page.locator('#go').click();
   await expect(page.locator('#docview')).toContainText('Checkout renamed');
@@ -333,11 +347,11 @@ test('11 the claude.ai artifact read-only page offers Sequence and Steps without
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
   const sec=editor.locator('#artifact-reader-view #section-checkout');
   await diagramShown(sec);
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   await expect(sec.locator('.steps-group[data-seq-path="success"] li.steps-step[data-seq-number="2"] .steps-connection')).toContainText('API → Store: Persist');
-  await show(sec,'Diagram').click();await expect(sec.locator('.boardcanvas')).toBeVisible();
+  await choose(sec,'Diagram');await expect(sec.locator('.boardcanvas')).toBeVisible();
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 
@@ -375,9 +389,9 @@ test('12 artifact History: an older version shows its own steps in Sequence and 
   await diagramShown(sec);
   await expect(picker).toHaveValue('latest');
   await picker.selectOption('1');await expect(banner).toBeVisible();await expect(banner).toContainText('This is not the latest version.');
-  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store']);
-  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   await expect(successSteps(sec)).toHaveCount(2);await expect(stepsView(sec)).not.toContainText('Confirm the order');
   // The banner stays visible and above the switch.
   await expect(banner).toBeVisible();await expect(banner).toBeInViewport();
@@ -392,12 +406,12 @@ test('13 changing the version with Sequence or Steps on keeps that view and redr
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
   const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
   await diagramShown(sec);
-  await show(sec,'Sequence').click();
+  await choose(sec,'Sequence');
   expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store','platform::api->client']);
   await picker.selectOption('1');await expect(banner).toBeVisible();
   await expect(show(sec,'Sequence')).toHaveAttribute('aria-pressed','true');await expect(sequence(sec)).toBeVisible();
   await expect.poll(()=>successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store']);
-  await show(sec,'Steps').click();await expect(successSteps(sec)).toHaveCount(2);
+  await choose(sec,'Steps');await expect(successSteps(sec)).toHaveCount(2);
   await picker.selectOption('latest');await expect(banner).toBeHidden();
   await expect(show(sec,'Steps')).toHaveAttribute('aria-pressed','true');await expect(stepsView(sec)).toBeVisible();
   await expect(successSteps(sec)).toHaveCount(3);await expect(stepsView(sec)).toContainText('Confirm the order');
@@ -417,11 +431,11 @@ test('14 artifact compare view: each pane has its own switch and shows its own v
   const before=pane('before'),after=pane('after');
   for(const p of [before,after])await diagramShown(p);
   await expect(showGroup(before)).toBeVisible();await expect(showGroup(after)).toBeVisible();
-  await show(before,'Sequence').click();await expect(sequence(before)).toBeVisible();
+  await choose(before,'Sequence');await expect(sequence(before)).toBeVisible();
   expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
   await expect(show(after,'Diagram')).toHaveAttribute('aria-pressed','true');await expect(after.locator('.boardcanvas')).toBeVisible();
   await expect(sequence(after)).toHaveCount(0);
-  await show(after,'Steps').click();await expect(stepsView(after)).toBeVisible();
+  await choose(after,'Steps');await expect(stepsView(after)).toBeVisible();
   await expect(successSteps(after)).toHaveCount(3);
   await expect(show(before,'Sequence')).toHaveAttribute('aria-pressed','true');
   expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
@@ -441,8 +455,27 @@ test('15 Copy as text in an older version copies that version\'s Markdown',async
   const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
   await diagramShown(sec);
   await picker.selectOption('1');await expect(banner).toBeVisible();
-  await show(sec,'Steps').click();await expect(successSteps(sec)).toHaveCount(2);
-  await sec.getByRole('button',{name:'Copy as text',exact:true}).click();
+  await choose(sec,'Steps');await expect(successSteps(sec)).toHaveCount(2);
+  const copy=sec.getByRole('button',{name:'Copy as text',exact:true});await expect(copy).toBeVisible();await copy.click();
   await expect.poll(()=>frame.evaluate(()=>window.__copied)).toBe(CHECKOUT_V1_MARKDOWN);
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+test('16 the views ignore named views: a view limited to one path and two steps still lists every path and step in Sequence and Steps',async({page,server})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const root=await open(page,server,checkoutBrief(),'sequence-named-view'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
+  // The named view "Brief" limits the diagram's playback to Success, so its path chip for
+  // Storage failure is not offered.
+  await expect(sec.locator('.path-chip').filter({hasText:'Storage failure'})).toBeHidden();
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
+  await expect(pathChoice(sec,'All paths')).toHaveAttribute('aria-pressed','true');
+  await expect(pathChoice(sec,'Storage failure')).toBeVisible();
+  expect(await ordered(sec,'.steps-view .steps-group','data-seq-path','y')).toEqual(['success','failure']);
+  await expect(sec.locator('.steps-group[data-seq-path="success"] li.steps-step')).toHaveCount(3);
+  await expect(stepsView(sec)).toContainText('Confirm the order');
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
+  expect(await entries(sec)).toEqual([
+    ['success',1,'message','client->platform::api'],['success',2,'message','platform::api->platform::store'],['success',3,'message','platform::api->client'],
+    ['failure',1,'message','client->platform::api'],['failure',2,'blocked','platform::api->platform::store']]);
 });

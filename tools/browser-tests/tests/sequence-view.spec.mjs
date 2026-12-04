@@ -39,14 +39,22 @@
    | Copy as text copies the Markdown                                       | 8    |
    | Explore: floating switch, page replaces canvas, notes box, restore     | 9    |
    | Workbench preview: spec unchanged, choice survives a rerender          | 10   |
-   | claude.ai artifact read-only page                                      | 11   | */
+   | claude.ai artifact read-only page                                      | 11   |
+   | artifact History: an older version's steps; banner above the switch    | 12   |
+   | changing the version keeps Sequence/Steps and redraws; back to Latest  | 13   |
+   | artifact compare view: each pane has its own switch and version        | 14   |
+   | Copy as text in an older version copies that version's Markdown        | 15   |
+
+   Artifact History fixtures (12–15): version 1 is checkout without the local return step
+   "confirm"; version 2, also flowspec.json and Latest, has it. So the Success path has 2 steps
+   in version 1 and 3 in Latest. */
 import {writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {test,expect,paste,closeTools} from '../helpers/test.mjs';
 import {artifactHost,probe} from '../helpers/artifact-frame.mjs';
 import {repo} from '../helpers/prepare.mjs';
-import {C,checkout,doorbell,delivery,CHECKOUT_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
+import {C,checkout,doorbell,delivery,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
 
 const {openArtifact}=artifactHost(test);
 
@@ -313,5 +321,107 @@ test('11 the claude.ai artifact read-only page offers Sequence and Steps without
   await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
   await expect(sec.locator('.steps-group[data-seq-path="success"] li.steps-step[data-seq-number="2"] .steps-connection')).toContainText('API → Store: Persist');
   await show(sec,'Diagram').click();await expect(sec.locator('.boardcanvas')).toBeVisible();
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+/* ---- claude.ai artifact History, version picker and compare view (12–15) ---- */
+
+const AT=n=>'2026-12-0'+n+'T09:00:00.000Z';
+function stored(){
+  const copies={1:JSON.stringify(checkout('aurora',{confirm:false}),null,2),2:JSON.stringify(checkout('aurora'),null,2)};
+  return {copies,versions:[
+    {n:1,at:AT(1),by:null,note:'First publish',changes:null,bytes:Buffer.byteLength(copies[1])},
+    {n:2,at:AT(2),by:null,note:'Add the confirmation',changes:{added:2,removed:0,modified:1},bytes:Buffer.byteLength(copies[2])}]};
+}
+// As artifact-version-view.spec.mjs: history.json, versions/<n>.spec.json, and flowspec.json = newest copy.
+async function serveVersions(page,server,state){
+  const base=server.origin+'/artifact/',json=body=>({status:200,contentType:'application/json',body});
+  await page.context().route(base+'history.json',route=>route.fulfill(json(JSON.stringify({version:1,versions:state.versions}))));
+  await page.context().route(base+'flowspec.json',route=>route.fulfill(json(state.copies[state.versions.at(-1).n])));
+  await page.context().route(base+'versions/*.spec.json',route=>{
+    const n=Number(/versions\/(\d+)\.spec\.json$/.exec(route.request().url())[1]);
+    return state.copies[n]?route.fulfill(json(state.copies[n])):route.fulfill({status:404,body:'missing'});
+  });
+}
+function reader(editor){
+  const bar=editor.locator('#artifact-reader');
+  return {view:editor.locator('#artifact-reader-view'),picker:bar.getByRole('combobox',{name:'Version',exact:true}),banner:editor.locator('#artifact-version-banner')};
+}
+const successSteps=sec=>sec.locator('.steps-group[data-seq-path="success"] li.steps-step');
+const successKeys=async sec=>(await entries(sec,'success')).map(e=>e[3]);
+
+test('12 artifact History: an older version shows its own steps in Sequence and Steps, under the not-latest banner',async({page,server,audit})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const state=stored();await serveVersions(page,server,state);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
+  const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
+  await expect(sec).toBeVisible();await expect(picker).toHaveValue('latest');
+  await picker.selectOption('1');await expect(banner).toBeVisible();await expect(banner).toContainText('This is not the latest version.');
+  await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
+  expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store']);
+  await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
+  await expect(successSteps(sec)).toHaveCount(2);await expect(stepsView(sec)).not.toContainText('Confirm the order');
+  // The banner stays visible and above the switch.
+  await expect(banner).toBeVisible();await expect(banner).toBeInViewport();
+  const [b,g]=[await banner.boundingBox(),await showGroup(sec).boundingBox()];
+  expect(b.y+b.height).toBeLessThanOrEqual(g.y+1);
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+test('13 changing the version with Sequence or Steps on keeps that view and redraws it from the version shown, also back to Latest',async({page,server,audit})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const state=stored();await serveVersions(page,server,state);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
+  const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
+  await show(sec,'Sequence').click();
+  expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store','platform::api->client']);
+  await picker.selectOption('1');await expect(banner).toBeVisible();
+  await expect(show(sec,'Sequence')).toHaveAttribute('aria-pressed','true');await expect(sequence(sec)).toBeVisible();
+  await expect.poll(()=>successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store']);
+  await show(sec,'Steps').click();await expect(successSteps(sec)).toHaveCount(2);
+  await picker.selectOption('latest');await expect(banner).toBeHidden();
+  await expect(show(sec,'Steps')).toHaveAttribute('aria-pressed','true');await expect(stepsView(sec)).toBeVisible();
+  await expect(successSteps(sec)).toHaveCount(3);await expect(stepsView(sec)).toContainText('Confirm the order');
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+test('14 artifact compare view: each pane has its own switch and shows its own version; switching one pane leaves the other',async({page,server,audit})=>{
+  await page.setViewportSize({width:1800,height:1100});
+  const state=stored();await serveVersions(page,server,state);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
+  await editor.locator('#artifact-history-open').click();
+  const panel=editor.locator('#artifact-history');await expect(panel).toBeVisible();
+  await panel.getByLabel('From',{exact:true}).selectOption('1');await panel.getByLabel('To',{exact:true}).selectOption('2');
+  await panel.getByRole('button',{name:'Compare',exact:true}).click();
+  await panel.locator('#artifact-compare').getByRole('button',{name:'Full diagram',exact:true}).click();
+  const pane=side=>panel.locator('#artifact-compare .compare-pane[data-side="'+side+'"] #section-checkout');
+  const before=pane('before'),after=pane('after');
+  await expect(showGroup(before)).toBeVisible();await expect(showGroup(after)).toBeVisible();
+  await show(before,'Sequence').click();await expect(sequence(before)).toBeVisible();
+  expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
+  await expect(show(after,'Diagram')).toHaveAttribute('aria-pressed','true');await expect(after.locator('.boardcanvas')).toBeVisible();
+  await expect(sequence(after)).toHaveCount(0);
+  await show(after,'Steps').click();await expect(stepsView(after)).toBeVisible();
+  await expect(successSteps(after)).toHaveCount(3);
+  await expect(show(before,'Sequence')).toHaveAttribute('aria-pressed','true');
+  expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
+  expect(await probe(frame)).toEqual({calls:[],errors:[]});
+});
+
+test('15 Copy as text in an older version copies that version\'s Markdown',async({page,server,audit})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  // The sandboxed artifact frame gets no clipboard permission here: record what the page
+  // hands to navigator.clipboard.writeText, the first step of the Text view's copy route.
+  await page.addInitScript(()=>{
+    if(!navigator.clipboard)Object.defineProperty(navigator,'clipboard',{value:{},configurable:true});
+    navigator.clipboard.writeText=text=>{window.__copied=text;return Promise.resolve();};
+  });
+  const state=stored();await serveVersions(page,server,state);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
+  const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
+  await picker.selectOption('1');await expect(banner).toBeVisible();
+  await show(sec,'Steps').click();await expect(successSteps(sec)).toHaveCount(2);
+  await sec.getByRole('button',{name:'Copy as text',exact:true}).click();
+  await expect.poll(()=>frame.evaluate(()=>window.__copied)).toBe(CHECKOUT_V1_MARKDOWN);
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });

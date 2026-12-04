@@ -38,15 +38,19 @@ function valid(raw,name){
   return raw;
 }
 
-export function checkout(skin){
+/* confirm:false gives the older stored version used by the artifact History tests: the same
+   diagram without the local return step "confirm". */
+export function checkout(skin,{confirm=true}={}){
   const consumer=read('checkout.json'),provider=read('platform.json');
   const d=consumer.page.sections[0].diagram;
   consumer.page.sections[0].text=['Checkout sends the order to the shared platform.'];
   d.nodes.client.binding={entityRef:'component:default/checkout-client',label:'checkout-client',catalogUrl:CLIENT_CATALOG};
   d.nodes.client.codeRefs=[codeRef('checkout.submit','Submit handler','src/checkout.js',10,24,'Builds the order')];
-  d.edges.push({from:'platform::api',to:'client',kind:'https',ret:true,label:'Order id'});
-  d.steps.splice(2,0,{id:'confirm',edge:'platform::api->client',text:'Confirm the order'});
-  d.paths[0].steps.push('confirm');
+  if(confirm){
+    d.edges.push({from:'platform::api',to:'client',kind:'https',ret:true,label:'Order id'});
+    d.steps.splice(2,0,{id:'confirm',edge:'platform::api->client',text:'Confirm the order'});
+    d.paths[0].steps.push('confirm');
+  }
   provider.page.sections[0].diagram.nodes.api.codeRefs=[codeRef('platform.api','API entry','src/api.js',3,9,'Accepts orders')];
   const raw=plain(C.FlowTopology.materialize([consumer,provider])[0]);
   if(skin)raw.page.skin=skin;
@@ -69,6 +73,8 @@ export const CHECKOUT_MARKDOWN=[
   ''
 ].join('\n');
 
+/* The same for checkout(skin,{confirm:false}), the older version. */
+export const CHECKOUT_V1_MARKDOWN=CHECKOUT_MARKDOWN.replace('3. API → Checkout client: Order id (HTTPS, response)\n   Confirm the order\n','');
 export const PRESS_REF=codeRef('doorbell.press','doorbell.press','src/button.c',40,58,'Press is debounced before the chime is told');
 export function doorbell(){
   return valid({page:{title:'Doorbell chime',sections:[{id:'chime',heading:'Doorbell chime',text:['Illustrative playback states.'],diagram:{

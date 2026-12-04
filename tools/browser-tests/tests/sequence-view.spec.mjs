@@ -565,12 +565,14 @@ test('18 Fit is the default: diagrams shrink to the section, never below 50% (th
 });
 
 test('19 Zoom out, Zoom in and 100% change one scale for all diagrams; Fit goes back; the zoom is kept across Steps and back',async({page,server})=>{
-  await page.setViewportSize({width:1600,height:1000});
+  // 1280 wide, as test 18: east (8 nodes) is wider than the section, so at 100% it scrolls.
+  await page.setViewportSize({width:1280,height:900});
   const root=await open(page,server,wide(),'sequence-wide-zoom'),sec=root.locator('#section-wide');
   await diagramShown(sec);
   await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   await choosePath(sec,'East');
-  const fit=fitScale(await sizes(sec,page));
+  const fitted=await sizes(sec,page),fit=fitScale(fitted);
+  expect(fitted.room,'fixture: east is wider than the section at 100%').toBeLessThan(fitted.diagrams[0]?.natural);
   await zoom(sec,'100%');
   await expect(zoomButton(sec,'Fit')).toHaveAttribute('aria-pressed','false');
   let s=await sizes(sec,page);expectScale(s,1,'100%');expect(await percent(sec)).toBe(100);

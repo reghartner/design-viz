@@ -45,10 +45,11 @@
 .steps-group{margin:0 0 16px;}
 .steps-group-title{font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.04em;margin:0 0 8px;padding-left:8px;border-left:3px solid var(--acc,#38bdf8);color:var(--dink);}
 .steps-list{list-style:none;margin:0;padding:0;}
-.steps-step{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--dfaint,#7e93b8) 25%,transparent);font-size:13.5px;color:var(--dtext);}
-.steps-number{font:600 12px 'IBM Plex Mono',monospace;color:var(--dfaint);padding-top:2px;}
-.steps-main{min-width:0;}
-.steps-time{font:500 11.5px 'IBM Plex Mono',monospace;color:var(--dfaint);white-space:nowrap;padding-top:2px;}
+.steps-step{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--dfaint,#7e93b8) 25%,transparent);font-size:13.5px;color:var(--dtext);}
+.steps-number{grid-column:1;grid-row:1 / span 2;font:600 12px 'IBM Plex Mono',monospace;color:var(--dfaint);padding-top:2px;}
+.steps-connections{grid-column:2;grid-row:1;min-width:0;}
+.steps-time{grid-column:3;grid-row:1;font:500 11.5px 'IBM Plex Mono',monospace;color:var(--dfaint);white-space:nowrap;padding-top:2px;}
+.steps-body{grid-column:2 / 4;grid-row:2;min-width:0;}
 .steps-connection{font-weight:600;color:var(--dink);overflow-wrap:anywhere;}
 .steps-node{font:inherit;color:inherit;}
 button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;}
@@ -59,4 +60,4 @@ button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decorat
 .steps-text p{margin:0 0 4px;}
 .steps-code,.steps-source{margin:4px 0 0;font-size:12.5px;overflow-wrap:anywhere;}
 .steps-code-purpose{color:var(--dfaint);}
-@media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;}}
+@media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;grid-row:auto;}.steps-body{grid-column:2;grid-row:auto;}}

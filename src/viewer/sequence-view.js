@@ -13,13 +13,14 @@
 var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
 var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram'], ['sequence', 'Sequence'], ['steps', 'Steps']];
 
-/* Choices for one section of one rendered document in one host view. A different document
-   in the same host starts afresh. */
-function sequenceViewMemory(host, docKey, reference){
+/* Choices for one section reference in one host view (the renderPage view). Keyed by
+   nothing the author edits, such as the title, so a Workbench preview rerender after any
+   edit keeps them. A path choice no longer in the diagram falls back to All paths. */
+function sequenceViewMemory(host, reference){
   if (!host || !sequenceViewHosts) return {};
   var memory = sequenceViewHosts.get(host);
-  if (!memory || memory.doc !== docKey){ memory = {doc:docKey, sections:Object.create(null)}; sequenceViewHosts.set(host, memory); }
-  return memory.sections[reference] || (memory.sections[reference] = {});
+  if (!memory){ memory = Object.create(null); sequenceViewHosts.set(host, memory); }
+  return memory[reference] || (memory[reference] = {});
 }
 
 function sequenceSvg(tag, attrs, parent, text){
@@ -143,8 +144,12 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
     group.steps.forEach(function(step){
       var li = el('li', 'steps-step', null, ol);
       li.setAttribute('data-seq-number', String(step.number)); li.setAttribute('data-seq-step', String(step.sourceIndex));
+      /* DOM order is the reading order: number, connections, time, then text, code refs and
+         source. The grid places the time in the right-hand column of the first row. */
       el('span', 'steps-number', String(step.number), li);
-      var main = el('div', 'steps-main', null, li);
+      var main = el('div', 'steps-connections', null, li);
+      if (step.time) el('div', 'steps-time', sequenceTimeText(step.time), li);
+      var body = el('div', 'steps-body', null, li);
       step.entries.forEach(function(entry){
         var line = el('div', 'steps-connection', null, main);
         if (entry.type === 'note'){
@@ -164,9 +169,9 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
           else if (entry.failure === 'dropped' && tag.indexOf('dropped') === 0 || entry.type === 'blocked' && tag.indexOf('blocked') === 0) span.classList.add('steps-tag-failure');
         });
       });
-      if (step.text){ var text = el('div', 'steps-text', null, main); text.innerHTML = proseMarkup(step.text); }
+      if (step.text){ var text = el('div', 'steps-text', null, body); text.innerHTML = proseMarkup(step.text); }
       if (step.codeRefs.length){
-        var code = el('div', 'steps-code', null, main);
+        var code = el('div', 'steps-code', null, body);
         step.codeRefs.forEach(function(ref){
           var row = el('div', 'steps-code-ref', null, code), label = 'Code · ' + sequenceCodeRefText(ref);
           if (ref.url){ var a = el('a', null, label + ' ↗', row); a.href = ref.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
@@ -175,11 +180,11 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
         });
       }
       if (step.link){
-        var source = el('div', 'steps-source', null, main);
+        var source = el('div', 'steps-source', null, body);
         if (step.link.url){ var s = el('a', null, 'source ↗', source); s.href = step.link.url; s.target = '_blank'; s.rel = 'noopener noreferrer'; }
         else el('span', 'steps-source-plain', 'Source: ' + step.link.text, source);
       }
-      if (step.time) el('div', 'steps-time', sequenceTimeText(step.time), li);
+      if (!body.childNodes.length) body.remove();
     });
   });
   var gen = 0;

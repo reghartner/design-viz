@@ -3644,7 +3644,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
   result.follow=createActiveFollow(box,boardDiv,tog,stepper,function(){return result.viewport && result.viewport.isExplore()?result.viewport:result.boardSize;},d.followActive);
   /* #1477 Show: Diagram | Sequence | Steps (src/viewer/sequence-view.js). */
   result.showViews=createSectionShowViews(box,{diagram:d,heading:sec.heading || '',protos:protos,skin:skin,prefix:prefix,linkOptions:options,
-    memory:sequenceViewMemory(options && options.showViewsHost,options && options.showViewsDoc,sectionReference),
+    memory:sequenceViewMemory(options && options.showViewsHost,sectionReference),
     prose:prose,stepper:stepper,panels:panelCtl,boardSize:result.boardSize,viewport:result.viewport,
     sectionVisible:function(){return sectionVisible!==false;}});
   return result;
@@ -3780,8 +3780,8 @@ function renderPage(view, page, skin, backlinks, options){
           if (primary && primary.number === number) changed({kind:'diagram', section:number});
         }
       }, function(){ if (ctl.onChange) ctl.onChange(); }, Object.assign({},options,{deferPanels:deferredPanelSections.has(number),
-        /* #1477 Show choices are remembered per rendered view and document. */
-        showViewsHost:view,showViewsDoc:textViewDocKey(page)}));
+        /* #1477 Show and path choices are remembered per rendered view and section. */
+        showViewsHost:view}));
     var rec = {number:number, reference:reference, aliases:record.aliases, hasDiagram:!!sec.diagram, detailOnly:!!sec.detailOnly, tabBlock:record.tabBlock, tab:record.tab,
                sectionEl:built.sectionEl, stepper:built.stepper, boardSize:built.boardSize, follow:built.follow, prose:built.prose,
                presentation:built.presentation, viewport:built.viewport, panels:built.panels, setVisible:built.setVisible,

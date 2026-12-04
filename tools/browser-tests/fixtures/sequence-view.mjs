@@ -129,3 +129,37 @@ export function checkoutBrief(){
   d.defaultLayout='brief';
   return valid(raw,'checkoutBrief');
 }
+
+/* #1480 a wide diagram: 18 nodes and three paths that each use a different set of nodes.
+   north: n1→…→n14 (14 nodes: wider than the section even at 50%, so Fit stops at 50%).
+   east:  n1, n15, n16, n17, n2, n3, n4, n5 (8 nodes: Fit shrinks it between 50% and 100%).
+   south: n1, n18, n2 (3 nodes: narrower than the section, so Fit keeps it at 100%).
+   explore: true opens it directly in Explore, as deliveryExplore(). */
+export const WIDE_PATHS={
+  north:['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','n11','n12','n13','n14'],
+  east:['n1','n15','n16','n17','n2','n3','n4','n5'],
+  south:['n1','n18','n2']
+};
+export function wide({explore=false}={}){
+  const nodes={},edges=[],steps=[],paths=[];
+  for(let i=1;i<=18;i++)nodes['n'+i]={title:'Service '+i};
+  for(const [id,chain] of Object.entries(WIDE_PATHS)){
+    const ids=[];
+    for(let i=1;i<chain.length;i++){
+      const key=chain[i-1]+'->'+chain[i];
+      if(!edges.some(e=>e.from+'->'+e.to===key))edges.push({from:chain[i-1],to:chain[i],kind:'https'});
+      const stepId=id+'-'+i;steps.push({id:stepId,edge:key,text:'Hop '+i+' of '+id});ids.push(stepId);
+    }
+    paths.push({id,label:id[0].toUpperCase()+id.slice(1),steps:ids});
+  }
+  const rows=[[],[],[]];Object.keys(nodes).forEach((id,i)=>rows[Math.floor(i/6)].push(id));
+  const diagram={view:'step',autoplay:false,nodes,rows,edges,steps,paths};
+  const raw={page:{title:'Wide sequence',sections:[{id:'wide',heading:'Wide sequence',text:['Eighteen services, three paths.'],diagram}]}};
+  if(explore){
+    const tiles={default:[{x:0,y:0,w:12,h:12},{controls:'steps',x:0,y:12,w:12,h:4}]};
+    diagram.layouts=[{id:'explore',name:'Explore',presentation:'explore',sectionLayout:tiles}];
+    raw.page.views=[{id:'explore',name:'Explore',presentation:'explore',sections:[{section:'wide',layout:'explore'}]}];
+    raw.page.defaultView='explore';
+  }
+  return valid(raw,explore?'wideExplore':'wide');
+}

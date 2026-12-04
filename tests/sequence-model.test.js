@@ -21,6 +21,7 @@
    | paths: one titled group each; shared step in each         | checkout: one group per path            |
    | shared step numbered by its position in each path         | shared step numbered per path           |
    | path filter: pathId shows only that path                  | pathId shows only that path             |
+   | per path: group columns hold only that path's nodes (#1480)| each group has its own columns          |
    | every path and step, whatever named views show            | (model takes no view filter)            |
    | no paths: one group                                       | a diagram without paths has one group   |
    | step text carried                                         | step text and story time                |
@@ -205,6 +206,25 @@ test('pathId shows only that path, and columns come from its steps only', () => 
   const m = model(diagram, {pathId:'short'});
   assert.deepEqual(m?.groups?.map(g => g.pathId), ['short']);
   assert.deepEqual(columns(m), ['d', 'a']);
+});
+
+/* #1480: each path's sequence diagram draws only the nodes that path uses. */
+test('each group has its own columns: only that path\'s nodes, in first-use order within the path', () => {
+  const m = model(hand({paths:[
+    {id:'long', label:'Long', steps:['fan', 'reply', 'done']},
+    {id:'short', label:'Short', steps:['look']},
+    {id:'lost', label:'Lost', steps:['lost', 'warn']}
+  ]}));
+  assert.deepEqual(m?.groups?.map(g => Array.isArray(g.columns) ? g.columns.map(c => c.id) : null),
+    [['a', 'b', 'c'], ['d', 'a'], ['c', 'd', 'a']]);
+  assert.deepEqual(m?.groups?.[1]?.columns?.map(c => c.title), ['Dee', 'Ay']);
+  assert.deepEqual(columns(m), ['a', 'b', 'c', 'd'], 'the top-level columns stay the union of all shown paths');
+});
+
+test('checkout: each path\'s columns hold only the nodes that path uses', () => {
+  const m = model(checkout());
+  assert.deepEqual(m?.groups?.map(g => Array.isArray(g.columns) ? g.columns.map(c => c.id) : null),
+    [['client', 'platform::api', 'platform::store'], ['client', 'platform::api', 'platform::store']]);
 });
 
 test('a diagram without paths has one group', () => {

@@ -14,9 +14,14 @@
      "Paths" group (role=group, buttons "All paths" and each path label, only with more than one
      path) and .sequence-view or .steps-view. Board, legend, step bar, caption and panels are
      hidden; in Explore also the canvas, floating windows, player and Zoom/Fit tools.
-   - Sequence SVG: [data-seq-node=<id>] column header per node, holding the diagram's
-     .nrefs-trigger when the node has links; [data-seq-group=<path id>] group title per shown
-     path; .seq-entry[data-seq-path][data-seq-number][data-seq-type][data-seq-key] per entry,
+   - Sequence (#1480): one .seq-diagram[data-seq-path=<path id>] per shown path, each with its
+     own SVG and its own [data-seq-node=<id>] column header per node that path uses, holding the
+     diagram's .nrefs-trigger when the node has links; [data-seq-group=<path id>] group title per
+     shown path when more than one is shown. A "Zoom" group (Zoom out, Fit, 100%, Zoom in and the
+     percentage in .seq-zoom-value) above the diagrams sets one scale for all of them; Fit (the
+     default) is the section width over the widest shown diagram, kept between 50% and 100%. A
+     diagram wider than the section scrolls sideways inside its .seq-scroll box; the page never
+     does; .seq-entry[data-seq-path][data-seq-number][data-seq-type][data-seq-key] per entry,
      type message|blocked|note|empty. A message has .seq-arrow and .seq-label; a failure has the
      diagram's g.comm-failure.comm-dropped / .comm-blocked.
    - Steps: .steps-group[data-seq-path] per path, li.steps-step[data-seq-number] per step with
@@ -49,6 +54,11 @@
    | artifact compare view: each pane has its own switch and version        | 14   |
    | Copy as text in an older version copies that version's Markdown        | 15   |
    | the views ignore named views: every path and step is listed            | 16   |
+   | #1480 each path's diagram has only the nodes that path uses            | 17   |
+   | #1480 Fit: 50% floor (scrolls in its box), between, 100% cap; no page  | 18   |
+   |   scroll; Fit follows a window resize                                  |      |
+   | #1480 Zoom out / Zoom in / 100% / Fit; zoom kept across Steps and back | 19   |
+   | #1480 Explore: same Zoom group, fits the stage, page never scrolls     | 20   |
 
    Artifact History fixtures (12–15): version 1 is checkout without the local return step
    "confirm"; version 2, also flowspec.json and Latest, has it. So the Success path has 2 steps
@@ -59,7 +69,7 @@ import path from 'node:path';
 import {test,expect,paste,closeTools} from '../helpers/test.mjs';
 import {artifactHost,probe} from '../helpers/artifact-frame.mjs';
 import {repo} from '../helpers/prepare.mjs';
-import {C,checkout,checkoutBrief,doorbell,delivery,deliveryExplore,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
+import {C,checkout,checkoutBrief,doorbell,delivery,deliveryExplore,wide,WIDE_PATHS,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
 
 const {openArtifact}=artifactHost(test);
 
@@ -78,6 +88,8 @@ const pathChoice=(sec,name)=>sec.getByRole('group',{name:'Paths',exact:true}).ge
 async function choose(sec,name){const button=show(sec,name);await expect(button).toBeVisible();await button.click();}
 async function choosePath(sec,name){const button=pathChoice(sec,name);await expect(button).toBeVisible();await button.click();}
 const sequence=sec=>sec.locator('.sequence-view');
+// #1480 one path's sequence diagram (its own SVG and column headers).
+const seqDiagram=pathId=>'.sequence-view .seq-diagram[data-seq-path="'+pathId+'"]';
 const stepsView=sec=>sec.locator('.steps-view');
 // Ids of the elements matching selector, ordered left to right (x) or top to bottom (y).
 const ordered=(scope,selector,attr,axis)=>scope.locator(selector).evaluateAll((nodes,[attr,axis])=>nodes
@@ -134,9 +146,12 @@ test('2 Sequence: columns in first-use order with imported nodes, one titled gro
   await diagramShown(sec);
   await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   await expect(pathChoice(sec,'All paths')).toHaveAttribute('aria-pressed','true');
-  expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
-  for(const [id,title] of [['client','Checkout client'],['platform::api','API'],['platform::store','Store']])
-    await expect(sec.locator('.sequence-view [data-seq-node="'+id+'"]')).toContainText(title);
+  // #1480 each path's diagram has its own column headers.
+  for(const pathId of ['success','failure']){
+    expect(await ordered(sec,seqDiagram(pathId)+' [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
+    for(const [id,title] of [['client','Checkout client'],['platform::api','API'],['platform::store','Store']])
+      await expect(sec.locator(seqDiagram(pathId)+' [data-seq-node="'+id+'"]')).toContainText(title);
+  }
   expect(await ordered(sec,'.sequence-view [data-seq-group]','data-seq-group','y')).toEqual(['success','failure']);
   await expect(sec.locator('.sequence-view [data-seq-group="success"]')).toContainText('Success');
   await expect(sec.locator('.sequence-view [data-seq-group="failure"]')).toContainText('Storage failure');
@@ -204,7 +219,7 @@ test('5 a sequence column header opens the diagram\'s node-links menu with the s
   expect(expected['platform::api'].some(([text])=>text.startsWith('Code · API entry'))).toBe(true);
   await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
   for(const [id,title] of [['client','Checkout client'],['platform::api','API']]){
-    const trigger=sec.locator('.sequence-view [data-seq-node="'+id+'"] .nrefs-trigger');
+    const trigger=sec.locator(seqDiagram('success')+' [data-seq-node="'+id+'"] .nrefs-trigger');
     await expect(trigger).toBeVisible();await trigger.click();await expect(trigger).toHaveAttribute('aria-expanded','true');
     const dialog=page.getByRole('dialog',{name:'Links for '+title,exact:true});await expect(dialog).toBeVisible();
     expect(await linksOf(dialog)).toEqual(expected[id]);
@@ -354,7 +369,7 @@ test('11 the claude.ai artifact read-only page offers Sequence and Steps without
   const sec=editor.locator('#artifact-reader-view #section-checkout');
   await diagramShown(sec);
   await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
-  expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
+  expect(await ordered(sec,seqDiagram('success')+' [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
   await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();
   await expect(sec.locator('.steps-group[data-seq-path="success"] li.steps-step[data-seq-number="2"] .steps-connection')).toContainText('API → Store: Persist');
   await choose(sec,'Diagram');await expect(sec.locator('.boardcanvas')).toBeVisible();
@@ -484,4 +499,105 @@ test('16 the views ignore named views: a view limited to one path and two steps 
   expect(await entries(sec)).toEqual([
     ['success',1,'message','client->platform::api'],['success',2,'message','platform::api->platform::store'],['success',3,'message','platform::api->client'],
     ['failure',1,'message','client->platform::api'],['failure',2,'blocked','platform::api->platform::store']]);
+});
+
+/* ---- #1480 per-path columns, Fit and Zoom ---- */
+
+const zoomGroup=scope=>scope.getByRole('group',{name:'Zoom',exact:true});
+const zoomButton=(scope,name)=>zoomGroup(scope).getByRole('button',{name,exact:true});
+async function zoom(scope,name){const button=zoomButton(scope,name);await expect(button).toBeVisible();await button.click();}
+/* Per shown diagram: its natural width (the SVG viewBox), its drawn width, and its scroll box's
+   client and scroll widths; plus the width the views have (.sequence-view) and whether the page
+   scrolls sideways. Null-safe: before #1480 there are no .seq-diagram boxes, so diagrams is []. */
+const sizes=(scope,page)=>Promise.all([scope.locator('.sequence-view').first().evaluate(view=>({
+  room:view.clientWidth,
+  diagrams:[...view.querySelectorAll('.seq-diagram')].map(box=>{
+    const svg=box.querySelector('svg.sequence-svg'),scroll=box.querySelector('.seq-scroll');
+    return {path:box.getAttribute('data-seq-path'),natural:svg?svg.viewBox.baseVal.width:null,drawn:svg?svg.getBoundingClientRect().width:null,
+      client:scroll?scroll.clientWidth:null,scrollWidth:scroll?scroll.scrollWidth:null};
+  })
+})),page.evaluate(()=>{const root=document.scrollingElement;return root.scrollWidth-root.clientWidth;})]).then(([view,pageOverflow])=>Object.assign(view,{pageOverflow}));
+const percent=scope=>scope.locator('.seq-zoom-value').first().textContent().then(text=>Number(String(text).replace('%','')));
+// Fit's scale for these sizes: the room over the widest diagram, kept between 50% and 100%.
+const fitScale=s=>Math.min(1,Math.max(.5,s.room/Math.max(...s.diagrams.map(d=>d.natural))));
+function expectScale(s,scale,label){
+  expect(s.diagrams.length,label+': diagrams shown').toBeGreaterThan(0);
+  for(const d of s.diagrams)expect(Math.abs(d.drawn-d.natural*scale),label+': '+d.path+' drawn at '+Math.round(scale*100)+'%').toBeLessThan(2);
+  expect(s.pageOverflow,label+': the page does not scroll sideways').toBeLessThanOrEqual(0);
+}
+
+test('17 each path\'s sequence diagram has only the nodes that path uses, in first-use order',async({page,server})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const root=await open(page,server,wide(),'sequence-wide-columns'),sec=root.locator('#section-wide');
+  await diagramShown(sec);
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
+  expect(await ordered(sec,'.sequence-view [data-seq-group]','data-seq-group','y')).toEqual(['north','east','south']);
+  for(const [pathId,ids] of Object.entries(WIDE_PATHS))
+    expect(await ordered(sec,seqDiagram(pathId)+' [data-seq-node]','data-seq-node','x'),pathId).toEqual(ids);
+  await choosePath(sec,'South');
+  expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(WIDE_PATHS.south);
+});
+
+test('18 Fit is the default: diagrams shrink to the section, never below 50% (then scroll in their own box) or above 100%, and the page never scrolls sideways',async({page,server})=>{
+  await page.setViewportSize({width:1280,height:900});
+  const root=await open(page,server,wide(),'sequence-wide-fit'),sec=root.locator('#section-wide');
+  await diagramShown(sec);
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
+  await expect(zoomButton(sec,'Fit')).toHaveAttribute('aria-pressed','true');
+  // All paths: north (14 nodes) is the widest and does not fit even at 50%.
+  let s=await sizes(sec,page);
+  expect(s.room*1,'fixture: north at 50% is wider than the section').toBeLessThan(Math.max(...s.diagrams.map(d=>d.natural))*.5);
+  expectScale(s,.5,'all paths');expect(await percent(sec)).toBe(50);
+  const north=s.diagrams.find(d=>d.path==='north');
+  expect(north?.scrollWidth,'north scrolls sideways inside its own box').toBeGreaterThan(north?.client);
+  // East alone (8 nodes): between 50% and 100%.
+  await choosePath(sec,'East');s=await sizes(sec,page);
+  const east=fitScale(s);expect(east).toBeGreaterThan(.5);expect(east).toBeLessThan(1);
+  expectScale(s,east,'east');expect(await percent(sec)).toBe(Math.round(east*100));
+  expect(s.diagrams[0].scrollWidth,'east fits its box').toBeLessThanOrEqual(s.diagrams[0].client);
+  // South alone (3 nodes): narrower than the section, so it stays at 100%.
+  await choosePath(sec,'South');s=await sizes(sec,page);
+  expectScale(s,1,'south');expect(await percent(sec)).toBe(100);
+  // Fit follows the window: wider window, east fits at a larger scale.
+  await choosePath(sec,'East');const narrow=(await sizes(sec,page));
+  await page.setViewportSize({width:1600,height:900});
+  await expect.poll(async()=>{const w=await sizes(sec,page);return w.room>narrow.room && Math.abs(w.diagrams[0].drawn-w.diagrams[0].natural*fitScale(w))<2;},{message:'Fit follows a window resize'}).toBe(true);
+});
+
+test('19 Zoom out, Zoom in and 100% change one scale for all diagrams; Fit goes back; the zoom is kept across Steps and back',async({page,server})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const root=await open(page,server,wide(),'sequence-wide-zoom'),sec=root.locator('#section-wide');
+  await diagramShown(sec);
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();
+  await choosePath(sec,'East');
+  const fit=fitScale(await sizes(sec,page));
+  await zoom(sec,'100%');
+  await expect(zoomButton(sec,'Fit')).toHaveAttribute('aria-pressed','false');
+  let s=await sizes(sec,page);expectScale(s,1,'100%');expect(await percent(sec)).toBe(100);
+  expect(s.diagrams[0].scrollWidth,'east at 100% scrolls inside its box').toBeGreaterThan(s.diagrams[0].client);
+  await zoom(sec,'Zoom in');s=await sizes(sec,page);
+  expect(s.diagrams[0].drawn,'Zoom in makes it larger').toBeGreaterThan(s.diagrams[0].natural+2);
+  expect(s.pageOverflow).toBeLessThanOrEqual(0);
+  const zoomedIn=await percent(sec);expect(zoomedIn).toBeGreaterThan(100);
+  await zoom(sec,'Zoom out');await zoom(sec,'Zoom out');s=await sizes(sec,page);
+  expect(s.diagrams[0].drawn,'Zoom out makes it smaller').toBeLessThan(s.diagrams[0].natural-2);
+  const zoomedOut=await percent(sec);expect(zoomedOut).toBeLessThan(100);
+  // All paths share the one scale.
+  await choosePath(sec,'All paths');s=await sizes(sec,page);expectScale(s,zoomedOut/100,'all paths at '+zoomedOut+'%');
+  // Kept across Steps and back.
+  await choose(sec,'Steps');await expect(stepsView(sec)).toBeVisible();await expect(zoomGroup(sec)).toBeHidden();
+  await choose(sec,'Sequence');await expect(sequence(sec)).toBeVisible();expect(await percent(sec)).toBe(zoomedOut);
+  await zoom(sec,'Fit');await expect(zoomButton(sec,'Fit')).toHaveAttribute('aria-pressed','true');
+  await choosePath(sec,'East');expectScale(await sizes(sec,page),fit,'Fit again');
+});
+
+test('20 Explore: the same Zoom group, Fit to the stage width, and the page never scrolls sideways',async({page,server})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const root=await open(page,server,wide({explore:true}),'sequence-wide-explore'),sec=root.locator('#section-wide');
+  await expect(sec.locator('.explore-stage')).toBeVisible();
+  await choose(sec,'Sequence');
+  const alt=sec.locator('.explore-alt');await expect(alt.locator('.sequence-view')).toBeVisible();
+  await expect(zoomButton(alt,'Fit')).toHaveAttribute('aria-pressed','true');
+  let s=await sizes(alt,page);expectScale(s,fitScale(s),'explore fit');
+  await zoom(alt,'100%');s=await sizes(alt,page);expectScale(s,1,'explore 100%');
 });

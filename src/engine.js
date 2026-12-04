@@ -3531,6 +3531,14 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
       btnDelta.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  /* #1477 Show: Diagram | Sequence | Steps (src/viewer/sequence-view.js), for every diagram
+     with steps. An ambient-only diagram has no stepper: leaving Diagram only parks its panels. */
+  function addShowViews(sectionStepper){
+    result.showViews=createSectionShowViews(box,{diagram:d,heading:sec.heading || '',protos:protos,skin:skin,prefix:prefix,linkOptions:options,
+      memory:sequenceViewMemory(options && options.showViewsHost,sectionReference),
+      prose:prose,stepper:sectionStepper,panels:panelCtl,boardSize:result.boardSize,viewport:result.viewport,
+      sectionVisible:function(){return sectionVisible!==false;}});
+  }
   if (!hasSteps || view === 'ambient-only'){
     if (btnDelta){
       var deltaTog = document.createElement('span'); deltaTog.className = 'mtoggle';
@@ -3538,6 +3546,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
     }
     addComposition();
     staticWireContracts=wireStepContracts(box,board,edgeJsonContracts(activeDiagram),prefix,0);
+    if (hasSteps) addShowViews(null);
     return result;
   }
 
@@ -3642,11 +3651,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
   result.modeRail=modeRail;
   addComposition();
   result.follow=createActiveFollow(box,boardDiv,tog,stepper,function(){return result.viewport && result.viewport.isExplore()?result.viewport:result.boardSize;},d.followActive);
-  /* #1477 Show: Diagram | Sequence | Steps (src/viewer/sequence-view.js). */
-  result.showViews=createSectionShowViews(box,{diagram:d,heading:sec.heading || '',protos:protos,skin:skin,prefix:prefix,linkOptions:options,
-    memory:sequenceViewMemory(options && options.showViewsHost,sectionReference),
-    prose:prose,stepper:stepper,panels:panelCtl,boardSize:result.boardSize,viewport:result.viewport,
-    sectionVisible:function(){return sectionVisible!==false;}});
+  addShowViews(stepper);
   return result;
 }
 

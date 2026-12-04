@@ -11,6 +11,10 @@
 .section-alt-view{min-width:0;}
 /* Explore: the switch floats at the stage's top-left; Sequence/Steps cover the stage. The
    canvas, windows, player and Zoom/Fit stay laid out (visibility only) so the camera is kept. */
+/* The card passes pointer input through to the canvas except on its buttons, so a click, drag
+   or marquee that starts beside the buttons still reaches the diagram and windows below. */
+.section-show-float{pointer-events:none;}
+.section-show-float .mbtn{pointer-events:auto;}
 .section-show-float{position:absolute;left:14px;top:12px;z-index:46;padding:6px 10px;border-radius:12px;
   background:var(--explore-bg,var(--dbg,#fff));border:1px solid var(--explore-border,rgba(127,127,127,.3));box-shadow:0 2px 8px rgba(0,0,0,.12);}
 .section-viewport.explore-showing-alt :is(.explore-canvas,.explore-player,.explore-tools,.explore-window,[data-explore-panel],[data-explore-content]){visibility:hidden !important;pointer-events:none !important;}
@@ -61,3 +65,6 @@ button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decorat
 .steps-code,.steps-source{margin:4px 0 0;font-size:12.5px;overflow-wrap:anywhere;}
 .steps-code-purpose{color:var(--dfaint);}
 @media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;grid-row:auto;}.steps-body{grid-column:2;grid-row:auto;}}
+/* While arranging a section in the Workbench, the switch is hidden so the arrangement keeps its geometry. */
+.section-arranging .section-show{display:none !important;}
+.has-document-navigation.explore-alt-active :is(.reader-zoom-controls,.reader-toolbar>.reader-button[aria-label="Fit"]){visibility:hidden;}

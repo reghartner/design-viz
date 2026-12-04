@@ -41,6 +41,7 @@
    | Sequence: dropped, note and empty rows                                 | 7    |
    | Copy as text copies the Markdown                                       | 8    |
    | Explore: floating switch, page replaces canvas, notes box, restore     | 9    |
+   | Explore: the reader's Zoom and Fit (top bar) hidden, back on Diagram   | 9    |
    | Workbench preview: spec unchanged, choice survives a rerender          | 10   |
    | claude.ai artifact read-only page                                      | 11   |
    | artifact History: an older version's steps; banner above the switch    | 12   |
@@ -302,11 +303,15 @@ test('9 Explore: the switch floats at the top-left of the canvas; Sequence and S
     return {scroll:[board.scrollLeft,board.scrollTop],zoom:board.style.getPropertyValue('--board-zoom-width'),windows:windows.map(w=>rect(box.querySelector(w)))};
   },windows);
   for(const w of windows)await expect(sec.locator(w)).toBeVisible();
+  // The reader's Zoom and Fit live in its top bar: explore.css:536 hides the section's .explore-tools there.
+  const zoomFit=[root.locator('.reader-zoom-controls'),root.locator('.reader-toolbar>.reader-button[aria-label="Fit"]')];
+  for(const control of zoomFit)await expect(control,'Zoom and Fit are shown in Explore Diagram').toBeVisible();
   const before=await camera();
   for(const view of ['Sequence','Steps']){
     await choose(sec,view);
     const alt=sec.locator('.explore-alt');await expect(alt).toBeVisible();
-    for(const hidden of ['.explore-canvas','.explore-player','.explore-tools',...windows])await expect(sec.locator(hidden).first(),view+' hides '+hidden).toBeHidden();
+    for(const hidden of ['.explore-canvas','.explore-player',...windows])await expect(sec.locator(hidden).first(),view+' hides '+hidden).toBeHidden();
+    for(const control of zoomFit)await expect(control,view+' hides Zoom and Fit').toBeHidden();
     await expect(showGroup(alt)).toBeVisible();await expect(float).toBeHidden();
     await expect(alt.locator('.section-alt-notes')).toContainText('The visitor gets a recording even when the upload must wait.');
     // Order from the top: switch, heading, notes box, the view.
@@ -317,7 +322,8 @@ test('9 Explore: the switch floats at the top-left of the canvas; Sequence and S
     await expect(alt.locator(view==='Sequence'?'.sequence-view':'.steps-view')).toBeVisible();
   }
   await choose(sec,'Diagram');
-  await expect(sec.locator('.explore-canvas')).toBeVisible();await expect(sec.locator('.explore-player')).toBeVisible();await expect(sec.locator('.explore-tools')).toBeVisible();
+  await expect(sec.locator('.explore-canvas')).toBeVisible();await expect(sec.locator('.explore-player')).toBeVisible();
+  for(const control of zoomFit)await expect(control).toBeVisible();
   await expect(float).toBeVisible();await expect(sec.locator('.explore-alt')).toBeHidden();
   expect(await camera()).toEqual(before);
 });

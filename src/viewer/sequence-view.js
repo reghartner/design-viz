@@ -289,6 +289,9 @@ function createSectionShowViews(box, opts){
     var on = mode !== 'diagram', ex = explore(), st = ex ? stage() : null;
     box.classList.toggle('section-showing-alt', on && !ex);
     if (shell) shell.classList.toggle('explore-showing-alt', on && ex);
+    /* The reader's Zoom and Fit (top bar) are hidden while Sequence/Steps cover the Explore stage. */
+    var nav = box.closest('.has-document-navigation');
+    if (nav) nav.classList.toggle('explore-alt-active', on && ex);
     if (ex && st){
       row.hidden = true; alt.hidden = true;
       if (on){
@@ -337,6 +340,7 @@ function createSectionShowViews(box, opts){
       if (shell) shell.removeEventListener('dv:explorechange', changed);
       row.remove(); alt.remove(); float.remove(); exploreAlt.remove();
       box.classList.remove('section-showing-alt'); if (shell) shell.classList.remove('explore-showing-alt');
+      var nav = box.closest('.has-document-navigation'); if (nav && mode !== 'diagram') nav.classList.remove('explore-alt-active');
     }
   };
 }

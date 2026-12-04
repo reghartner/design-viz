@@ -3534,6 +3534,8 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
   /* #1477 Show: Diagram | Sequence | Steps (src/viewer/sequence-view.js), for every diagram
      with steps. An ambient-only diagram has no stepper: leaving Diagram only parks its panels. */
   function addShowViews(sectionStepper){
+    /* A detail preview is an inline expansion inside another section's view: no switch of its own. */
+    if (options && options.detailPreview) return;
     result.showViews=createSectionShowViews(box,{diagram:d,heading:sec.heading || '',protos:protos,skin:skin,prefix:prefix,linkOptions:options,
       memory:sequenceViewMemory(options && options.showViewsHost,sectionReference),
       prose:prose,stepper:sectionStepper,panels:panelCtl,boardSize:result.boardSize,viewport:result.viewport,

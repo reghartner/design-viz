@@ -884,6 +884,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     if(memory.scroll)restoreScroll(memory.scroll);
     else if(memory.layout.camera)positionCamera(memory.layout.camera);
     else{board.scrollLeft=marginX;board.scrollTop=marginY;}
+    shell.dispatchEvent(new CustomEvent('dv:explorechange'));
   }
   function leave(holdNavigation){
     // Composition temporarily reparents the board through hidden grids. Keep
@@ -902,6 +903,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     stage.hidden=true;grid.hidden=false;board.hidden=canvasBoardHidden;board.classList.remove('explore-board','authored-diagram-hidden');player.removeAttribute('data-explore-layout');player.removeAttribute('data-step-text-position');['--explore-width','--explore-margin-x','--explore-margin-y','--explore-canvas-height','--explore-canvas-width'].forEach(function(k){board.style.removeProperty(k);});
     shell.classList.remove('viewport-explore','explore-text-sizing');syncTools();menu.hidden=false;focus.hidden=stack.hidden=true;standardPanels();
     if(!holdNavigation && boardSize && boardSize.resume)boardSize.resume();
+    shell.dispatchEvent(new CustomEvent('dv:explorechange'));
   }
   function fullscreenHost(){return shell.closest('.has-document-navigation') || shell;}
   function isFullscreen(){return document.fullscreenElement===fullscreenHost();}
@@ -1027,6 +1029,8 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     setWorkbenchFocus:function(value){if(workbenchFocus===!!value)return;workbenchFocus=!!value;paintBoardVisibility();paint();},
     setBoardHidden:function(hidden){canvasBoardHidden=hidden;paintBoardVisibility();},
     isExplore:function(){return active;},
+    /* #1477 The Show switch floats on the stage, and Sequence/Steps cover it, in Explore. */
+    stage:function(){return stage;},
     revealProse:function(){
       if(!active)return false;var w=windows.find(function(item){return item.prose;});
       if(!w || !available(w))return false;

@@ -1,0 +1,346 @@
+/* Sequence and Steps views of a section's steps (#1477). A per-section switch
+   "Show: Diagram | Sequence | Steps" replaces the section's whole view (diagram, step
+   controls, caption and panels; in Explore also the canvas, floating windows and Zoom/Fit)
+   with a static sequence diagram or a numbered steps list. Both are drawn from
+   sequenceModel (core/sequence.js) and never edit the document. The Show and path choices
+   are kept in memory only, per rendered view and section, so a Workbench preview rerender or
+   an artifact version change keeps them; nothing reaches the spec, the address bar or storage.
+
+   Reuses: nodeReferenceLinks / wireNodeReferences (node-links menu), kindColor /
+   protocolColorStyle / DASH_MAIN / DASH_RET and the comm-failure classes (edge style),
+   proseMarkup (step text), fallbackCopy (copy route, as the Text view). */
+
+var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
+var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram'], ['sequence', 'Sequence'], ['steps', 'Steps']];
+
+/* Choices for one section reference in one host view (the renderPage view). Keyed by
+   nothing the author edits, such as the title, so a Workbench preview rerender after any
+   edit keeps them. A path choice no longer in the diagram falls back to All paths. */
+function sequenceViewMemory(host, reference){
+  if (!host || !sequenceViewHosts) return {};
+  var memory = sequenceViewHosts.get(host);
+  if (!memory){ memory = Object.create(null); sequenceViewHosts.set(host, memory); }
+  return memory[reference] || (memory[reference] = {});
+}
+
+function sequenceSvg(tag, attrs, parent, text){
+  var el = document.createElementNS(SVGNS, tag);
+  Object.keys(attrs || {}).forEach(function(k){ if (attrs[k] != null) el.setAttribute(k, attrs[k]); });
+  if (text != null) el.textContent = text;
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+/* The static sequence diagram: one lifeline per column, one row per entry. */
+function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
+  var wrap = document.createElement('div'); wrap.className = 'sequence-view';
+  var colW = 176, numW = 46, headH = 58, pad = 16, base = skinBase(skin);
+  var index = Object.create(null); model.columns.forEach(function(c, i){ index[c.id] = i; });
+  var cx = function(id){ return numW + pad + index[id] * colW + colW / 2; };
+  var LOOP = 40, LOOP_LABEL = colW - LOOP - 24, CHAR = 6.4;
+  var width = numW + pad * 2 + Math.max(1, model.columns.length) * colW;
+  /* A self-connection's loop and label sit right of its lifeline: widen for the last column. */
+  var last = model.columns.length ? model.columns[model.columns.length - 1].id : null;
+  if (model.groups.some(function(g){ return g.steps.some(function(st){ return st.entries.some(function(e){ return e.from && e.from === e.to && e.from === last; }); }); }))
+    width += LOOP + LOOP_LABEL + 8 - colW / 2 + pad;
+  /* Text longer than its room is cut with an ellipsis; the full text stays in a <title>. */
+  function fit(text, px){
+    var max = Math.max(6, Math.floor(px / CHAR));
+    return text.length > max ? text.slice(0, max - 1) + '…' : text;
+  }
+  function label(parent, cls, text, px, attrs){
+    var shown = fit(text, px), t = sequenceSvg('text', Object.assign({'class':cls}, attrs), parent, shown);
+    if (shown !== text) sequenceSvg('title', {}, parent, text);
+    return t;
+  }
+  var svg = sequenceSvg('svg', {'class':'sequence-svg', role:'img', 'aria-label':'Sequence diagram'});
+  var rows = sequenceSvg('g', {'class':'seq-rows'});
+  var y = headH + 18, multi = model.groups.length > 1;
+  function kindOf(entry){ return entry.edgeKind && protos[entry.edgeKind] ? entry.edgeKind : 'int'; }
+  /* d: the arrow's path; head: [tipX, tipY, direction] or null (a dropped arrow has none). */
+  function arrow(g, entry, d, head){
+    var k = kindOf(entry), col = kindColor(protos, k, base), style = protocolColorStyle(protos, k);
+    sequenceSvg('path', {'class':'seq-arrow dv-protocol-stroke', d:d, stroke:col, style:style,
+      'stroke-width':'2', 'stroke-dasharray':entry.ret ? DASH_RET : DASH_MAIN, 'stroke-linecap':'round', 'stroke-linejoin':'round', fill:'none'}, g);
+    if (head){
+      var tx = head[0], ty = head[1], dir = head[2];
+      sequenceSvg('path', {'class':'seq-head dv-protocol-fill', fill:col, style:style,
+        d:'M' + (tx - dir * 10) + ' ' + (ty - 4.5) + 'L' + tx + ' ' + ty + 'L' + (tx - dir * 10) + ' ' + (ty + 4.5) + 'Z'}, g);
+    }
+  }
+  function failure(g, mode, entry, d, at){
+    var group = sequenceSvg('g', {'class':'comm-failure comm-' + mode, role:'img',
+      'aria-label':(mode === 'blocked' ? 'Not sent: ' : 'Dropped in transit: ') + entry.fromTitle + ' → ' + entry.toTitle}, g);
+    sequenceSvg('path', {'class':'comm-segment ' + (mode === 'blocked' ? 'comm-before' : 'comm-after'), d:d}, group);
+    var mark = sequenceSvg('g', {'class':'comm-break', transform:'translate(' + at[0] + ' ' + at[1] + ')'}, group);
+    if (mode === 'blocked'){ sequenceSvg('circle', {r:8}, mark); sequenceSvg('path', {d:'M-5 0H5'}, mark); }
+    else sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
+  }
+  model.groups.forEach(function(group){
+    if (multi){
+      var title = sequenceSvg('g', {'class':'seq-group', 'data-seq-group':group.pathId}, rows);
+      sequenceSvg('line', {'class':'seq-group-rule', x1:8, x2:width - 8, y1:y + 6, y2:y + 6}, title);
+      var t = sequenceSvg('text', {'class':'seq-group-title', x:12, y:y}, title, group.label);
+      t.setAttribute('fill', group.color || 'currentColor');
+      y += 30;
+    }
+    group.steps.forEach(function(step){
+      step.entries.forEach(function(entry, i){
+        var g = sequenceSvg('g', {'class':'seq-entry', 'data-seq-path':group.pathId, 'data-seq-number':String(step.number),
+          'data-seq-step':String(step.sourceIndex), 'data-seq-type':entry.type, 'data-seq-key':entry.key}, rows);
+        var rowY = y + 22;
+        sequenceSvg('text', {'class':'seq-number' + (i ? ' seq-number-repeat' : ''), x:numW - 8, y:rowY + 4, 'text-anchor':'end'}, g, String(step.number));
+        if ((entry.type === 'message' || entry.type === 'blocked') && entry.from === entry.to){
+          /* A self-connection: a loop that leaves the lifeline to the right, goes down and
+             returns to it, the label right of the loop. */
+          var lx = cx(entry.from), back = rowY + 18, loop = 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + lx;
+          label(g, 'seq-label', entry.arrowLabel, LOOP_LABEL, {x:lx + LOOP + 8, y:rowY + 13, 'text-anchor':'start'});
+          if (entry.type === 'blocked') failure(g, 'blocked', entry, loop, [lx + 14, rowY]);
+          else if (entry.failure === 'dropped'){
+            var mid = rowY + 9;
+            arrow(g, entry, 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + mid, null);
+            failure(g, 'dropped', entry, 'M' + (lx + LOOP) + ' ' + mid + 'V' + back + 'H' + lx, [lx + LOOP, mid]);
+          } else arrow(g, entry, 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + (lx + 9), [lx, back, -1]);
+          y += 56;
+        } else if (entry.type === 'message' || entry.type === 'blocked'){
+          var x1 = cx(entry.from), x2 = cx(entry.to), dir = x2 >= x1 ? 1 : -1, line = 'M' + x1 + ' ' + rowY + 'H' + x2;
+          label(g, 'seq-label', entry.arrowLabel, Math.abs(x2 - x1) - 8, {x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'});
+          if (entry.type === 'blocked') failure(g, 'blocked', entry, line, [x1 + dir * 14, rowY]);
+          else if (entry.failure === 'dropped'){
+            var breakX = x1 + (x2 - x1) * .6;
+            arrow(g, entry, 'M' + x1 + ' ' + rowY + 'H' + breakX, null);
+            failure(g, 'dropped', entry, 'M' + breakX + ' ' + rowY + 'H' + x2, [breakX, rowY]);
+          } else arrow(g, entry, 'M' + x1 + ' ' + rowY + 'H' + (x2 - dir * 9), [x2, rowY, dir]);
+          y += 46;
+        } else if (entry.type === 'note'){
+          var xs = entry.nodes.map(cx), left = Math.min.apply(null, xs) - colW * .46, right = Math.max.apply(null, xs) + colW * .46;
+          sequenceSvg('rect', {'class':'seq-note', x:left, y:rowY - 13, width:right - left, height:24, rx:5}, g);
+          label(g, 'seq-note-text', 'Note on ' + entry.nodeTitles.join(', '), right - left - 12, {x:(left + right) / 2, y:rowY + 4, 'text-anchor':'middle'});
+          y += 40;
+        } else {
+          sequenceSvg('rect', {'class':'seq-empty', x:numW + 4, y:rowY - 13, width:width - numW - 12, height:24, rx:5}, g);
+          sequenceSvg('text', {'class':'seq-empty-text', x:(numW + width) / 2, y:rowY + 4, 'text-anchor':'middle'}, g, 'No connection or node');
+          y += 40;
+        }
+      });
+    });
+    y += 8;
+  });
+  var height = y + 12;
+  var lanes = sequenceSvg('g', {'class':'seq-lifelines', 'aria-hidden':'true'}, svg);
+  var heads = sequenceSvg('g', {'class':'seq-columns'}, svg);
+  model.columns.forEach(function(c){
+    var x = cx(c.id);
+    sequenceSvg('line', {'class':'seq-lifeline', x1:x, x2:x, y1:headH, y2:height - 6}, lanes);
+    var head = sequenceSvg('g', {'class':'seq-column', 'data-seq-node':c.id}, heads);
+    sequenceSvg('rect', {'class':'seq-column-box', x:x - colW / 2 + 8, y:10, width:colW - 16, height:headH - 18, rx:8}, head);
+    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + 4, 'text-anchor':'middle'});
+    if (nodeReferenceLinks(diagram, c.id, linkOptions).length){
+      var trigger = sequenceSvg('g', {'class':'nlink nrefs-trigger', role:'button', tabindex:'0', 'aria-haspopup':'dialog',
+        'aria-expanded':'false', 'data-dv-node-id':c.id, 'aria-label':'Links for ' + c.title}, head);
+      sequenceSvg('title', {}, trigger, 'Links for ' + c.title);
+      sequenceSvg('rect', {'class':'seq-trigger-hit', x:x + colW / 2 - 30, y:12, width:20, height:16, rx:4}, trigger);
+      sequenceSvg('text', {x:x + colW / 2 - 20, y:24, 'text-anchor':'middle'}, trigger, '⋯');
+    }
+  });
+  svg.appendChild(rows);
+  svg.setAttribute('width', width); svg.setAttribute('height', height); svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  wrap.appendChild(svg);
+  return wrap;
+}
+
+/* The numbered steps list, with "Copy as text". */
+function createStepsList(model, diagram, protos, skin, linkOptions){
+  var base = skinBase(skin), win = window;
+  function el(tag, cls, text, parent){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+  var wrap = el('div', 'steps-view');
+  var bar = el('div', 'steps-toolbar', null, wrap);
+  var copy = el('button', 'mbtn steps-copy', 'Copy as text', bar); copy.type = 'button';
+  var status = el('span', 'steps-copy-status', '', bar); status.setAttribute('role', 'status');
+  var linked = Object.create(null);
+  function nodeName(id, title, parent){
+    if (linked[id] === undefined) linked[id] = nodeReferenceLinks(diagram, id, linkOptions).length > 0;
+    if (!linked[id]) return el('span', 'steps-node', title, parent);
+    var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button';
+    b.setAttribute('data-dv-node-id', id); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+    b.title = 'Links for ' + title;
+    return b;
+  }
+  model.groups.forEach(function(group){
+    var sec = el('section', 'steps-group', null, wrap); sec.setAttribute('data-seq-path', group.pathId);
+    if (model.groups.length > 1){ var h = el('h4', 'steps-group-title', group.label, sec); h.style.borderColor = group.color || ''; }
+    var ol = el('ol', 'steps-list', null, sec);
+    group.steps.forEach(function(step){
+      var li = el('li', 'steps-step', null, ol);
+      li.setAttribute('data-seq-number', String(step.number)); li.setAttribute('data-seq-step', String(step.sourceIndex));
+      /* DOM order is the reading order: number, connections, time, then text, code refs and
+         source. The grid places the time in the right-hand column of the first row. */
+      el('span', 'steps-number', String(step.number), li);
+      var main = el('div', 'steps-connections', null, li);
+      if (step.time) el('div', 'steps-time', sequenceTimeText(step.time), li);
+      var body = el('div', 'steps-body', null, li);
+      step.entries.forEach(function(entry){
+        var line = el('div', 'steps-connection', null, main);
+        if (entry.type === 'note'){
+          line.appendChild(document.createTextNode('Note on '));
+          entry.nodes.forEach(function(id, i){ if (i) line.appendChild(document.createTextNode(', ')); nodeName(id, entry.nodeTitles[i], line); });
+          return;
+        }
+        if (entry.type === 'empty'){ line.textContent = 'No connection or node'; return; }
+        nodeName(entry.from, entry.fromTitle, line);
+        line.appendChild(document.createTextNode(' → '));
+        nodeName(entry.to, entry.toTitle, line);
+        if (entry.label) line.appendChild(document.createTextNode(': ' + entry.label));
+        sequenceEntryTags(entry, protos).forEach(function(tag, i){
+          line.appendChild(document.createTextNode(' '));
+          var span = el('span', 'steps-tag' + (i ? '' : ' steps-tag-protocol'), tag, line);
+          if (!i){ var k = entry.edgeKind && protos[entry.edgeKind] ? entry.edgeKind : 'int'; span.style.color = kindColor(protos, k, base); }
+          else if (entry.failure === 'dropped' && tag.indexOf('dropped') === 0 || entry.type === 'blocked' && tag.indexOf('blocked') === 0) span.classList.add('steps-tag-failure');
+        });
+      });
+      if (step.text){ var text = el('div', 'steps-text', null, body); text.innerHTML = proseMarkup(step.text); }
+      if (step.codeRefs.length){
+        var code = el('div', 'steps-code', null, body);
+        step.codeRefs.forEach(function(ref){
+          var row = el('div', 'steps-code-ref', null, code), label = 'Code · ' + sequenceCodeRefText(ref);
+          if (ref.url){ var a = el('a', null, label + ' ↗', row); a.href = ref.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          else el('span', 'steps-code-plain', label, row);
+          if (ref.purpose) el('span', 'steps-code-purpose', ' — ' + ref.purpose, row);
+        });
+      }
+      if (step.link){
+        var source = el('div', 'steps-source', null, body);
+        if (step.link.url){ var s = el('a', null, 'source ↗', source); s.href = step.link.url; s.target = '_blank'; s.rel = 'noopener noreferrer'; }
+        else el('span', 'steps-source-plain', 'Source: ' + step.link.text, source);
+      }
+      if (!body.childNodes.length) body.remove();
+    });
+  });
+  var gen = 0;
+  copy.addEventListener('click', function(){
+    var text = sequenceStepsMarkdown(model, protos), mine = ++gen;
+    function done(){ if (mine === gen) status.textContent = 'Copied as Markdown.'; }
+    function fallback(){ if (mine !== gen) return; if (fallbackCopy(win, text, copy)) done(); else status.textContent = 'Copy failed. Select the text shown and copy it.'; }
+    try {
+      if (win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    } catch (ex){ fallback(); }
+  });
+  return wrap;
+}
+
+/* The per-section switch and the two views. opts: {diagram, heading, protos, skin, prefix,
+   linkOptions, memory, prose, stepper, panels, boardSize, viewport, sectionVisible}. */
+function createSectionShowViews(box, opts){
+  var d = opts.diagram, memory = opts.memory || {}, destroyed = false;
+  var paths = diagramPathList(d), mode = 'diagram', pathId = null, wiring = null;
+  if (SEQUENCE_VIEW_CHOICES.some(function(c){ return c[0] === memory.mode; })) mode = memory.mode;
+  if (memory.pathId && paths.some(function(p){ return p.id === memory.pathId; })) pathId = memory.pathId;
+  function el(tag, cls, text, parent){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+  var group = el('div', 'section-show-group'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Show');
+  el('span', 'section-show-caption', 'Show', group);
+  var buttons = {};
+  SEQUENCE_VIEW_CHOICES.forEach(function(choice){
+    var b = el('button', 'mbtn', choice[1], group); b.type = 'button'; buttons[choice[0]] = b;
+    b.addEventListener('click', function(){ setMode(choice[0]); });
+  });
+  var row = el('div', 'section-show');row.appendChild(group);
+  var alt = el('div', 'section-alt'); alt.hidden = true;
+  var body = el('div', 'section-alt-body', null, alt);
+  var pathGroup = null, pathButtons = {};
+  if (paths.length > 1){
+    pathGroup = el('div', 'section-paths', null, body); pathGroup.setAttribute('role', 'group'); pathGroup.setAttribute('aria-label', 'Paths');
+    el('span', 'section-show-caption', 'Paths', pathGroup);
+    [{id:null, label:'All paths'}].concat(paths).forEach(function(p){
+      var b = el('button', 'mbtn', p.label, pathGroup); b.type = 'button'; pathButtons[p.id == null ? '' : p.id] = b;
+      b.addEventListener('click', function(){ pathId = p.id; remember(); paintPaths(); render(); });
+    });
+  }
+  var viewHost = el('div', 'section-alt-view', null, body);
+  var shell = box.querySelector('.section-viewport');
+  if (shell && shell.parentNode){ shell.parentNode.insertBefore(row, shell); shell.parentNode.insertBefore(alt, shell); }
+  else { box.appendChild(row); box.appendChild(alt); }
+  var float = el('div', 'section-show-float');
+  var exploreAlt = el('div', 'explore-alt'); exploreAlt.hidden = true;
+  var exploreSwitch = el('div', 'explore-alt-switch', null, exploreAlt);
+  el('h3', 'section-alt-heading', opts.heading || '', exploreAlt);
+  var notes = el('div', 'section-alt-notes', null, exploreAlt);
+  function explore(){ return !!(opts.viewport && opts.viewport.isExplore && opts.viewport.isExplore()); }
+  function stage(){ return opts.viewport && opts.viewport.stage ? opts.viewport.stage() : null; }
+  function remember(){ memory.mode = mode; memory.pathId = pathId; }
+  function paintPaths(){ Object.keys(pathButtons).forEach(function(id){ pathButtons[id].setAttribute('aria-pressed', String((pathId || '') === id)); }); }
+  function paintButtons(){ SEQUENCE_VIEW_CHOICES.forEach(function(c){ buttons[c[0]].setAttribute('aria-pressed', String(mode === c[0])); }); }
+  function render(){
+    if (wiring){ wiring.destroy(); wiring = null; }
+    viewHost.replaceChildren();
+    if (mode === 'diagram') return;
+    var model = sequenceModel(d, {pathId:pathId});
+    var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions)
+      : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions);
+    viewHost.appendChild(view);
+    wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
+  }
+  /* Where the switch and the views sit: Standard (a row under the section text, the views
+     in place of the section viewport) or Explore (a card on the stage, the views on a page
+     covering the stage). Explore content is hidden with visibility, so its camera, windows
+     and scroll positions are kept exactly. */
+  function place(){
+    if (destroyed) return;
+    var on = mode !== 'diagram', ex = explore(), st = ex ? stage() : null;
+    box.classList.toggle('section-showing-alt', on && !ex);
+    if (shell) shell.classList.toggle('explore-showing-alt', on && ex);
+    /* The reader's Zoom and Fit (top bar) are hidden while Sequence/Steps cover the Explore stage. */
+    var nav = box.closest('.has-document-navigation');
+    if (nav) nav.classList.toggle('explore-alt-active', on && ex);
+    if (ex && st){
+      row.hidden = true; alt.hidden = true;
+      if (on){
+        exploreSwitch.appendChild(group); exploreAlt.appendChild(body); float.remove();
+        notes.replaceChildren(); var prose = opts.prose && opts.prose.proseEl;
+        if (prose){ var copy = prose.cloneNode(true); copy.removeAttribute('id'); copy.hidden = false; Array.prototype.forEach.call(copy.querySelectorAll('[id]'), function(n){ n.removeAttribute('id'); }); notes.appendChild(copy); }
+        notes.hidden = !prose;
+        if (exploreAlt.parentNode !== st) st.appendChild(exploreAlt);
+        exploreAlt.hidden = false;
+      } else {
+        float.appendChild(group); if (float.parentNode !== st) st.appendChild(float);
+        exploreAlt.hidden = true; alt.appendChild(body);
+      }
+    } else {
+      row.hidden = false; row.appendChild(group); alt.appendChild(body); float.remove(); exploreAlt.remove(); exploreAlt.hidden = true;
+      alt.hidden = !on;
+    }
+  }
+  function leaveDiagram(){
+    if (opts.stepper){ opts.stepper.pause(); opts.stepper.onHide(); }
+    if (opts.panels) opts.panels.setActive(false);
+    if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend();
+  }
+  function enterDiagram(){
+    if (!explore() && opts.boardSize && opts.boardSize.resume) opts.boardSize.resume();
+    var visible = !opts.sectionVisible || opts.sectionVisible();
+    if (visible && opts.stepper) opts.stepper.onShow();
+    if (visible && opts.panels) opts.panels.setActive(true);
+  }
+  function setMode(next){
+    if (destroyed || next === mode) return;
+    var was = mode; mode = next; remember();
+    if (was === 'diagram') leaveDiagram();
+    paintButtons(); place(); render();
+    if (next === 'diagram') enterDiagram();
+  }
+  function changed(){ place(); }
+  if (shell) shell.addEventListener('dv:explorechange', changed);
+  paintButtons(); paintPaths(); place();
+  if (mode !== 'diagram'){ leaveDiagram(); render(); }
+  return {
+    active:function(){ return mode !== 'diagram'; },
+    mode:function(){ return mode; },
+    destroy:function(){
+      destroyed = true; if (wiring) wiring.destroy();
+      if (shell) shell.removeEventListener('dv:explorechange', changed);
+      row.remove(); alt.remove(); float.remove(); exploreAlt.remove();
+      box.classList.remove('section-showing-alt'); if (shell) shell.classList.remove('explore-showing-alt');
+      var nav = box.closest('.has-document-navigation'); if (nav && mode !== 'diagram') nav.classList.remove('explore-alt-active');
+    }
+  };
+}

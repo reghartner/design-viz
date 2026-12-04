@@ -1,0 +1,68 @@
+/* #1477 Sequence and Steps views (src/viewer/sequence-view.js). Desktop reading; at phone
+   width the views only scroll sideways. */
+.section-show,.section-paths,.section-show-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.section-show{margin:4px 0 10px;}
+.section-show[hidden],.section-alt[hidden],.explore-alt[hidden]{display:none !important;}
+.section-show-caption{font:600 11px 'IBM Plex Mono',monospace;color:var(--dfaint);margin-right:2px;}
+.section-paths{margin:0 0 12px;}
+/* Standard: the views replace the whole section viewport (diagram, step bar, caption, panels). */
+.doc-sec.section-showing-alt .section-viewport:not(.viewport-explore){display:none !important;}
+.section-alt{margin:0 0 8px;color:var(--dtext);}
+.section-alt-view{min-width:0;}
+/* Explore: the switch floats at the stage's top-left; Sequence/Steps cover the stage. The
+   canvas, windows, player and Zoom/Fit stay laid out (visibility only) so the camera is kept. */
+/* The card passes pointer input through to the canvas except on its buttons, so a click, drag
+   or marquee that starts beside the buttons still reaches the diagram and windows below. */
+.section-show-float{pointer-events:none;}
+.section-show-float .mbtn{pointer-events:auto;}
+.section-show-float{position:absolute;left:14px;top:12px;z-index:46;padding:6px 10px;border-radius:12px;
+  background:var(--explore-bg,var(--dbg,#fff));border:1px solid var(--explore-border,rgba(127,127,127,.3));box-shadow:0 2px 8px rgba(0,0,0,.12);}
+.section-viewport.explore-showing-alt :is(.explore-canvas,.explore-player,.explore-tools,.explore-window,[data-explore-panel],[data-explore-content]){visibility:hidden !important;pointer-events:none !important;}
+.explore-alt{position:absolute;inset:0;z-index:47;overflow:auto;padding:14px 18px 24px;box-sizing:border-box;
+  background:var(--explore-bg,var(--dbg,#fff));color:var(--dtext);}
+.explore-alt-switch{margin:0 0 10px;}
+.section-alt-heading{font:600 18px 'Sora',sans-serif;color:var(--dink);margin:0 0 8px;}
+.section-alt-notes{border:1px solid var(--explore-border,rgba(127,127,127,.3));border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:14px;}
+.section-alt-notes[hidden]{display:none;}
+.section-alt-notes .sec-prose{display:block !important;margin:0;}
+/* Sequence diagram */
+.sequence-view{overflow:auto;max-width:100%;}
+.sequence-svg{display:block;font:500 12px 'IBM Plex Sans',sans-serif;}
+.seq-lifeline{stroke:var(--dfaint,#7e93b8);stroke-width:1;stroke-dasharray:3 5;opacity:.6;}
+.seq-column-box{fill:var(--dbg,transparent);stroke:var(--dfaint,#7e93b8);stroke-opacity:.5;}
+.seq-column-title{fill:var(--dink,currentColor);font-weight:600;font-size:12.5px;}
+.seq-column .nrefs-trigger{cursor:pointer;}
+.seq-column .nrefs-trigger text{fill:var(--dtext,currentColor);font-size:14px;}
+.seq-trigger-hit{fill:transparent;}
+.seq-column .nrefs-trigger:focus-visible .seq-trigger-hit{stroke:var(--acc,#38bdf8);stroke-width:2;}
+.seq-group-rule{stroke:var(--dfaint,#7e93b8);stroke-opacity:.45;}
+.seq-group-title{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.04em;}
+.seq-number{fill:var(--dfaint,currentColor);font:600 11px 'IBM Plex Mono',monospace;}
+.seq-number-repeat{opacity:.45;}
+.seq-label{fill:var(--dtext,currentColor);font-size:11.5px;}
+.seq-note,.seq-empty{fill:color-mix(in srgb,var(--acc,#38bdf8) 10%,transparent);stroke:var(--dfaint,#7e93b8);stroke-opacity:.5;}
+.seq-empty{stroke-dasharray:4 4;}
+.seq-note-text,.seq-empty-text{fill:var(--dtext,currentColor);font-size:11.5px;}
+/* Steps list */
+.steps-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;}
+.steps-copy-status{font-size:12px;color:var(--dfaint);}
+.steps-group{margin:0 0 16px;}
+.steps-group-title{font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.04em;margin:0 0 8px;padding-left:8px;border-left:3px solid var(--acc,#38bdf8);color:var(--dink);}
+.steps-list{list-style:none;margin:0;padding:0;}
+.steps-step{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--dfaint,#7e93b8) 25%,transparent);font-size:13.5px;color:var(--dtext);}
+.steps-number{grid-column:1;grid-row:1 / span 2;font:600 12px 'IBM Plex Mono',monospace;color:var(--dfaint);padding-top:2px;}
+.steps-connections{grid-column:2;grid-row:1;min-width:0;}
+.steps-time{grid-column:3;grid-row:1;font:500 11.5px 'IBM Plex Mono',monospace;color:var(--dfaint);white-space:nowrap;padding-top:2px;}
+.steps-body{grid-column:2 / 4;grid-row:2;min-width:0;}
+.steps-connection{font-weight:600;color:var(--dink);overflow-wrap:anywhere;}
+.steps-node{font:inherit;color:inherit;}
+button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;}
+.steps-tag{display:inline-block;font:600 10.5px 'IBM Plex Mono',monospace;border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-left:2px;color:var(--dfaint);}
+.steps-tag-failure{color:var(--comm-color,#fb923c);--comm-color:#fb923c;}
+.sk-daylight .steps-tag-failure,.sk-editorial .steps-tag-failure,.sk-pastel .steps-tag-failure{--comm-color:#a44205;}
+.steps-text{margin:4px 0 0;}
+.steps-text p{margin:0 0 4px;}
+.steps-code,.steps-source{margin:4px 0 0;font-size:12.5px;overflow-wrap:anywhere;}
+.steps-code-purpose{color:var(--dfaint);}
+@media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;grid-row:auto;}.steps-body{grid-column:2;grid-row:auto;}}
+.has-document-navigation.explore-alt-active :is(.reader-zoom-controls,.reader-toolbar>.reader-button[aria-label="Fit"]){visibility:hidden;}

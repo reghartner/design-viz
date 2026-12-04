@@ -3412,6 +3412,8 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
                 contractCard:box.querySelector('.ctcard'),
                 contractRows:Array.prototype.slice.call(box.querySelectorAll('.ctrow'))};
   var sectionVisible = options && options.deferPanels ? null : true;
+  /* #1477 While Sequence or Steps replaces the view, the diagram stays paused and its panels inactive. */
+  function showingAlt(){ return !!(result.showViews && result.showViews.active()); }
   result.setVisible = function (visible, activatePanels) {
     var wasVisible = sectionVisible;
     sectionVisible = visible;
@@ -3423,9 +3425,9 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
         var settle = function(){result.stepper.pause();result.stepper.onHide();};
         if (panelCtl) panelCtl.setActive(false, settle);
         else settle();
-      } else if (wasVisible === false) result.stepper.onShow();
+      } else if (wasVisible === false && !showingAlt()) result.stepper.onShow();
     }
-    if (panelCtl) panelCtl.setActive(visible && activatePanels !== false);
+    if (panelCtl) panelCtl.setActive(visible && activatePanels !== false && !showingAlt());
   };
   if (!sec.diagram) return result;
 
@@ -3472,7 +3474,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
   var bwrap = document.createElement('div');
   bwrap.className = 'boardcanvas';
   var standardViewport=null,staticWireContracts=null;
-  result.destroy=function(){if(result.follow)result.follow.destroy();if(staticWireContracts)staticWireContracts.destroy();if(standardViewport)standardViewport.destroy();if(panelCtl)panelCtl.destroy();destroyBoardLinks(bwrap);};
+  result.destroy=function(){if(result.showViews)result.showViews.destroy();if(result.follow)result.follow.destroy();if(staticWireContracts)staticWireContracts.destroy();if(standardViewport)standardViewport.destroy();if(panelCtl)panelCtl.destroy();destroyBoardLinks(bwrap);};
   boardDiv.appendChild(lg); boardDiv.appendChild(bwrap);
   boardLayout.diagramHost.appendChild(boardDiv);
 
@@ -3529,6 +3531,16 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
       btnDelta.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  /* #1477 Show: Diagram | Sequence | Steps (src/viewer/sequence-view.js), for every diagram
+     with steps. An ambient-only diagram has no stepper: leaving Diagram only parks its panels. */
+  function addShowViews(sectionStepper){
+    /* A detail preview is an inline expansion inside another section's view: no switch of its own. */
+    if (options && options.detailPreview) return;
+    result.showViews=createSectionShowViews(box,{diagram:d,heading:sec.heading || '',protos:protos,skin:skin,prefix:prefix,linkOptions:options,
+      memory:sequenceViewMemory(options && options.showViewsHost,sectionReference),
+      prose:prose,stepper:sectionStepper,panels:panelCtl,boardSize:result.boardSize,viewport:result.viewport,
+      sectionVisible:function(){return sectionVisible!==false;}});
+  }
   if (!hasSteps || view === 'ambient-only'){
     if (btnDelta){
       var deltaTog = document.createElement('span'); deltaTog.className = 'mtoggle';
@@ -3536,6 +3548,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
     }
     addComposition();
     staticWireContracts=wireStepContracts(box,board,edgeJsonContracts(activeDiagram),prefix,0);
+    if (hasSteps) addShowViews(null);
     return result;
   }
 
@@ -3640,6 +3653,7 @@ function buildSection(container, sec, gi, sectionReference, protos, skin, lanes,
   result.modeRail=modeRail;
   addComposition();
   result.follow=createActiveFollow(box,boardDiv,tog,stepper,function(){return result.viewport && result.viewport.isExplore()?result.viewport:result.boardSize;},d.followActive);
+  addShowViews(stepper);
   return result;
 }
 
@@ -3772,7 +3786,9 @@ function renderPage(view, page, skin, backlinks, options){
           });
           if (primary && primary.number === number) changed({kind:'diagram', section:number});
         }
-      }, function(){ if (ctl.onChange) ctl.onChange(); }, Object.assign({},options,{deferPanels:deferredPanelSections.has(number)}));
+      }, function(){ if (ctl.onChange) ctl.onChange(); }, Object.assign({},options,{deferPanels:deferredPanelSections.has(number),
+        /* #1477 Show and path choices are remembered per rendered view and section. */
+        showViewsHost:view}));
     var rec = {number:number, reference:reference, aliases:record.aliases, hasDiagram:!!sec.diagram, detailOnly:!!sec.detailOnly, tabBlock:record.tabBlock, tab:record.tab,
                sectionEl:built.sectionEl, stepper:built.stepper, boardSize:built.boardSize, follow:built.follow, prose:built.prose,
                presentation:built.presentation, viewport:built.viewport, panels:built.panels, setVisible:built.setVisible,

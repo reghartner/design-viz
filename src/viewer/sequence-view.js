@@ -37,18 +37,44 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
   var colW = 176, numW = 46, headH = 58, pad = 16, base = skinBase(skin);
   var index = Object.create(null); model.columns.forEach(function(c, i){ index[c.id] = i; });
   var cx = function(id){ return numW + pad + index[id] * colW + colW / 2; };
+  var LOOP = 40, LOOP_LABEL = colW - LOOP - 24, CHAR = 6.4;
   var width = numW + pad * 2 + Math.max(1, model.columns.length) * colW;
+  /* A self-connection's loop and label sit right of its lifeline: widen for the last column. */
+  var last = model.columns.length ? model.columns[model.columns.length - 1].id : null;
+  if (model.groups.some(function(g){ return g.steps.some(function(st){ return st.entries.some(function(e){ return e.from && e.from === e.to && e.from === last; }); }); }))
+    width += LOOP + LOOP_LABEL + 8 - colW / 2 + pad;
+  /* Text longer than its room is cut with an ellipsis; the full text stays in a <title>. */
+  function fit(text, px){
+    var max = Math.max(6, Math.floor(px / CHAR));
+    return text.length > max ? text.slice(0, max - 1) + '…' : text;
+  }
+  function label(parent, cls, text, px, attrs){
+    var shown = fit(text, px), t = sequenceSvg('text', Object.assign({'class':cls}, attrs), parent, shown);
+    if (shown !== text) sequenceSvg('title', {}, parent, text);
+    return t;
+  }
   var svg = sequenceSvg('svg', {'class':'sequence-svg', role:'img', 'aria-label':'Sequence diagram'});
   var rows = sequenceSvg('g', {'class':'seq-rows'});
   var y = headH + 18, multi = model.groups.length > 1;
   function kindOf(entry){ return entry.edgeKind && protos[entry.edgeKind] ? entry.edgeKind : 'int'; }
-  function arrow(g, entry, x1, x2, rowY, toX){
-    var k = kindOf(entry), col = kindColor(protos, k, base), style = protocolColorStyle(protos, k), dir = x2 >= x1 ? 1 : -1;
-    var end = toX == null ? x2 - dir * 9 : toX;
-    sequenceSvg('path', {'class':'seq-arrow dv-protocol-stroke', d:'M' + x1 + ' ' + rowY + 'H' + end, stroke:col, style:style,
-      'stroke-width':'2', 'stroke-dasharray':entry.ret ? DASH_RET : DASH_MAIN, 'stroke-linecap':'round', fill:'none'}, g);
-    if (toX == null) sequenceSvg('path', {'class':'seq-head dv-protocol-fill', fill:col, style:style,
-      d:'M' + (x2 - dir * 10) + ' ' + (rowY - 4.5) + 'L' + x2 + ' ' + rowY + 'L' + (x2 - dir * 10) + ' ' + (rowY + 4.5) + 'Z'}, g);
+  /* d: the arrow's path; head: [tipX, tipY, direction] or null (a dropped arrow has none). */
+  function arrow(g, entry, d, head){
+    var k = kindOf(entry), col = kindColor(protos, k, base), style = protocolColorStyle(protos, k);
+    sequenceSvg('path', {'class':'seq-arrow dv-protocol-stroke', d:d, stroke:col, style:style,
+      'stroke-width':'2', 'stroke-dasharray':entry.ret ? DASH_RET : DASH_MAIN, 'stroke-linecap':'round', 'stroke-linejoin':'round', fill:'none'}, g);
+    if (head){
+      var tx = head[0], ty = head[1], dir = head[2];
+      sequenceSvg('path', {'class':'seq-head dv-protocol-fill', fill:col, style:style,
+        d:'M' + (tx - dir * 10) + ' ' + (ty - 4.5) + 'L' + tx + ' ' + ty + 'L' + (tx - dir * 10) + ' ' + (ty + 4.5) + 'Z'}, g);
+    }
+  }
+  function failure(g, mode, entry, d, at){
+    var group = sequenceSvg('g', {'class':'comm-failure comm-' + mode, role:'img',
+      'aria-label':(mode === 'blocked' ? 'Not sent: ' : 'Dropped in transit: ') + entry.fromTitle + ' → ' + entry.toTitle}, g);
+    sequenceSvg('path', {'class':'comm-segment ' + (mode === 'blocked' ? 'comm-before' : 'comm-after'), d:d}, group);
+    var mark = sequenceSvg('g', {'class':'comm-break', transform:'translate(' + at[0] + ' ' + at[1] + ')'}, group);
+    if (mode === 'blocked'){ sequenceSvg('circle', {r:8}, mark); sequenceSvg('path', {d:'M-5 0H5'}, mark); }
+    else sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
   }
   model.groups.forEach(function(group){
     if (multi){
@@ -64,29 +90,32 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
           'data-seq-step':String(step.sourceIndex), 'data-seq-type':entry.type, 'data-seq-key':entry.key}, rows);
         var rowY = y + 22;
         sequenceSvg('text', {'class':'seq-number' + (i ? ' seq-number-repeat' : ''), x:numW - 8, y:rowY + 4, 'text-anchor':'end'}, g, String(step.number));
-        if (entry.type === 'message' || entry.type === 'blocked'){
-          var x1 = cx(entry.from), x2 = cx(entry.to), self = entry.from === entry.to;
-          if (self) x2 = x1 + colW * .42;
-          sequenceSvg('text', {'class':'seq-label', x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'}, g, entry.arrowLabel);
-          if (entry.type === 'blocked'){
-            var stopX = x1 + (x2 >= x1 ? 14 : -14);
-            var blocked = sequenceSvg('g', {'class':'comm-failure comm-blocked', role:'img', 'aria-label':'Not sent: ' + entry.fromTitle + ' → ' + entry.toTitle}, g);
-            sequenceSvg('path', {'class':'comm-segment comm-before', d:'M' + x1 + ' ' + rowY + 'H' + x2}, blocked);
-            var stop = sequenceSvg('g', {'class':'comm-break', transform:'translate(' + stopX + ' ' + rowY + ')'}, blocked);
-            sequenceSvg('circle', {r:8}, stop); sequenceSvg('path', {d:'M-5 0H5'}, stop);
-          } else if (entry.failure === 'dropped'){
+        if ((entry.type === 'message' || entry.type === 'blocked') && entry.from === entry.to){
+          /* A self-connection: a loop that leaves the lifeline to the right, goes down and
+             returns to it, the label right of the loop. */
+          var lx = cx(entry.from), back = rowY + 18, loop = 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + lx;
+          label(g, 'seq-label', entry.arrowLabel, LOOP_LABEL, {x:lx + LOOP + 8, y:rowY + 13, 'text-anchor':'start'});
+          if (entry.type === 'blocked') failure(g, 'blocked', entry, loop, [lx + 14, rowY]);
+          else if (entry.failure === 'dropped'){
+            var mid = rowY + 9;
+            arrow(g, entry, 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + mid, null);
+            failure(g, 'dropped', entry, 'M' + (lx + LOOP) + ' ' + mid + 'V' + back + 'H' + lx, [lx + LOOP, mid]);
+          } else arrow(g, entry, 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + (lx + 9), [lx, back, -1]);
+          y += 56;
+        } else if (entry.type === 'message' || entry.type === 'blocked'){
+          var x1 = cx(entry.from), x2 = cx(entry.to), dir = x2 >= x1 ? 1 : -1, line = 'M' + x1 + ' ' + rowY + 'H' + x2;
+          label(g, 'seq-label', entry.arrowLabel, Math.abs(x2 - x1) - 8, {x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'});
+          if (entry.type === 'blocked') failure(g, 'blocked', entry, line, [x1 + dir * 14, rowY]);
+          else if (entry.failure === 'dropped'){
             var breakX = x1 + (x2 - x1) * .6;
-            arrow(g, entry, x1, x2, rowY, breakX);
-            var dropped = sequenceSvg('g', {'class':'comm-failure comm-dropped', role:'img', 'aria-label':'Dropped in transit: ' + entry.fromTitle + ' → ' + entry.toTitle}, g);
-            sequenceSvg('path', {'class':'comm-segment comm-after', d:'M' + breakX + ' ' + rowY + 'H' + x2}, dropped);
-            var mark = sequenceSvg('g', {'class':'comm-break', transform:'translate(' + breakX + ' ' + rowY + ')'}, dropped);
-            sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
-          } else arrow(g, entry, x1, x2, rowY);
+            arrow(g, entry, 'M' + x1 + ' ' + rowY + 'H' + breakX, null);
+            failure(g, 'dropped', entry, 'M' + breakX + ' ' + rowY + 'H' + x2, [breakX, rowY]);
+          } else arrow(g, entry, 'M' + x1 + ' ' + rowY + 'H' + (x2 - dir * 9), [x2, rowY, dir]);
           y += 46;
         } else if (entry.type === 'note'){
-          var xs = entry.nodes.map(cx), left = Math.min.apply(null, xs) - colW * .36, right = Math.max.apply(null, xs) + colW * .36;
+          var xs = entry.nodes.map(cx), left = Math.min.apply(null, xs) - colW * .46, right = Math.max.apply(null, xs) + colW * .46;
           sequenceSvg('rect', {'class':'seq-note', x:left, y:rowY - 13, width:right - left, height:24, rx:5}, g);
-          sequenceSvg('text', {'class':'seq-note-text', x:(left + right) / 2, y:rowY + 4, 'text-anchor':'middle'}, g, 'Note on ' + entry.nodeTitles.join(', '));
+          label(g, 'seq-note-text', 'Note on ' + entry.nodeTitles.join(', '), right - left - 12, {x:(left + right) / 2, y:rowY + 4, 'text-anchor':'middle'});
           y += 40;
         } else {
           sequenceSvg('rect', {'class':'seq-empty', x:numW + 4, y:rowY - 13, width:width - numW - 12, height:24, rx:5}, g);
@@ -105,7 +134,7 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
     sequenceSvg('line', {'class':'seq-lifeline', x1:x, x2:x, y1:headH, y2:height - 6}, lanes);
     var head = sequenceSvg('g', {'class':'seq-column', 'data-seq-node':c.id}, heads);
     sequenceSvg('rect', {'class':'seq-column-box', x:x - colW / 2 + 8, y:10, width:colW - 16, height:headH - 18, rx:8}, head);
-    sequenceSvg('text', {'class':'seq-column-title', x:x, y:10 + (headH - 18) / 2 + 4, 'text-anchor':'middle'}, head, c.title);
+    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + 4, 'text-anchor':'middle'});
     if (nodeReferenceLinks(diagram, c.id, linkOptions).length){
       var trigger = sequenceSvg('g', {'class':'nlink nrefs-trigger', role:'button', tabindex:'0', 'aria-haspopup':'dialog',
         'aria-expanded':'false', 'data-dv-node-id':c.id, 'aria-label':'Links for ' + c.title}, head);

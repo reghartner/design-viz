@@ -9,8 +9,10 @@
    sequenceModel(diagram, {pathId}) -> {columns, groups}
      The views ignore named views: every path and step of the diagram is listed. pathId
      limits the model to that one path (the reader's path filter); null lists them all.
-     columns: [{id, title, icon}] nodes in order of first use in the shown steps.
-     groups:  [{pathId, label, color, steps}] one per shown path, in authored order.
+     columns: [{id, title, icon}] nodes in order of first use in the shown steps (all paths).
+     groups:  [{pathId, label, color, columns, steps}] one per shown path, in authored order.
+       columns: that path's own nodes, in order of first use in its steps (#1480): each path's
+               sequence diagram draws only these.
      steps:   [{sourceIndex, number, id, text, time, codeRefs, link, entries}]
        number: the step's position in that path, 1-based (a shared step is in each path).
        time:   null without story time, else {step: the authored step.time or null, label}.
@@ -96,15 +98,18 @@ function sequenceModel(d, options){
   var shown = pathId ? all.filter(function(path){ return path.id === pathId; }) : all;
   if (!shown.length) shown = all;
   var edges = sequenceEdges(d), columns = [], seen = Object.create(null);
-  function use(id){
-    if (typeof id !== 'string' || seen[id]) return;
-    seen[id] = true;
+  function column(id){
     var node = sequenceOwn(d.nodes, id) ? d.nodes[id] : {};
-    columns.push({id:id, title:sequenceNodeTitle(d, id), icon:node && typeof node.icon === 'string' && node.icon ? node.icon : null});
+    return {id:id, title:sequenceNodeTitle(d, id), icon:node && typeof node.icon === 'string' && node.icon ? node.icon : null};
   }
   var groups = shown.map(function(path){
-    var story = storyTimeSequence(diagramForPath(d, path.id));
-    return {pathId:path.id, label:path.label, color:path.color, steps:path.indices.map(function(index, i){
+    var story = storyTimeSequence(diagramForPath(d, path.id)), own = [], ownSeen = Object.create(null);
+    function use(id){
+      if (typeof id !== 'string') return;
+      if (!ownSeen[id]){ ownSeen[id] = true; own.push(column(id)); }
+      if (!seen[id]){ seen[id] = true; columns.push(column(id)); }
+    }
+    return {pathId:path.id, label:path.label, color:path.color, columns:own, steps:path.indices.map(function(index, i){
       var st = d.steps[index] || {}, entries = sequenceEntries(d, st, edges);
       entries.forEach(function(entry){ if (entry.from){ use(entry.from); use(entry.to); } else entry.nodes.forEach(use); });
       return {sourceIndex:index, number:i + 1, id:typeof st.id === 'string' ? st.id : null,

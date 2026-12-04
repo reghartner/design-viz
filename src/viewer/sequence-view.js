@@ -31,9 +31,31 @@ function sequenceSvg(tag, attrs, parent, text){
   return el;
 }
 
-/* The static sequence diagram: one lifeline per column, one row per entry. */
+/* The static sequence diagrams: one per shown path (#1480), each with only the nodes that
+   path uses as its columns, under the path's title when more than one path is shown. Each
+   SVG sits in its own .seq-scroll box, which scrolls sideways when the diagram is wider than
+   the view; the zoom (applySequenceZoom) sets its drawn size. */
 function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
   var wrap = document.createElement('div'); wrap.className = 'sequence-view';
+  var multi = model.groups.length > 1;
+  model.groups.forEach(function(group){
+    var box = document.createElement('div'); box.className = 'seq-diagram'; box.setAttribute('data-seq-path', group.pathId == null ? '' : group.pathId);
+    if (multi){
+      var title = document.createElement('div'); title.className = 'seq-group'; title.setAttribute('data-seq-group', group.pathId);
+      var text = document.createElement('span'); text.className = 'seq-group-title'; text.textContent = group.label;
+      if (group.color) text.style.color = group.color;
+      title.appendChild(text); box.appendChild(title);
+    }
+    var scroll = document.createElement('div'); scroll.className = 'seq-scroll';
+    scroll.appendChild(sequenceGroupSvg(group, diagram, protos, skin, linkOptions));
+    box.appendChild(scroll); wrap.appendChild(box);
+  });
+  return wrap;
+}
+
+/* One path's sequence diagram: one lifeline per column of that path, one row per entry. */
+function sequenceGroupSvg(group, diagram, protos, skin, linkOptions){
+  var model = {columns:group.columns || [], groups:[group]};
   var colW = 176, numW = 46, headH = 58, pad = 16, base = skinBase(skin);
   var index = Object.create(null); model.columns.forEach(function(c, i){ index[c.id] = i; });
   var cx = function(id){ return numW + pad + index[id] * colW + colW / 2; };
@@ -55,7 +77,7 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
   }
   var svg = sequenceSvg('svg', {'class':'sequence-svg', role:'img', 'aria-label':'Sequence diagram'});
   var rows = sequenceSvg('g', {'class':'seq-rows'});
-  var y = headH + 18, multi = model.groups.length > 1;
+  var y = headH + 18;
   function kindOf(entry){ return entry.edgeKind && protos[entry.edgeKind] ? entry.edgeKind : 'int'; }
   /* d: the arrow's path; head: [tipX, tipY, direction] or null (a dropped arrow has none). */
   function arrow(g, entry, d, head){
@@ -77,13 +99,6 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
     else sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
   }
   model.groups.forEach(function(group){
-    if (multi){
-      var title = sequenceSvg('g', {'class':'seq-group', 'data-seq-group':group.pathId}, rows);
-      sequenceSvg('line', {'class':'seq-group-rule', x1:8, x2:width - 8, y1:y + 6, y2:y + 6}, title);
-      var t = sequenceSvg('text', {'class':'seq-group-title', x:12, y:y}, title, group.label);
-      t.setAttribute('fill', group.color || 'currentColor');
-      y += 30;
-    }
     group.steps.forEach(function(step){
       step.entries.forEach(function(entry, i){
         var g = sequenceSvg('g', {'class':'seq-entry', 'data-seq-path':group.pathId, 'data-seq-number':String(step.number),
@@ -145,8 +160,29 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
   });
   svg.appendChild(rows);
   svg.setAttribute('width', width); svg.setAttribute('height', height); svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-  wrap.appendChild(svg);
-  return wrap;
+  return svg;
+}
+
+/* #1480 Zoom for the sequence diagrams of one view: one scale for all of them. zoom null is
+   Fit: the view's width over the widest diagram, kept between 50% and 100%. The size is set
+   in pixels on each SVG (its viewBox scales the drawing), never with CSS zoom. Returns the
+   scale used, or null while the view has no width (hidden). */
+var SEQUENCE_ZOOM_LEVELS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+function sequenceFitScale(room, widest){ return Math.min(1, Math.max(0.5, room / Math.max(1, widest))); }
+function applySequenceZoom(view, zoom){
+  var room = view ? view.clientWidth : 0;
+  if (!room) return null;
+  var svgs = Array.prototype.slice.call(view.querySelectorAll('svg.sequence-svg'));
+  var natural = function(svg){ return svg.viewBox && svg.viewBox.baseVal ? svg.viewBox.baseVal : {width:Number(svg.getAttribute('width')) || 0, height:Number(svg.getAttribute('height')) || 0}; };
+  var widest = svgs.reduce(function(max, svg){ return Math.max(max, natural(svg).width); }, 0);
+  var scale = typeof zoom === 'number' && zoom > 0 ? zoom : sequenceFitScale(room, widest);
+  svgs.forEach(function(svg){ var n = natural(svg); svg.style.width = (n.width * scale) + 'px'; svg.style.height = (n.height * scale) + 'px'; });
+  return scale;
+}
+function sequenceZoomStep(scale, direction){
+  var levels = direction > 0 ? SEQUENCE_ZOOM_LEVELS : SEQUENCE_ZOOM_LEVELS.slice().reverse();
+  for (var i = 0; i < levels.length; i++) if (direction > 0 ? levels[i] > scale + 0.001 : levels[i] < scale - 0.001) return levels[i];
+  return levels[levels.length - 1];
 }
 
 /* The numbered steps list, with "Copy as text". */
@@ -256,6 +292,20 @@ function createSectionShowViews(box, opts){
       b.addEventListener('click', function(){ pathId = p.id; remember(); paintPaths(); render(); });
     });
   }
+  /* #1480 Zoom: Zoom out, Fit, 100%, Zoom in and the percentage; Sequence only. */
+  var zoomRow = el('div', 'seq-zoom', null, body); zoomRow.setAttribute('role', 'group'); zoomRow.setAttribute('aria-label', 'Zoom'); zoomRow.hidden = true;
+  el('span', 'section-show-caption', 'Zoom', zoomRow);
+  function zoomButton(text, name, action){
+    var b = el('button', 'mbtn', text, zoomRow); b.type = 'button';
+    if (name) b.setAttribute('aria-label', name);
+    b.addEventListener('click', action); return b;
+  }
+  var scale = null, lastRoom = 0;
+  zoomButton('−', 'Zoom out', function(){ setZoom(sequenceZoomStep(scale || 1, -1)); });
+  var fitButton = zoomButton('Fit', null, function(){ setZoom(null); });
+  zoomButton('100%', null, function(){ setZoom(1); });
+  zoomButton('+', 'Zoom in', function(){ setZoom(sequenceZoomStep(scale || 1, 1)); });
+  var zoomValue = el('span', 'seq-zoom-value', '', zoomRow);
   var viewHost = el('div', 'section-alt-view', null, body);
   var shell = box.querySelector('.section-viewport');
   if (shell && shell.parentNode){ shell.parentNode.insertBefore(row, shell); shell.parentNode.insertBefore(alt, shell); }
@@ -267,7 +317,23 @@ function createSectionShowViews(box, opts){
   var notes = el('div', 'section-alt-notes', null, exploreAlt);
   function explore(){ return !!(opts.viewport && opts.viewport.isExplore && opts.viewport.isExplore()); }
   function stage(){ return opts.viewport && opts.viewport.stage ? opts.viewport.stage() : null; }
-  function remember(){ memory.mode = mode; memory.pathId = pathId; }
+  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; }
+  var zoom = typeof memory.zoom === 'number' ? memory.zoom : null;
+  function applyZoom(){
+    var view = mode === 'sequence' ? viewHost.querySelector('.sequence-view') : null;
+    fitButton.setAttribute('aria-pressed', String(zoom == null));
+    var used = applySequenceZoom(view, zoom);
+    if (used == null) return;
+    scale = used; lastRoom = view.clientWidth;
+    zoomValue.textContent = Math.round(used * 100) + '%';
+  }
+  function setZoom(next){ zoom = next; remember(); applyZoom(); }
+  /* Fit follows the view's width (window resize, Explore stage, a hidden view shown). */
+  var resize = typeof ResizeObserver === 'function' ? new ResizeObserver(function(){
+    var view = mode === 'sequence' ? viewHost.querySelector('.sequence-view') : null;
+    if (view && view.clientWidth && view.clientWidth !== lastRoom) applyZoom();
+  }) : null;
+  if (resize) resize.observe(viewHost);
   function paintPaths(){ Object.keys(pathButtons).forEach(function(id){ pathButtons[id].setAttribute('aria-pressed', String((pathId || '') === id)); }); }
   function paintButtons(){ SEQUENCE_VIEW_CHOICES.forEach(function(c){ buttons[c[0]].setAttribute('aria-pressed', String(mode === c[0])); }); }
   function render(){
@@ -279,6 +345,8 @@ function createSectionShowViews(box, opts){
       : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions);
     viewHost.appendChild(view);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
+    zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
+    if (mode === 'sequence') applyZoom();
   }
   /* Where the switch and the views sit: Standard (a row under the section text, the views
      in place of the section viewport) or Explore (a card on the stage, the views on a page
@@ -336,7 +404,7 @@ function createSectionShowViews(box, opts){
     active:function(){ return mode !== 'diagram'; },
     mode:function(){ return mode; },
     destroy:function(){
-      destroyed = true; if (wiring) wiring.destroy();
+      destroyed = true; if (wiring) wiring.destroy(); if (resize) resize.disconnect();
       if (shell) shell.removeEventListener('dv:explorechange', changed);
       row.remove(); alt.remove(); float.remove(); exploreAlt.remove();
       box.classList.remove('section-showing-alt'); if (shell) shell.classList.remove('explore-showing-alt');

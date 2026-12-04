@@ -152,6 +152,11 @@ shows a step diagram as text: steps with the nodes, connections, tickets, metric
 log queries and code references they touch, one sheet per element, or sorted flat
 lines for diffs. `node tools/spec-text.js` prints the same text.
 
+**Sequence and Steps:** each step diagram has a **Show: Diagram | Sequence | Steps**
+switch. Sequence draws the steps as a sequence diagram and Steps lists them with their
+connections, story time, text, code references and source link (**Copy as text** copies
+Markdown). Both show every path and step from the spec, as it is; nothing is saved.
+
 **New: [Honeycomb trace → diagram](docs/trace-import.md).** In the workbench,
 choose **import trace…**, paste or open event JSON, and **Build diagram**.
 The result is a service board, an offset-aware waterfall, and a step for each

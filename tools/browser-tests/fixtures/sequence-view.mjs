@@ -108,3 +108,12 @@ export function delivery(){
     {id:'static',heading:'Static overview',diagram:{nodes:{camera:{title:'Doorbell'}},rows:[['camera']],edges:[]}}
   ]}},'delivery');
 }
+
+/* delivery() opened directly in Explore: a page view with the Explore layout is the default
+   view (as explore-domain-navigation.spec.mjs), so no click is needed to enter Explore. */
+export function deliveryExplore(){
+  const raw=delivery();
+  raw.page.views=[{id:'explore',name:'Explore',presentation:'explore',sections:[{section:'delivery',layout:'explore'}]}];
+  raw.page.defaultView='explore';
+  return valid(raw,'deliveryExplore');
+}

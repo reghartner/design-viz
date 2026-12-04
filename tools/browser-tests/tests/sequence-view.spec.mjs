@@ -54,7 +54,7 @@ import path from 'node:path';
 import {test,expect,paste,closeTools} from '../helpers/test.mjs';
 import {artifactHost,probe} from '../helpers/artifact-frame.mjs';
 import {repo} from '../helpers/prepare.mjs';
-import {C,checkout,doorbell,delivery,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
+import {C,checkout,doorbell,delivery,deliveryExplore,CHECKOUT_MARKDOWN,CHECKOUT_V1_MARKDOWN,PRESS_REF,CLIENT_CATALOG} from '../fixtures/sequence-view.mjs';
 
 const {openArtifact}=artifactHost(test);
 
@@ -79,12 +79,17 @@ const entries=(sec,pathId)=>sec.locator('.sequence-view .seq-entry'+(pathId?'[da
 const storage=page=>page.evaluate(()=>({href:location.href,local:JSON.stringify(Object.entries(localStorage)),session:JSON.stringify(Object.entries(sessionStorage))}));
 const linksOf=dialog=>dialog.locator('a').evaluateAll(as=>as.map(a=>[a.textContent,a.href]));
 const caption=sec=>sec.locator('.step-text').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>n.textContent).join(' | '));
-const legendLine=(sec,label)=>sec.locator('.lg .li').filter({hasText:label}).locator('line');
+// The reader moves the edge legend into its top bar (Legend), outside the section: read it from the page root.
+const legendLine=(root,label)=>root.locator('.lg .li').filter({hasText:label}).locator('line').first();
+/* Guard: the existing section and its diagram are on the page before any new UI is touched, so a
+   RED failure is on the Sequence/Steps UI and not on a fixture or selector of the existing page. */
+async function diagramShown(sec){await expect(sec).toBeVisible();await expect(sec.locator('.boardcanvas svg').first()).toBeVisible();}
 const strokeOf=locator=>locator.evaluate(n=>{const s=getComputedStyle(n);return {stroke:s.stroke,dash:s.strokeDasharray};});
 
 test('1 Standard: the switch sits under the section text, only with steps, and Sequence/Steps replace the whole view until Diagram restores the paused step',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,delivery(),'sequence-standard'),sec=root.locator('#section-delivery');
+  await diagramShown(sec);
   await expect(showGroup(sec)).toBeVisible();
   await expect(show(sec,'Diagram')).toHaveAttribute('aria-pressed','true');
   await expect(showGroup(root.locator('#section-static'))).toHaveCount(0);
@@ -117,6 +122,7 @@ test('1 Standard: the switch sits under the section text, only with steps, and S
 test('2 Sequence: columns in first-use order with imported nodes, one titled group per path, numbered entries, blocked marker and title fallback labels',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-checkout'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
   await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
   await expect(pathChoice(sec,'All paths')).toHaveAttribute('aria-pressed','true');
   expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
@@ -139,7 +145,9 @@ test('2 Sequence: columns in first-use order with imported nodes, one titled gro
 for(const skin of ['aurora','daylight'])test('3 Sequence arrows use the legend colouring and dashes in '+skin+'; the imported arrow matches the local one',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout(skin),'sequence-colour-'+skin),sec=root.locator('#section-checkout');
-  const https=await strokeOf(legendLine(sec,'HTTPS')),response=await strokeOf(legendLine(sec,'response'));
+  await diagramShown(sec);
+  await expect(legendLine(root,'HTTPS')).toBeAttached();await expect(legendLine(root,'response')).toBeAttached();
+  const https=await strokeOf(legendLine(root,'HTTPS')),response=await strokeOf(legendLine(root,'response'));
   await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
   const arrow=key=>sec.locator('.sequence-view .seq-entry[data-seq-path="success"][data-seq-key="'+key+'"] .seq-arrow');
   const local=await strokeOf(arrow('client->platform::api')),imported=await strokeOf(arrow('platform::api->platform::store')),ret=await strokeOf(arrow('platform::api->client'));
@@ -152,6 +160,7 @@ for(const skin of ['aurora','daylight'])test('3 Sequence arrows use the legend c
 test('4 the path filter shows all paths stacked by default, then only the picked path, in Sequence and in Steps',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-paths'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
   await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
   expect(await ordered(sec,'.steps-view .steps-group','data-seq-path','y')).toEqual(['success','failure']);
   // The shared step "request" is listed in each path.
@@ -169,6 +178,7 @@ test('4 the path filter shows all paths stacked by default, then only the picked
 test('5 a sequence column header opens the diagram\'s node-links menu with the same Backstage and Code links, for a local and an imported node',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-links'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
   const expected={};
   for(const [id,title] of [['client','Checkout client'],['platform::api','API']]){
     await sec.locator('.boardcanvas [data-dv-node="'+id+'"] .nrefs-trigger').click();
@@ -192,6 +202,7 @@ test('5 a sequence column header opens the diagram\'s node-links menu with the s
 test('6 a node name in the Steps view opens the same node-links menu',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const root=await open(page,server,checkout('aurora'),'sequence-steps-links'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
   await sec.locator('.boardcanvas [data-dv-node="client"] .nrefs-trigger').click();
   const dialog=page.getByRole('dialog',{name:'Links for Checkout client',exact:true});await expect(dialog).toBeVisible();
   const expected=await linksOf(dialog);await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
@@ -206,7 +217,9 @@ test('6 a node name in the Steps view opens the same node-links menu',async({pag
 test('7 Steps lists connections with tags, story time, prose, code refs and the source link; Sequence draws dropped, note and empty rows',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const raw=doorbell(),root=await open(page,server,raw,'sequence-doorbell'),sec=root.locator('#section-chime');
-  const mqtt=await legendLine(sec,'MQTT').evaluate(n=>getComputedStyle(n).stroke);
+  await diagramShown(sec);
+  await expect(legendLine(root,'MQTT')).toBeAttached();
+  const mqtt=await legendLine(root,'MQTT').evaluate(n=>getComputedStyle(n).stroke);
   const d=C.normalize(raw).sections[0].diagram,story=C.storyTimeSequence(C.diagramForPath(d,'happy'));
   const at=i=>C.storyTimeLabel(story.times[i],story.config);
   await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
@@ -251,6 +264,7 @@ test('8 Copy as text puts the steps on the clipboard as Markdown',async({page,se
   await page.setViewportSize({width:1600,height:1000});
   await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:server.origin});
   const root=await open(page,server,checkout('aurora'),'sequence-copy'),sec=root.locator('#section-checkout');
+  await diagramShown(sec);
   await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
   await page.evaluate(()=>navigator.clipboard.writeText(''));
   await sec.getByRole('button',{name:'Copy as text',exact:true}).click();
@@ -259,8 +273,9 @@ test('8 Copy as text puts the steps on the clipboard as Markdown',async({page,se
 
 test('9 Explore: the switch floats at the top-left of the canvas; Sequence and Steps replace the canvas with a page that has the section notes; Diagram restores the camera and windows',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
-  const root=await open(page,server,delivery(),'sequence-explore'),sec=root.locator('#section-delivery');
-  await sec.getByRole('button',{name:'Explore',exact:true}).click();
+  // deliveryExplore() opens on a page view that shows the section in its Explore layout.
+  const root=await open(page,server,deliveryExplore(),'sequence-explore'),sec=root.locator('#section-delivery');
+  await expect(sec.locator('.explore-stage')).toBeVisible();await expect(sec.locator('.explore-canvas .boardcanvas svg').first()).toBeVisible();
   const stage=sec.locator('.explore-stage');await expect(stage).toBeVisible();
   const float=stage.locator('.section-show-float');await expect(float).toBeVisible();
   await expect(showGroup(float)).toBeVisible();
@@ -297,6 +312,7 @@ test('10 Workbench preview: switching views leaves the spec byte-identical, and 
   await page.setViewportSize({width:1800,height:1000});await page.goto(server.origin+'/workbench.html');
   const raw=checkout('aurora');await paste(page,JSON.stringify(raw));await closeTools(page);
   const sec=page.locator('#docview #section-checkout'),before=await page.locator('#src').inputValue();
+  await diagramShown(sec);
   await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
   await show(sec,'Steps').click();await pathChoice(sec,'Storage failure').click();
   await show(sec,'Sequence').click();await show(sec,'Diagram').click();
@@ -315,7 +331,8 @@ test('11 the claude.ai artifact read-only page offers Sequence and Steps without
   await page.setViewportSize({width:1600,height:1000});
   await page.context().route(server.origin+'/artifact/flowspec.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(checkout('aurora'))}));
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
-  const sec=editor.locator('#artifact-reader-view #section-checkout');await expect(sec).toBeVisible();
+  const sec=editor.locator('#artifact-reader-view #section-checkout');
+  await diagramShown(sec);
   await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
   expect(await ordered(sec,'.sequence-view [data-seq-node]','data-seq-node','x')).toEqual(['client','platform::api','platform::store']);
   await show(sec,'Steps').click();await expect(stepsView(sec)).toBeVisible();
@@ -355,7 +372,8 @@ test('12 artifact History: an older version shows its own steps in Sequence and 
   const state=stored();await serveVersions(page,server,state);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
   const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
-  await expect(sec).toBeVisible();await expect(picker).toHaveValue('latest');
+  await diagramShown(sec);
+  await expect(picker).toHaveValue('latest');
   await picker.selectOption('1');await expect(banner).toBeVisible();await expect(banner).toContainText('This is not the latest version.');
   await show(sec,'Sequence').click();await expect(sequence(sec)).toBeVisible();
   expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store']);
@@ -373,6 +391,7 @@ test('13 changing the version with Sequence or Steps on keeps that view and redr
   const state=stored();await serveVersions(page,server,state);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
   const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
+  await diagramShown(sec);
   await show(sec,'Sequence').click();
   expect(await successKeys(sec)).toEqual(['client->platform::api','platform::api->platform::store','platform::api->client']);
   await picker.selectOption('1');await expect(banner).toBeVisible();
@@ -394,8 +413,9 @@ test('14 artifact compare view: each pane has its own switch and shows its own v
   await panel.getByLabel('From',{exact:true}).selectOption('1');await panel.getByLabel('To',{exact:true}).selectOption('2');
   await panel.getByRole('button',{name:'Compare',exact:true}).click();
   await panel.locator('#artifact-compare').getByRole('button',{name:'Full diagram',exact:true}).click();
-  const pane=side=>panel.locator('#artifact-compare .compare-pane[data-side="'+side+'"] #section-checkout');
+  const pane=side=>panel.locator('#artifact-compare .compare-pane[data-side="'+side+'"] .doc-sec').filter({hasText:'Checkout narrative'}).first();
   const before=pane('before'),after=pane('after');
+  for(const p of [before,after])await diagramShown(p);
   await expect(showGroup(before)).toBeVisible();await expect(showGroup(after)).toBeVisible();
   await show(before,'Sequence').click();await expect(sequence(before)).toBeVisible();
   expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
@@ -419,6 +439,7 @@ test('15 Copy as text in an older version copies that version\'s Markdown',async
   const state=stored();await serveVersions(page,server,state);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
   const {view,picker,banner}=reader(editor),sec=view.locator('#section-checkout');
+  await diagramShown(sec);
   await picker.selectOption('1');await expect(banner).toBeVisible();
   await show(sec,'Steps').click();await expect(successSteps(sec)).toHaveCount(2);
   await sec.getByRole('button',{name:'Copy as text',exact:true}).click();

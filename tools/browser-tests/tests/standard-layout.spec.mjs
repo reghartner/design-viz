@@ -207,6 +207,8 @@ for(const attached of [true,false])test(`canonical Standard View resizes ${attac
   await chooseNavigation(nav,'View','Standard');await expect(standard).toHaveAttribute('aria-selected','true');await expect(page.locator('body')).not.toHaveClass(/workspace-diagram/);await arrangeChapter(page);await page.evaluate(()=>document.fonts.ready);await settle(page);
   const grid=page.locator('.section-layout-grid'),grip=attached?page.getByRole('button',{name:'Resize attached step controls',exact:true}):page.locator('[data-layout-key="steps"] .section-tile-resize');
   await expect(grip).toBeVisible();
+  // #1477: the grip may sit below the 1000px viewport; a raw mouse event there never reaches it.
+  await grip.scrollIntoViewIfNeeded();
   if(attached){
     const box=await grip.boundingBox(),scale=await grid.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--section-layout-scale')) || 1);
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();

@@ -65,6 +65,4 @@ button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decorat
 .steps-code,.steps-source{margin:4px 0 0;font-size:12.5px;overflow-wrap:anywhere;}
 .steps-code-purpose{color:var(--dfaint);}
 @media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;grid-row:auto;}.steps-body{grid-column:2;grid-row:auto;}}
-/* While arranging a section in the Workbench, the switch is hidden so the arrangement keeps its geometry. */
-.section-arranging .section-show{display:none !important;}
 .has-document-navigation.explore-alt-active :is(.reader-zoom-controls,.reader-toolbar>.reader-button[aria-label="Fit"]){visibility:hidden;}

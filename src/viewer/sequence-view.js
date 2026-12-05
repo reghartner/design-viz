@@ -8,7 +8,14 @@
 
    Reuses: nodeReferenceLinks / wireNodeReferences (node-links menu), kindColor /
    protocolColorStyle / DASH_MAIN / DASH_RET and the comm-failure classes (edge style),
-   proseMarkup (step text), fallbackCopy (copy route, as the Text view). */
+   proseMarkup (step text), fallbackCopy (copy route, as the Text view).
+
+   #1479 status boards: the views read the board's live status and metrics from the page's
+   live-status controller (viewStatus: the same map, appearances and telemetry view the diagram
+   paints with, no provider call) and redraw when it changes (its onChange: the status refresh,
+   a telemetry refresh, the Live and Metrics switches). The dv-live-<state> classes and
+   --dv-live-* colours are the diagram's; liveStatusInk picks the ink once the view is attached.
+   Without status (a Jira-free board, Metrics off) nothing below adds anything. */
 
 var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
 var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram'], ['sequence', 'Sequence'], ['steps', 'Steps']];
@@ -23,6 +30,29 @@ function sequenceViewMemory(host, reference){
   return memory[reference] || (memory[reference] = {});
 }
 
+/* #1479: a carrier's live state on a view element, the classes the diagram's carriers wear. */
+function sequenceLiveMark(el, state){
+  if (!el || !state) return el;
+  el.classList.add('dv-live-' + state); el.setAttribute('data-live-appearance', state);
+  return el;
+}
+/* Ink for marked elements once attached (as liveStatusClass does on the diagram). */
+function sequenceLiveInk(root){
+  if (!root || typeof liveStatusInk !== 'function') return;
+  Array.prototype.forEach.call(root.querySelectorAll('[data-live-appearance]'), function(n){ liveStatusInk(n, n.getAttribute('data-live-appearance')); });
+}
+/* The mark beside a metric value or verdict: the diagram's seals as text. */
+var SEQUENCE_SEAL_GLYPHS = {proven:'✓', degraded:'!', unproven:'⁄', 'live-early':'~'};
+function sequenceMetricTitle(m){
+  return m.verdictLabel + ' — ' + m.rows.map(function(r){ return r.label + ' ' + r.text; }).join(' · ');
+}
+/* A note's state: its node's, or the diagram's rollup over several nodes. */
+function sequenceNoteState(entry, status){
+  var states = (entry.nodes || []).map(function(id){ return status.nodes[id] && status.nodes[id].state; }).filter(Boolean);
+  if (states.length < 2) return states[0] || null;
+  return typeof liveStatusPresentationRollup === 'function' ? liveStatusPresentationRollup(states) : null;
+}
+
 function sequenceSvg(tag, attrs, parent, text){
   var el = document.createElementNS(SVGNS, tag);
   Object.keys(attrs || {}).forEach(function(k){ if (attrs[k] != null) el.setAttribute(k, attrs[k]); });
@@ -35,7 +65,7 @@ function sequenceSvg(tag, attrs, parent, text){
    path uses as its columns, under the path's title when more than one path is shown. Each
    SVG sits in its own .seq-scroll box, which scrolls sideways when the diagram is wider than
    the view; the zoom (applySequenceZoom) sets its drawn size. */
-function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
+function createSequenceDiagram(model, diagram, protos, skin, linkOptions, status){
   var wrap = document.createElement('div'); wrap.className = 'sequence-view';
   var multi = model.groups.length > 1;
   model.groups.forEach(function(group){
@@ -47,15 +77,17 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions){
       title.appendChild(text); box.appendChild(title);
     }
     var scroll = document.createElement('div'); scroll.className = 'seq-scroll';
-    scroll.appendChild(sequenceGroupSvg(group, diagram, protos, skin, linkOptions));
+    scroll.appendChild(sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status));
     box.appendChild(scroll); wrap.appendChild(box);
   });
   return wrap;
 }
 
 /* One path's sequence diagram: one lifeline per column of that path, one row per entry. */
-function sequenceGroupSvg(group, diagram, protos, skin, linkOptions){
+function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
   var model = {columns:group.columns || [], groups:[group]};
+  var live = status && status.live ? status : null, metrics = status && status.metrics ? status.metrics.carriers : null;
+  var KEYS_CHAR = 5.4;
   var colW = 176, numW = 46, headH = 58, pad = 16, base = skinBase(skin);
   var index = Object.create(null); model.columns.forEach(function(c, i){ index[c.id] = i; });
   var cx = function(id){ return numW + pad + index[id] * colW + colW / 2; };
@@ -98,18 +130,36 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions){
     if (mode === 'blocked'){ sequenceSvg('circle', {r:8}, mark); sequenceSvg('path', {d:'M-5 0H5'}, mark); }
     else sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
   }
+  /* #1479: the connection's ticket keys after its label, in the room the label leaves. */
+  function keysOf(entry){ var e = live && entry.key && live.edges[entry.key]; return e && e.tickets.length ? e.tickets.join(' · ') : ''; }
+  function arrowLabel(g, entry, px, attrs){
+    var keys = keysOf(entry), room = keys ? px - (keys.length + 1) * KEYS_CHAR : px;
+    var t = label(g, 'seq-label', entry.arrowLabel, room, attrs);
+    if (keys) sequenceSvg('tspan', {'class':'seq-label-keys', dx:'5'}, t, keys);
+    return t;
+  }
+  /* #1479: the connection's primary metric value with its verdict mark (Metrics on). */
+  function metric(g, entry, x, y, anchor, px){
+    var m = metrics && entry.key && metrics[entry.key];
+    if (!m) return;
+    var glyph = SEQUENCE_SEAL_GLYPHS[m.seal], t = sequenceSvg('text', {'class':'seq-metric', 'data-verdict':m.verdict || 'none', 'data-proof-bucket':m.bucket,
+      x:x, y:y, 'text-anchor':anchor}, g, (glyph ? glyph + ' ' : '') + fit(m.headline, px));
+    sequenceSvg('title', {}, t, sequenceMetricTitle(m));
+  }
   model.groups.forEach(function(group){
     group.steps.forEach(function(step){
       step.entries.forEach(function(entry, i){
         var g = sequenceSvg('g', {'class':'seq-entry', 'data-seq-path':group.pathId, 'data-seq-number':String(step.number),
           'data-seq-step':String(step.sourceIndex), 'data-seq-type':entry.type, 'data-seq-key':entry.key}, rows);
+        if (live) sequenceLiveMark(g, entry.type === 'note' ? sequenceNoteState(entry, live) : entry.key && live.edges[entry.key] ? live.edges[entry.key].state : null);
         var rowY = y + 22;
         sequenceSvg('text', {'class':'seq-number' + (i ? ' seq-number-repeat' : ''), x:numW - 8, y:rowY + 4, 'text-anchor':'end'}, g, String(step.number));
         if ((entry.type === 'message' || entry.type === 'blocked') && entry.from === entry.to){
           /* A self-connection: a loop that leaves the lifeline to the right, goes down and
              returns to it, the label right of the loop. */
           var lx = cx(entry.from), back = rowY + 18, loop = 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + lx;
-          label(g, 'seq-label', entry.arrowLabel, LOOP_LABEL, {x:lx + LOOP + 8, y:rowY + 13, 'text-anchor':'start'});
+          arrowLabel(g, entry, LOOP_LABEL, {x:lx + LOOP + 8, y:rowY + 13, 'text-anchor':'start'});
+          metric(g, entry, lx + LOOP + 8, rowY + 28, 'start', LOOP_LABEL);
           if (entry.type === 'blocked') failure(g, 'blocked', entry, loop, [lx + 14, rowY]);
           else if (entry.failure === 'dropped'){
             var mid = rowY + 9;
@@ -119,7 +169,8 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions){
           y += 56;
         } else if (entry.type === 'message' || entry.type === 'blocked'){
           var x1 = cx(entry.from), x2 = cx(entry.to), dir = x2 >= x1 ? 1 : -1, line = 'M' + x1 + ' ' + rowY + 'H' + x2;
-          label(g, 'seq-label', entry.arrowLabel, Math.abs(x2 - x1) - 8, {x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'});
+          arrowLabel(g, entry, Math.abs(x2 - x1) - 8, {x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'});
+          metric(g, entry, (x1 + x2) / 2, rowY + 15, 'middle', Math.abs(x2 - x1) - 8);
           if (entry.type === 'blocked') failure(g, 'blocked', entry, line, [x1 + dir * 14, rowY]);
           else if (entry.failure === 'dropped'){
             var breakX = x1 + (x2 - x1) * .6;
@@ -149,7 +200,24 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions){
     sequenceSvg('line', {'class':'seq-lifeline', x1:x, x2:x, y1:headH, y2:height - 6}, lanes);
     var head = sequenceSvg('g', {'class':'seq-column', 'data-seq-node':c.id}, heads);
     sequenceSvg('rect', {'class':'seq-column-box', x:x - colW / 2 + 8, y:10, width:colW - 16, height:headH - 18, rx:8}, head);
-    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + 4, 'text-anchor':'middle'});
+    /* #1479: the node's live state (as the diagram node) and its ticket keys with that state. */
+    var own = live && live.nodes[c.id], keys = own && own.tickets.length ? own.tickets.join(' · ') + (own.state && live.labels[own.state] ? ' · ' + live.labels[own.state] : '') : '';
+    if (own) sequenceLiveMark(head, own.state);
+    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + (keys ? -2 : 4), 'text-anchor':'middle'});
+    if (keys){
+      var room = Math.floor((colW - 28) / KEYS_CHAR), shown = keys.length > room ? keys.slice(0, room - 1) + '…' : keys;
+      sequenceSvg('text', {'class':'seq-column-keys', x:x, y:10 + (headH - 18) / 2 + 12, 'text-anchor':'middle'}, head, shown);
+      if (shown !== keys) sequenceSvg('title', {}, head, keys);
+    }
+    /* #1479: a small verdict mark for the node's own signals (Metrics on). */
+    var nm = metrics && metrics[c.id];
+    if (nm){
+      var seal = sequenceSvg('g', {'class':'seq-verdict-mark', 'data-verdict':nm.verdict || 'none', 'data-proof-bucket':nm.bucket,
+        transform:'translate(' + (x - colW / 2 + 19) + ' 21)'}, head);
+      sequenceSvg('title', {}, seal, sequenceMetricTitle(nm));
+      sequenceSvg('circle', {r:6.5}, seal);
+      sequenceSvg('text', {y:3.5, 'text-anchor':'middle'}, seal, SEQUENCE_SEAL_GLYPHS[nm.seal] || '·');
+    }
     if (nodeReferenceLinks(diagram, c.id, linkOptions).length){
       var trigger = sequenceSvg('g', {'class':'nlink nrefs-trigger', role:'button', tabindex:'0', 'aria-haspopup':'dialog',
         'aria-expanded':'false', 'data-dv-node-id':c.id, 'aria-label':'Links for ' + c.title}, head);
@@ -186,15 +254,21 @@ function sequenceZoomStep(scale, direction){
 }
 
 /* The numbered steps list, with "Copy as text". */
-function createStepsList(model, diagram, protos, skin, linkOptions){
+function createStepsList(model, diagram, protos, skin, linkOptions, status){
   var base = skinBase(skin), win = window;
   function el(tag, cls, text, parent){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
   var wrap = el('div', 'steps-view');
   var bar = el('div', 'steps-toolbar', null, wrap);
   var copy = el('button', 'mbtn steps-copy', 'Copy as text', bar); copy.type = 'button';
   var status = el('span', 'steps-copy-status', '', bar); status.setAttribute('role', 'status');
-  var linked = Object.create(null);
+  var linked = Object.create(null), live = status && status.live ? status : null;
   function nodeName(id, title, parent){
+    /* #1479: a status dot before the name: the node's live state, its keys in the tooltip. */
+    var own = live && live.nodes[id];
+    if (own){
+      var dot = sequenceLiveMark(el('span', 'steps-status-dot', null, parent), own.state); dot.setAttribute('aria-hidden', 'true');
+      dot.title = (own.tickets.length ? own.tickets.join(', ') : 'No tickets') + (own.state && live.labels[own.state] ? ' · ' + live.labels[own.state] : '');
+    }
     if (linked[id] === undefined) linked[id] = nodeReferenceLinks(diagram, id, linkOptions).length > 0;
     if (!linked[id]) return el('span', 'steps-node', title, parent);
     var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button';
@@ -223,6 +297,8 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
           return;
         }
         if (entry.type === 'empty'){ line.textContent = 'No connection or node'; return; }
+        var edgeLive = live && entry.key && live.edges[entry.key];
+        if (edgeLive && edgeLive.state){ line.classList.add('steps-connection-live'); sequenceLiveMark(line, edgeLive.state); }
         nodeName(entry.from, entry.fromTitle, line);
         line.appendChild(document.createTextNode(' → '));
         nodeName(entry.to, entry.toTitle, line);
@@ -234,6 +310,33 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
           else if (entry.failure === 'dropped' && tag.indexOf('dropped') === 0 || entry.type === 'blocked' && tag.indexOf('blocked') === 0) span.classList.add('steps-tag-failure');
         });
       });
+      /* #1479: the step's tickets (key, title, status) and, while Metrics is on, its carriers' metrics. */
+      var stepLive = sequenceStepStatus(step, status);
+      if (stepLive && stepLive.tickets.length){
+        var tickets = el('div', 'steps-row steps-tickets', null, body); tickets.setAttribute('role', 'group'); tickets.setAttribute('aria-label', 'Tickets');
+        el('span', 'steps-row-label', 'Tickets', tickets);
+        var ticketItems = el('span', 'steps-row-items', null, tickets);
+        stepLive.tickets.forEach(function(ticket){
+          var item = el('span', 'steps-ticket', null, ticketItems); item.setAttribute('data-ticket', ticket.key);
+          if (ticket.url){ var a = el('a', 'steps-ticket-key', ticket.key, item); a.href = ticket.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          else el('span', 'steps-ticket-key', ticket.key, item);
+          if (ticket.title){ var name = el('span', 'steps-ticket-title', ticket.title, item); name.title = ticket.title; }
+          sequenceLiveMark(el('span', 'dv-live-state-pill steps-ticket-state', ticket.label, item), ticket.state);
+        });
+      }
+      if (stepLive && stepLive.metrics.length){
+        var metricRow = el('div', 'steps-row steps-metrics', null, body); metricRow.setAttribute('role', 'group'); metricRow.setAttribute('aria-label', 'Metrics');
+        el('span', 'steps-row-label', 'Metrics', metricRow);
+        var metricItems = el('span', 'steps-row-items', null, metricRow);
+        stepLive.metrics.forEach(function(group){
+          var item = el('span', 'steps-metric', null, metricItems); item.setAttribute('data-carrier', group.id);
+          el('b', 'steps-metric-name', group.name + ':', item);
+          el('span', 'steps-metric-values', ' ' + group.rows.map(function(r){ return r.label + ' ' + r.text; }).join(' · ') + ' ', item);
+          var chip = el('span', 'seq-verdict', group.verdictLabel, item);
+          chip.setAttribute('data-verdict', group.verdict || 'none'); chip.setAttribute('data-proof-bucket', group.bucket);
+          if (SEQUENCE_SEAL_GLYPHS[group.seal]) chip.setAttribute('data-glyph', SEQUENCE_SEAL_GLYPHS[group.seal]);
+        });
+      }
       if (step.text){ var text = el('div', 'steps-text', null, body); text.innerHTML = proseMarkup(step.text); }
       if (step.codeRefs.length){
         var code = el('div', 'steps-code', null, body);
@@ -254,7 +357,7 @@ function createStepsList(model, diagram, protos, skin, linkOptions){
   });
   var gen = 0;
   copy.addEventListener('click', function(){
-    var text = sequenceStepsMarkdown(model, protos), mine = ++gen;
+    var text = sequenceStepsMarkdown(model, protos, status), mine = ++gen;
     function done(){ if (mine === gen) status.textContent = 'Copied as Markdown.'; }
     function fallback(){ if (mine !== gen) return; if (fallbackCopy(win, text, copy)) done(); else status.textContent = 'Copy failed. Select the text shown and copy it.'; }
     try {
@@ -283,6 +386,8 @@ function createSectionShowViews(box, opts){
   var row = el('div', 'section-show');row.appendChild(group);
   var alt = el('div', 'section-alt'); alt.hidden = true;
   var body = el('div', 'section-alt-body', null, alt);
+  /* #1479: the Status legend (and the Metrics note) above the views on a status board. */
+  var legendHost = el('div', 'seq-status-host', null, body); legendHost.hidden = true;
   var pathGroup = null, pathButtons = {};
   if (paths.length > 1){
     pathGroup = el('div', 'section-paths', null, body); pathGroup.setAttribute('role', 'group'); pathGroup.setAttribute('aria-label', 'Paths');
@@ -336,14 +441,42 @@ function createSectionShowViews(box, opts){
   if (resize) resize.observe(viewHost);
   function paintPaths(){ Object.keys(pathButtons).forEach(function(id){ pathButtons[id].setAttribute('aria-pressed', String((pathId || '') === id)); }); }
   function paintButtons(){ SEQUENCE_VIEW_CHOICES.forEach(function(c){ buttons[c[0]].setAttribute('aria-pressed', String(mode === c[0])); }); }
+  /* #1479: the board's live status from the page's live-status controller, which is built after
+     the sections: it connects through liveStatusWhenReady, and each of its changes redraws the
+     shown view when what the views show has changed. */
+  var liveController = null, offLive = null, statusKey = 'null';
+  function liveStatusNow(){
+    var api = liveController || (typeof liveStatusControllerFor === 'function' ? liveStatusControllerFor(box) : null);
+    return api && typeof api.viewStatus === 'function' ? api.viewStatus(box, d) : null;
+  }
+  function statusChanged(){ if (!destroyed && mode !== 'diagram' && JSON.stringify(liveStatusNow()) !== statusKey) render(); }
+  var offPending = typeof liveStatusWhenReady === 'function' ? liveStatusWhenReady(box, function(api){
+    if (destroyed || api === liveController || !api || typeof api.onChange !== 'function') return;
+    if (offLive) offLive();
+    liveController = api; offLive = api.onChange(statusChanged); statusChanged();
+  }) : null;
+  function paintLegend(status){
+    legendHost.replaceChildren(); legendHost.hidden = !status;
+    if (!status) return;
+    var row = el('div', 'seq-status-legend', null, legendHost);
+    if (status.live){
+      row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Status');
+      el('span', 'section-show-caption', 'Status', row);
+      LIVE_STATUS_STATES.forEach(function(state){ sequenceLiveMark(el('span', 'dv-live-state-pill seq-status-pill', status.labels[state], row), state); });
+    }
+    if (status.metrics) el('span', 'seq-status-metrics', 'Metrics · ' + status.metrics.window + ' window', row);
+    sequenceLiveInk(legendHost);
+  }
   function render(){
     if (wiring){ wiring.destroy(); wiring = null; }
     viewHost.replaceChildren();
+    var status = mode === 'diagram' ? null : liveStatusNow();
+    statusKey = JSON.stringify(status); paintLegend(status);
     if (mode === 'diagram') return;
     var model = sequenceModel(d, {pathId:pathId});
-    var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions)
-      : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions);
-    viewHost.appendChild(view);
+    var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status)
+      : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions, status);
+    viewHost.appendChild(view); sequenceLiveInk(view);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
     zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
     if (mode === 'sequence') applyZoom();
@@ -405,6 +538,7 @@ function createSectionShowViews(box, opts){
     mode:function(){ return mode; },
     destroy:function(){
       destroyed = true; if (wiring) wiring.destroy(); if (resize) resize.disconnect();
+      if (offPending) offPending(); if (offLive) offLive();
       if (shell) shell.removeEventListener('dv:explorechange', changed);
       row.remove(); alt.remove(); float.remove(); exploreAlt.remove();
       box.classList.remove('section-showing-alt'); if (shell) shell.classList.remove('explore-showing-alt');

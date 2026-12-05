@@ -23,7 +23,22 @@
                 failure, imported, nodes, nodeTitles}]
        type 'message' (one per connection; failure null or 'dropped'), 'blocked', 'note'
        (a step without connections: over its nodes, else its tone keys) or 'empty'.
-       Hidden edges, and edges to or from a hidden node, are left out as on the diagram. */
+       Hidden edges, and edges to or from a hidden node, are left out as on the diagram.
+
+   #1479 live status. On a status board the live-status controller (viewStatus in
+   viewer/live-status.js) hands the views one plain status object, read from the same map,
+   rollups and telemetry view the diagram paints with; null on a board with no ticket
+   references while Metrics is off, and the views are then exactly as above. live is false
+   (no legend, tickets or status) without ticket references or while Live is off.
+     status: {live, labels: {state: label}, nodes: {id: {state, tickets}}, edges: {'from->to': {state, tickets}},
+              steps: {sourceIndex: [ticket key, ...]}, tickets: {key: {state, label, title, url}},
+              metrics: null (Metrics overlay off) | {window, carriers: {id: {headline,
+                       rows: [{label, text}], verdict, verdictLabel, bucket, seal}}}}
+   sequenceStepStatus(step, status) -> null | {tickets: [{key, state, label, title, url}],
+                                               metrics: [{id, name, headline, rows, verdict, verdictLabel, bucket, seal}]}
+     tickets: the step's keys in the controller's order (connections, then end nodes), each once.
+     metrics: the connections that carry metrics, then their end nodes (or a note's nodes), each
+              carrier once; an edge is named by its label, else "From → To", a node by its title. */
 
 function sequenceOwn(object, key){ return !!object && typeof object === 'object' && Object.prototype.hasOwnProperty.call(object, key); }
 function sequenceNodeHidden(d, id){ return sequenceOwn(d.nodes, id) && !!d.nodes[id] && d.nodes[id].hidden === true; }
@@ -146,9 +161,38 @@ function sequenceCodeRefText(ref){
 }
 function sequenceTimeText(time){ return time ? (time.step ? time.step + ' · ' : '') + time.label : ''; }
 
-/* "Copy as text": per step the connection lines, Time:, the text as written (indented),
-   Code: lines and Source:. A heading per path when more than one path is shown. */
-function sequenceStepsMarkdown(model, protocols){
+/* #1479: what one step shows of the board's live status (see the header); null without status. */
+function sequenceStepStatus(step, status){
+  if (!status || !step) return null;
+  var tickets = [], keys = status.steps && status.steps[step.sourceIndex] || [];
+  keys.forEach(function(key){
+    if (tickets.some(function(t){ return t.key === key; })) return;
+    var entry = status.tickets && status.tickets[key] || {};
+    tickets.push({key:key, state:entry.state || null, label:entry.label || 'No status', title:entry.title || '', url:entry.url || null});
+  });
+  var metrics = [], carriers = status.metrics && status.metrics.carriers || null;
+  function add(id, name){
+    var m = carriers && id && carriers[id];
+    if (!m || metrics.some(function(g){ return g.id === id; })) return;
+    metrics.push({id:id, name:name, headline:m.headline, rows:m.rows.map(function(r){ return {label:r.label, text:r.text}; }),
+      verdict:m.verdict || null, verdictLabel:m.verdictLabel || null, bucket:m.bucket || 'neutral', seal:m.seal || null});
+  }
+  step.entries.forEach(function(entry){ if (entry.key) add(entry.key, entry.label || entry.fromTitle + ' → ' + entry.toTitle); });
+  step.entries.forEach(function(entry){
+    if (entry.from){ add(entry.from, entry.fromTitle); add(entry.to, entry.toTitle); }
+    else (entry.nodes || []).forEach(function(id, i){ add(id, entry.nodeTitles[i]); });
+  });
+  return {tickets:tickets, metrics:metrics};
+}
+/* One carrier's metrics as text: "name: label value · label value (VERDICT)". */
+function sequenceMetricText(group){
+  return group.name + ': ' + group.rows.map(function(r){ return r.label + ' ' + r.text; }).join(' · ') + (group.verdictLabel ? ' (' + group.verdictLabel + ')' : '');
+}
+
+/* "Copy as text": per step the connection lines, Time:, on a status board (#1479) Tickets: and,
+   while Metrics is on, Metrics:, then the text as written (indented), Code: lines and Source:.
+   A heading per path when more than one path is shown. */
+function sequenceStepsMarkdown(model, protocols, status){
   var lines = [], groups = model && Array.isArray(model.groups) ? model.groups : [];
   var bracket = function(text){ return String(text).replace(/([\[\]])/g, '\\$1'); };
   groups.forEach(function(group){
@@ -159,6 +203,11 @@ function sequenceStepsMarkdown(model, protocols){
         lines.push((i ? '   ' : step.number + '. ') + sequenceEntryText(entry) + (tags.length ? ' (' + tags.join(', ') + ')' : ''));
       });
       if (step.time) lines.push('   Time: ' + sequenceTimeText(step.time));
+      var live = sequenceStepStatus(step, status);
+      if (live && live.tickets.length) lines.push('   Tickets: ' + live.tickets.map(function(ticket){
+        return (ticket.url ? '[' + ticket.key + '](' + ticket.url + ')' : ticket.key) + (ticket.title ? ' ' + ticket.title : '') + ' (' + ticket.label + ')';
+      }).join('; '));
+      if (live && live.metrics.length) lines.push('   Metrics: ' + live.metrics.map(sequenceMetricText).join('; '));
       if (step.text) String(step.text).replace(/\r\n?/g, '\n').split('\n').forEach(function(line){ lines.push(line ? '   ' + line : ''); });
       step.codeRefs.forEach(function(ref){
         var purpose = ref.purpose ? ' — ' + ref.purpose : '';

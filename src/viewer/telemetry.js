@@ -194,6 +194,13 @@ var TELEMETRY_SEALS={proven:'proven','done-degraded':'degraded','active-failing'
   'done-unproven':'unproven','active-live-early':'live-early','testing-live-early':'live-early','todo-already-live':'live-early',
   // #1404 end-to-end metrics verdicts.
   unproven:'unproven',error:'degraded'};
+/* #1479: a verdict's colour group outside the canvas (the Sequence and Steps views): its seal's
+   group as the Status panel's proof pills use it, BLOCKED and MISSING in the Blocked colour,
+   any other verdict neutral. */
+function telemetryVerdictBucket(verdict){
+  var seal=TELEMETRY_SEALS[verdict];
+  return seal==='live-early'?'liveEarly':seal || (verdict==='blocked' || verdict==='missing'?'blocked':'neutral');
+}
 var TELEMETRY_SEAL_GLYPHS={proven:'M-3.2 .2L-1 2.4L3.4-2.2',degraded:'M0-3.6V.8M0 2.7V3',unproven:'M-3 3L3-3','live-early':'M-4 .5Q-2-2.5 0 .5T4 .5'};
 /* Timestamp geometry shared by node and edge mini charts. Missing spans are
    gaps, not interpolated traffic. Even a sole observation remains visible. */

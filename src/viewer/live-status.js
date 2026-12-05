@@ -3,6 +3,8 @@
    and section identities keep the paint attached to the authored carriers. */
 var LIVE_STATUS_STATES = ['todo','active','testing','done','blocked','missing'];
 var LIVE_STATUS_APPEARANCES = LIVE_STATUS_STATES.concat(['unchanged']);
+// Reader words for each state: the step caption's ticket pills and the Sequence and Steps views (#1479).
+var LIVE_STATUS_LABELS = {todo:'To do',active:'In progress',testing:'Testing',done:'Done',blocked:'Blocked',missing:'Missing',unchanged:'No change'};
 /* Proof presentation consumes one normalized controller snapshot. It neither
    resolves bindings nor judges evidence: proofVerdicts remains the only engine.
    No clock, page walk, queries, or mutations belong in this presentation seam. */
@@ -2054,7 +2056,6 @@ function createLiveStatus(ctl,page,options,renderOptions){
         row=element('span','dv-live-step-tickets','',host);row.setAttribute('role','group');row.setAttribute('aria-label','Jira tickets for this step');
         tickets.forEach(function(ticket){var item=element('span','dv-live-step-ticket','',row);link(item,ticket.key,ticket.url);element('span','dv-live-state-pill dv-live-step-state','',item);});row._liveStepTickets=signature;
       }
-      var labels={todo:'To do',active:'In progress',testing:'Testing',done:'Done',blocked:'Blocked',missing:'Missing'};
       tickets.forEach(function(ticket,index){
         var entry=map[ticket.key],item=row.children[index],state=entry && entry.state,pill=item.querySelector('.dv-live-step-state');
         var title=entry && entry.title && entry.title.trim(),titleEl=item.querySelector('.dv-live-step-title');
@@ -2062,7 +2063,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
           if(!titleEl){titleEl=element('span','dv-live-step-title','',item);item.insertBefore(titleEl,pill);}
           titleEl.textContent=title;titleEl.setAttribute('title',title);
         }else if(titleEl)titleEl.remove();
-        pill.textContent=labels[state] || 'No status';liveStatusClass(pill,state || null);
+        pill.textContent=LIVE_STATUS_STATES.indexOf(state)>=0?LIVE_STATUS_LABELS[state]:'No status';liveStatusClass(pill,state || null);
       });
     }
     var text=availabilityOn && presentationActive()?liveStatusCaption(d,step,map,ticketWaiting):'';
@@ -2297,6 +2298,10 @@ function createLiveStatus(ctl,page,options,renderOptions){
       if(svg._refreshStatusFrame)svg._refreshStatusFrame();
     });
   }
+  /* The live appearance of one node or connection: the canvas paint (paintBinding) and the
+     Sequence and Steps views (viewStatus, #1479) both read it here. */
+  function nodeAppearance(value,summary,coverageActive){return on && availabilityOn?(coverageActive?liveStatusPresentation(summary || value,map):liveStatusCarrier(value,map)):null;}
+  function edgeAppearance(value){return on?liveStatusEdgePresentation(value,map,availabilityOn):null;}
   function paintBinding(binding){
     var on=api.enabled();
     var scope=binding.el,d=binding.section.diagram;if(!d)return;
@@ -2312,7 +2317,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
     scope.querySelectorAll('g.node[data-dv-node]').forEach(function(el){
       var id=el.getAttribute('data-dv-node'),value=(d.nodes || {})[id],summary=on && availabilityOn && coverageActive?domainSummary(binding.page,value):null;
       if(summary && Object.prototype.hasOwnProperty.call(scopedMissing,id))summary=Object.assign({},summary,{missingWork:scopedMissing[id],missing:scopedMissing[id].length});
-      var statusValue=summary || value,state=on && availabilityOn && !el.classList.contains('node-text')?(coverageActive?liveStatusPresentation(statusValue,map):liveStatusCarrier(value,map)):null;
+      var state=!el.classList.contains('node-text')?nodeAppearance(value,summary,coverageActive):null;
       // A blocked or missing carrier keeps its own paint (solid or dotted rose): the stronger state wins
       // over the dashed waiting stroke; the popover and panel still record what it waits on.
       var unavailable=on && availabilityOn?liveStatusAvailability(value,map):null;liveStatusAvailabilityClass(el,unavailable);
@@ -2327,7 +2332,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
       carrierTarget(card,id,value,state,binding.page.tracking,value.title || id,waits,unavailable,binding.ordinal!=null?{section:binding.ordinal,kind:'node',id:id}:null,summary);
     });
     scope.querySelectorAll('path.edge[data-dv-edge],path.halo[data-dv-edge],text.lbl[data-dv-edge]').forEach(function(el){
-      var index=Number(el.getAttribute('data-dv-edge')),value=(d.edges || [])[index],state=on?liveStatusEdgePresentation(value,map,availabilityOn):null;
+      var index=Number(el.getAttribute('data-dv-edge')),value=(d.edges || [])[index],state=edgeAppearance(value);
       var unavailable=on && availabilityOn?liveStatusAvailability(value,map,d):null;liveStatusAvailabilityClass(el,unavailable);
       var waits=value && waiting[value.from+'->'+value.to],painted=state==='blocked' || state==='missing'?null:waits;decorateCarrier(el,value,binding.page.tracking);liveStatusClass(el,state);liveStatusWaitingClass(el,painted);
       if(statusMode==='trace')return;
@@ -2353,6 +2358,59 @@ function createLiveStatus(ctl,page,options,renderOptions){
       var index=Number(el.getAttribute(el.classList.contains('coin')?'data-dv-step':'data-step-source')),step=(d.steps || [])[index];
       liveStatusClass(el,on && availabilityOn && step && coverageActive?liveStatusStep(statusDiagram(binding),step,map):null);
     });
+  }
+  /* #1479: what a section's Sequence and Steps views show of this board (the status object in
+     core/sequence.js), from the same map, appearances, ticket links and telemetry view the
+     diagram paints with: no provider call. element is the section; diagram is what the views
+     draw. null on a board with no ticket references while Metrics is off, so a Jira-free board
+     looks exactly as before. Live off keeps the metrics (they have their own switch) and drops
+     every ticket and status. */
+  function viewStatus(element,diagram){
+    if(retired || !diagram || typeof diagram!=='object')return null;
+    var binding=element?bindings.find(function(b){return b.el===element || b.el.contains(element);}):null,source=binding?binding.page:page;
+    var nodeIds=Object.keys(diagram.nodes || {}).filter(function(id){var v=diagram.nodes[id];return v && typeof v==='object' && !isTextBoxNode(v);});
+    var edges=(Array.isArray(diagram.edges)?diagram.edges:[]).filter(function(edge){return edge && typeof edge==='object' && typeof edge.from==='string' && typeof edge.to==='string';});
+    var out={live:false,labels:copy(LIVE_STATUS_LABELS),nodes:{},edges:{},steps:{},tickets:{},metrics:null},keys=[];
+    function seen(list){list.forEach(function(key){if(keys.indexOf(key)<0)keys.push(key);});}
+    if(on){
+      var coverageActive=presentationActive(),scoped=liveStatusScope(diagram,source);
+      nodeIds.forEach(function(id){
+        var value=diagram.nodes[id],summary=availabilityOn && coverageActive?domainSummary(source,value):null,own=trackingRefs(value).tickets;
+        out.nodes[id]={state:nodeAppearance(value,summary,coverageActive),tickets:own.slice()};seen(own);
+      });
+      edges.forEach(function(edge){
+        var id=edge.from+'->'+edge.to,own=trackingRefs(edge).tickets;if(out.edges[id])return;
+        out.edges[id]={state:edgeAppearance(edge),tickets:own.slice()};seen(own);
+      });
+      // A step's tickets: its connections', then their end nodes' (and its own nodes'); an authored ticketFilter narrows them as in the caption.
+      (Array.isArray(diagram.steps)?diagram.steps:[]).forEach(function(step,index){
+        if(!step || typeof step!=='object')return;
+        var list=liveStatusStepTickets(scoped,step,!!liveStatusStepFilter(scoped,step));out.steps[index]=list;seen(list);
+      });
+      keys.forEach(function(key){
+        var entry=map[key],state=entry && LIVE_STATUS_STATES.indexOf(entry.state)>=0?entry.state:null;
+        out.tickets[key]={state:state,label:state?LIVE_STATUS_LABELS[state]:'No status',title:entry && typeof entry.title==='string'?entry.title.trim():'',
+          url:liveStatusTicketURL(source.tracking,key,entry,liveStatusPageTicketURL(source,key))};
+      });
+      out.live=keys.length>0;
+      if(!out.live){out.nodes={};out.edges={};out.steps={};}
+    }
+    // Metrics: only while the board's Metrics overlay is on, from the view the canvas cards use.
+    var metricsView=typeof telemetryHooks.view==='function'?telemetryHooks.view():null;
+    if(metricsView){
+      var templates=trackingTelemetry(source).templates,config=telemetry.config(),carriers={};
+      var measure=function(id,value,carrier){
+        var bound=carrierTelemetry(value,templates,null,config);if(!bound || !telemetryMetricNames(telemetryCardBinding(bound)).length)return;
+        var result=metricsView.verdicts.carriers[id] || null,verdict=result && result.verdict || null;
+        var content=telemetryCardContent(carrier,bound,metricsView.map[id],result,telemetryWindow,metricsView.pending && metricsView.pending[id]);
+        carriers[id]={headline:content.headline,rows:content.rows.map(function(row){return {label:row.label,text:row.text};}),verdict:verdict,
+          verdictLabel:result && result.label || 'NO DATA',bucket:telemetryVerdictBucket(verdict),seal:verdict && TELEMETRY_SEALS[verdict] || null};
+      };
+      nodeIds.forEach(function(id){var value=diagram.nodes[id];measure(id,value,{label:value.title || id,telemetry:value.telemetry});});
+      edges.forEach(function(edge){var id=edge.from+'->'+edge.to;if(!carriers[id])measure(id,edge,edge);});
+      if(Object.keys(carriers).length)out.metrics={window:telemetryWindow,carriers:carriers};
+    }
+    return out.live || out.metrics?out:null;
   }
   function releaseBindings(){
     bindings.forEach(function(binding){['dv:pathrender','dv:pathchange','dv:stepchange'].forEach(function(type){binding.el.removeEventListener(type,schedule);});});
@@ -2465,6 +2523,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
   var api={
     refs:refs,
     snapshot:snapshot,
+    viewStatus:viewStatus,
     setStatusMode:function(mode){if(retired || ['jira','trace'].indexOf(mode)<0)return;if(mode!==statusMode)clearTraceFocus();statusMode=mode;statusAuto=false;close(false);paint();notify();},
     // #1252: typing in Trace ID, start or end keeps the shown trace and its span focus.
     setDirectTraceField:function(change){if(!retired && change){if(['input','start','end'].indexOf(change.field)<0){traceDayNote='';traceRequest++;clearTraceFocus();traceSelection=null;traceInitial=true;traceNotice='';}directTrace.set(change.field,change.value);}},

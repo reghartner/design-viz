@@ -78,6 +78,13 @@ body.artifact-reading.workspace-canvas:not(.welcome-active){overflow:visible;}
 /* A claude.ai artifact frame never receives the URL #fragment, so the viewer's copy-link chips
    (embed, step, tab, contract) cannot work in the read-only view. */
 #artifact-reader-view .copychip{display:none!important;}
+/* #1482 The read-only view and each version compare pane fill their width, as #docview does
+   in the standalone page (style.flowview.css). Without this, the pastel skin's 1280px cap
+   (rose, lavender and lilac carry it too) and the editorial, terminal and blueprint skins'
+   1320px caps (body.sk-<skin> .docview, style.core.css) leave a left-aligned page with a blank
+   strip on the right; compare panes pass the cap on very wide screens. :is() takes the id's
+   specificity, so both selectors outrank the skin rules. */
+:is(#artifact-reader-view,.compare-pane-scroll>.docview){box-sizing:border-box;width:100%;max-width:none;margin:0;}
 /* #1458 an older version is shown: a full-width, high-contrast banner under the bar (in the same
    sticky top, so it never scrolls away) and a picker marked as not the latest. */
 .artifact-version-picker{max-width:340px;padding:6px 8px;border:1px solid var(--line,#d7dbe6);border-radius:6px;background:#fff;color:#1d2433;font:inherit;font-size:13px;}

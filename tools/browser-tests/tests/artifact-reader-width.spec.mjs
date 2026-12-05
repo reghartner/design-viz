@@ -10,8 +10,9 @@ import {checkout} from '../fixtures/sequence-view.mjs';
    blank strip on the right.
 
    The fixture is a one-section page (checkout): a page with several sections gets the reader's
-   contents column, whose layout already sets the page width, and hides the cap. Aurora and
-   daylight have no cap and pass before the fix; they guard the rule for every skin.
+   contents column, whose layout already sets the page width, and hides the cap. Before the
+   fix every skin, aurora and daylight included, measured 1336px (the 1280px cap plus padding)
+   in a 2000px window: the artifact page's body carries the pastel class under every skin.
 
    Contract matrix:
    | rule                                                                    | test |

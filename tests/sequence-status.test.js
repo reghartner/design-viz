@@ -101,7 +101,8 @@ test('2 a step lists its tickets in the given order, each once, with state, labe
 
 test('3 Metrics off: no metric groups', () => {
   const d = diagram();
-  assert.deepEqual(modelSteps(d).map(step => (stepStatus(step, status(false)) || {}).metrics), [[], [], []]);
+  // The outer array is built in the vm realm: plain() compares it by value only.
+  assert.deepEqual(plain(modelSteps(d).map(step => (stepStatus(step, status(false)) || {}).metrics)), [[], [], []]);
 });
 
 test('4 Metrics on: the connection first, then its end nodes (or the note nodes), each once, only carriers with metrics', () => {

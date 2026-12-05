@@ -260,7 +260,7 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
   var wrap = el('div', 'steps-view');
   var bar = el('div', 'steps-toolbar', null, wrap);
   var copy = el('button', 'mbtn steps-copy', 'Copy as text', bar); copy.type = 'button';
-  var status = el('span', 'steps-copy-status', '', bar); status.setAttribute('role', 'status');
+  var copyStatus = el('span', 'steps-copy-status', '', bar); copyStatus.setAttribute('role', 'status');
   var linked = Object.create(null), live = status && status.live ? status : null;
   function nodeName(id, title, parent){
     /* #1479: a status dot before the name: the node's live state, its keys in the tooltip. */
@@ -358,8 +358,8 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
   var gen = 0;
   copy.addEventListener('click', function(){
     var text = sequenceStepsMarkdown(model, protos, status), mine = ++gen;
-    function done(){ if (mine === gen) status.textContent = 'Copied as Markdown.'; }
-    function fallback(){ if (mine !== gen) return; if (fallbackCopy(win, text, copy)) done(); else status.textContent = 'Copy failed. Select the text shown and copy it.'; }
+    function done(){ if (mine === gen) copyStatus.textContent = 'Copied as Markdown.'; }
+    function fallback(){ if (mine !== gen) return; if (fallbackCopy(win, text, copy)) done(); else copyStatus.textContent = 'Copy failed. Select the text shown and copy it.'; }
     try {
       if (win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();

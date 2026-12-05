@@ -46,13 +46,19 @@
    | a status change redraws Sequence and Steps                               | 4    |
    | BLOCKED verdict chip is the Blocked colour                               | 4    |
    | no tracking data: no legend, no status classes, no Tickets/Metrics       | 5    |
-   | Copy as text: ticket keys and statuses; metrics only while on            | 6    | */
+   | Copy as text: ticket keys and statuses; metrics only while on            | 6    |
+   | missing-work markers alone (no ticket keys) make a live board: Missing   | 7    |
+   |   state on the Sequence column and arrow and the Steps dot and line      |      |
+   | imported node and connection (topology import nodeTracking/edgeTracking):| 8    |
+   |   Sequence column/arrow state and keys, Steps Tickets row with tracker   |      |
+   |   links, arrow metric, node verdict mark, Steps Metrics row              |      | */
 import {readFile,writeFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {test,expect} from '../helpers/test.mjs';
 import {repo} from '../helpers/prepare.mjs';
-import {doorbell} from '../fixtures/sequence-view.mjs';
+import {C,checkout,doorbell} from '../fixtures/sequence-view.mjs';
 
 const SITE='https://acme.atlassian.net/browse/';
 const TITLES={'HW-123':'Debounce the doorbell button','HW-124':'Stabilize the hardware event signal','FW-45':'Deliver firmware events',
@@ -72,18 +78,43 @@ async function board(){
   spec.page.sections[0].id='epic';
   return spec;
 }
-async function open(page,server,raw,name,{telemetry=true}={}){
+async function open(page,server,raw,name,{telemetry=SAMPLES}={}){
   await page.setViewportSize({width:1600,height:1100});
   await page.addInitScript(samples=>{
     window.flowviewBooted=ctl=>{window.ctl=ctl;};
     if(samples)window.flowviewTelemetry={provider:()=>Promise.resolve(JSON.parse(JSON.stringify(samples)))};
-  },telemetry?SAMPLES:null);
+  },telemetry || null);
   const input=path.join(server.root,name+'.json'),output=path.join(server.root,name+'.html');
   await writeFile(input,JSON.stringify(raw));
   execFileSync('python3',[path.join(repo,'tools/inject.py'),input,path.join(repo,'template/flowview.html'),output]);
   await page.goto(server.origin+'/'+name+'.html');
   await page.waitForFunction(()=>!!(window.ctl && window.ctl.liveStatus));
   return page.locator('#docview');
+}
+/* The checkout board (examples/canon/topology) importing platform/core as platform::*. tickets and
+   telemetry on the imported API node and Persist connection come from the import's nodeTracking
+   and edgeTracking, as an importer adds them. */
+const CALL={kind:'call',signals:{rate:{grafana:'sum(rate(persist_total[5m]))*3600',unit:'req/h'}},proof:{rate:{min:1}}};
+const SERVICE={kind:'service',signals:{rate:{grafana:'sum(rate(http_requests_total{app="api"}[5m]))*3600',unit:'req/h'}},proof:{rate:{min:1}}};
+const IMPORT_SAMPLES={'platform::api':{signals:{rate:{value:50}}},'platform::api->platform::store':{signals:{rate:{value:500}}}};
+const IMPORT_MAP={'LOC-1':{state:'done',title:'Checkout form'},'LOC-2':{state:'done',title:'Submit call'},'IMP-1':{state:'active',title:'Platform API'},'IMP-2':{state:'blocked',title:'Persist orders'}};
+function importedBoard(){
+  const read=name=>JSON.parse(readFileSync(path.join(repo,'examples/canon/topology',name),'utf8'));
+  const consumer=read('checkout.json'),provider=read('platform.json'),d=consumer.page.sections[0].diagram;
+  d.nodes.client.tickets=['LOC-1'];d.edges[0].tickets=['LOC-2'];
+  d.topologyImports[0].nodeTracking={api:{tickets:['IMP-1'],telemetry:SERVICE}};
+  d.topologyImports[0].edgeTracking={'api->store':{tickets:['IMP-2'],telemetry:CALL}};
+  consumer.page.tracking={jira:{site:'https://jira.test'}};
+  const raw=JSON.parse(JSON.stringify(C.FlowTopology.materialize([consumer,provider])[0]));
+  const errors=C.validate(C.normalize(raw)).errors;if(errors.length)throw Error('imported fixture is invalid: '+errors.join('; '));
+  return raw;
+}
+/* The checkout board with no ticket anywhere, only missing-work markers on the client and its call. */
+function missingWorkBoard(){
+  const raw=checkout('aurora'),d=raw.page.sections[0].diagram;
+  d.nodes.client.missingWork=true;d.edges.find(e=>e.from==='client' && e.to==='platform::api').missingWork=true;
+  const errors=C.validate(C.normalize(raw)).errors;if(errors.length)throw Error('missing-work fixture is invalid: '+errors.join('; '));
+  return raw;
 }
 const apply=(page,map)=>page.evaluate(map=>window.ctl.liveStatus.apply(map),map);
 const showGroup=sec=>sec.getByRole('group',{name:'Show',exact:true});
@@ -270,4 +301,57 @@ test('6 Copy as text includes the ticket keys and statuses, and the metrics only
   text=await copied();
   expect(text).toContain('   Metrics: press: rate 484 presses/h (PROVEN)\n');
   expect(text).toContain('   Metrics: event: rate 470 req/h · errors 19.2 req/h · p95 415 ms (DONE · DEGRADED); Event ingest: rate 470 req/h · errors 19.2 req/h (DONE · DEGRADED)\n');
+});
+
+test('7 missing-work markers alone make a live board: the Missing state on the Sequence column and arrow and on the Steps dot and line',async({page,server})=>{
+  const root=await open(page,server,missingWorkBoard(),'seq-live-7',{telemetry:null}),sec=root.locator('#section-checkout');
+  await expect(sec.locator('.boardcanvas svg').first()).toBeVisible();
+  // Guard: the diagram paints the marked node Missing with no ticket and no Jira answer.
+  await expect(sec.locator('.boardcanvas g.node[data-dv-node="client"]').first()).toHaveAttribute('data-live-appearance','missing');
+  await choose(sec,'Sequence');await expect(sec.locator('.sequence-view')).toBeVisible();
+  await expect(sec.getByRole('group',{name:'Status',exact:true})).toBeVisible();
+  await expect(column(sec,'client','success')).toHaveAttribute('data-live-appearance','missing');
+  await expect(entry(sec,'client->platform::api','success')).toHaveAttribute('data-live-appearance','missing');
+  await choose(sec,'Steps');await expect(sec.locator('.steps-view')).toBeVisible();
+  const first=step(sec,1,'success');
+  await expect(first.locator('.steps-status-dot').first()).toHaveAttribute('data-live-appearance','missing');
+  await expect(first.locator('.steps-connection').first()).toHaveAttribute('data-live-appearance','missing');
+  await expect(first.locator('.steps-tickets')).toHaveCount(0);
+});
+
+test('8 an imported node and connection: their status and keys in Sequence, their tickets in Steps, and their metrics',async({page,server})=>{
+  const root=await open(page,server,importedBoard(),'seq-live-8',{telemetry:IMPORT_SAMPLES}),sec=root.locator('#section-checkout');
+  await apply(page,IMPORT_MAP);
+  await expect(sec.locator('.boardcanvas svg').first()).toBeVisible();
+  await expect(sec.locator('.boardcanvas g.node[data-dv-node="platform::api"]').first()).toHaveAttribute('data-live-appearance','active');
+  await choose(sec,'Sequence');await expect(sec.locator('.sequence-view')).toBeVisible();
+  for(const [id,state,keys] of [['client','done','LOC-1'],['platform::api','active','IMP-1']]){
+    await expect(column(sec,id,'success'),id+' column state').toHaveAttribute('data-live-appearance',state);
+    await expect(column(sec,id,'success').locator('.seq-column-keys')).toContainText(keys);
+  }
+  const persist=entry(sec,'platform::api->platform::store','success');
+  await expect(persist).toHaveAttribute('data-live-appearance','blocked');
+  await expect(persist.locator('.seq-label .seq-label-keys')).toHaveText('IMP-2');
+  await expect(entry(sec,'client->platform::api','success').locator('.seq-label .seq-label-keys')).toHaveText('LOC-2');
+  await choose(sec,'Steps');await expect(sec.locator('.steps-view')).toBeVisible();
+  const tickets=step(sec,2,'success').getByRole('group',{name:'Tickets',exact:true});
+  await expect(tickets).toBeVisible();
+  expect(await keysOf(tickets)).toEqual(['IMP-2','IMP-1']);
+  for(const [key,label] of [['IMP-2','Blocked'],['IMP-1','In progress']]){
+    const item=tickets.locator('.steps-ticket[data-ticket="'+key+'"]');
+    await expect(item.locator('a.steps-ticket-key')).toHaveAttribute('href','https://jira.test/browse/'+key);
+    await expect(item.locator('.steps-ticket-title')).toHaveText(IMPORT_MAP[key].title);
+    await expect(item.locator('.dv-live-state-pill')).toHaveText(label);
+  }
+  expect(await keysOf(step(sec,1,'success').getByRole('group',{name:'Tickets',exact:true}))).toEqual(['LOC-2','LOC-1','IMP-1']);
+  // Metrics on: the imported connection's value and verdict, the imported node's mark and Steps groups.
+  await page.evaluate(()=>window.ctl.telemetry.setEnabled(true));
+  const metrics=step(sec,2,'success').getByRole('group',{name:'Metrics',exact:true});
+  await expect(metrics).toBeVisible();
+  expect(await metrics.locator('.steps-metric').evaluateAll(items=>items.map(i=>[i.getAttribute('data-carrier'),i.querySelector('.seq-verdict').textContent.trim()])))
+    .toEqual([['platform::api->platform::store','BLOCKED'],['platform::api','IN PROGRESS · LIVE EARLY']]);
+  await expect(metrics.locator('.steps-metric[data-carrier="platform::api->platform::store"]')).toContainText('500 req/h');
+  await choose(sec,'Sequence');
+  await expect(persist.locator('.seq-metric')).toContainText('500 req/h');await expect(persist.locator('.seq-metric')).toHaveAttribute('data-verdict','blocked');
+  await expect(column(sec,'platform::api','success').locator('.seq-verdict-mark')).toHaveAttribute('data-verdict','active-live-early');
 });

@@ -2362,7 +2362,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
   /* #1479: what a section's Sequence and Steps views show of this board (the status object in
      core/sequence.js), from the same map, appearances, ticket links and telemetry view the
      diagram paints with: no provider call. element is the section; diagram is what the views
-     draw. null on a board with no ticket references while Metrics is off, so a Jira-free board
+     draw. null on a board with no ticket references or missing-work markers while Metrics is off, so a Jira-free board
      looks exactly as before. Live off keeps the metrics (they have their own switch) and drops
      every ticket and status. */
   function viewStatus(element,diagram){
@@ -2392,7 +2392,8 @@ function createLiveStatus(ctl,page,options,renderOptions){
         out.tickets[key]={state:state,label:state?LIVE_STATUS_LABELS[state]:'No status',title:entry && typeof entry.title==='string'?entry.title.trim():'',
           url:liveStatusTicketURL(source.tracking,key,entry,liveStatusPageTicketURL(source,key))};
       });
-      out.live=keys.length>0;
+      // Live on the diagram's own condition (presentationActive): ticket keys, or missing-work markers alone (red Missing).
+      out.live=keys.length>0 || missingWorkCount()>0;
       if(!out.live){out.nodes={};out.edges={};out.steps={};}
     }
     // Metrics: only while the board's Metrics overlay is on, from the view the canvas cards use.

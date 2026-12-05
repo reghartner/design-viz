@@ -28,8 +28,8 @@
    #1479 live status. On a status board the live-status controller (viewStatus in
    viewer/live-status.js) hands the views one plain status object, read from the same map,
    rollups and telemetry view the diagram paints with; null on a board with no ticket
-   references while Metrics is off, and the views are then exactly as above. live is false
-   (no legend, tickets or status) without ticket references or while Live is off.
+   references or missing-work markers while Metrics is off, and the views are then exactly as
+   above. live is false (no legend, tickets or status) without either, or while Live is off.
      status: {live, labels: {state: label}, nodes: {id: {state, tickets}}, edges: {'from->to': {state, tickets}},
               steps: {sourceIndex: [ticket key, ...]}, tickets: {key: {state, label, title, url}},
               metrics: null (Metrics overlay off) | {window, carriers: {id: {headline,

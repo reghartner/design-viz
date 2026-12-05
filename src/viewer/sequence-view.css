@@ -72,3 +72,44 @@ button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decorat
 .steps-code-purpose{color:var(--dfaint);}
 @media (max-width:640px){.steps-step{grid-template-columns:26px minmax(0,1fr);}.steps-time{grid-column:2;grid-row:auto;}.steps-body{grid-column:2;grid-row:auto;}}
 .has-document-navigation.explore-alt-active :is(.reader-zoom-controls,.reader-toolbar>.reader-button[aria-label="Fit"]){visibility:hidden;}
+/* #1479 live status and metrics on a status board. The status colours are the diagram's own
+   (.dv-live-<state> and the --dv-live-* variables in style.core.css). */
+.seq-status-host[hidden]{display:none !important;}
+.seq-status-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;}
+.seq-status-legend .dv-live-state-pill{font-size:11px;line-height:1.5;padding:0 6px;border-radius:6px;}
+.seq-status-metrics{margin-left:8px;font:600 11px 'IBM Plex Mono',monospace;color:var(--dfaint);}
+/* Sequence: a column header takes its node's status like the diagram node card; an arrow takes
+   its connection's colour and keeps its protocol dash; a note box takes its node's status. */
+.seq-column[data-live-appearance] .seq-column-box,.seq-entry[data-live-appearance] .seq-note{fill:color-mix(in srgb,var(--dv-live-color) var(--dv-live-fill,15%),var(--dbg,#fff));
+  stroke:var(--dv-live-line);stroke-width:var(--dv-live-node-width,2px);stroke-dasharray:var(--dv-live-dash,none);stroke-opacity:1;}
+.seq-column[data-live-appearance] .seq-column-title{fill:var(--dv-live-ink,var(--dink,currentColor));}
+.seq-column-keys{font:600 9px 'IBM Plex Mono',monospace;fill:var(--dv-live-ink,var(--dfaint,currentColor));opacity:.85;}
+.seq-entry[data-live-appearance] .seq-arrow{stroke:var(--dv-live-color) !important;}
+.seq-entry[data-live-appearance] .seq-head{fill:var(--dv-live-color) !important;}
+.seq-label-keys{font:600 10px 'IBM Plex Mono',monospace;fill:var(--dv-live-color,var(--dfaint,currentColor));}
+/* Verdict colours: the Status panel's proof groups; BLOCKED and MISSING in the Blocked colour. */
+.seq-metric,.seq-verdict,.seq-verdict-mark{--seq-verdict:var(--dfaint,#7e93b8);}
+:is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="proven"]{--seq-verdict:color-mix(in srgb,var(--dv-live-done) 72%,var(--dtext,#000));}
+:is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="degraded"]{--seq-verdict:var(--dv-metrics-error,#e81717);}
+:is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="unproven"]{--seq-verdict:color-mix(in srgb,var(--dv-metrics-amber,#e8a300) 80%,var(--dtext,#000));}
+:is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="liveEarly"]{--seq-verdict:var(--dv-live-active);}
+:is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="blocked"]{--seq-verdict:var(--dv-live-blocked);}
+.seq-metric{font:600 10.5px 'IBM Plex Mono',monospace;fill:var(--seq-verdict);}
+.seq-verdict-mark circle{fill:var(--dbg,#fff);stroke:var(--seq-verdict);stroke-width:1.5;}
+.seq-verdict-mark text{font:700 9px 'IBM Plex Sans',sans-serif;fill:var(--seq-verdict);}
+/* Steps: node status dots, the connection line's status, Tickets and Metrics rows. */
+.steps-status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 0;vertical-align:1px;box-sizing:border-box;border:1.5px solid var(--dfaint,#999);}
+.steps-status-dot[data-live-appearance]{background:var(--dv-live-color);border-color:var(--dv-live-line);}
+.steps-connection-live[data-live-appearance]{border-left:3px solid var(--dv-live-color);padding-left:7px;margin-left:-10px;}
+.steps-row{display:flex;gap:10px;align-items:baseline;margin:6px 0 2px;font-size:12.5px;}
+.steps-row-label{flex:none;width:58px;font:600 10.5px 'IBM Plex Mono',monospace;color:var(--dfaint);text-transform:uppercase;letter-spacing:.04em;}
+.steps-row-items{display:flex;flex-wrap:wrap;gap:6px 14px;min-width:0;}
+.steps-ticket{display:inline-flex;align-items:baseline;gap:6px;min-width:0;}
+.steps-ticket-key{font:600 12px 'IBM Plex Mono',monospace;color:inherit;}
+a.steps-ticket-key{text-decoration:underline;text-underline-offset:2px;}
+.steps-ticket-title{color:var(--dtext);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.steps-ticket-state{font-size:11px;line-height:1.5;padding:0 6px;border-radius:6px;}
+.steps-metric{color:var(--dtext);}
+.steps-metric-name{font-weight:600;color:var(--dink);}
+.seq-verdict{display:inline-block;font:700 10px 'IBM Plex Mono',monospace;color:var(--seq-verdict);border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-left:2px;white-space:nowrap;}
+.seq-verdict[data-glyph]::before{content:attr(data-glyph) ' ';}

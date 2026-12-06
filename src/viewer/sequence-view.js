@@ -64,11 +64,14 @@ function sequenceSvg(tag, attrs, parent, text){
 /* The static sequence diagrams: one per shown path (#1480), each with only the nodes that
    path uses as its columns, under the path's title when more than one path is shown. Each
    SVG sits in its own .seq-scroll box, which scrolls sideways when the diagram is wider than
-   the view; the zoom (applySequenceZoom) sets its drawn size. */
-function createSequenceDiagram(model, diagram, protos, skin, linkOptions, status){
-  var wrap = document.createElement('div'); wrap.className = 'sequence-view';
-  var multi = model.groups.length > 1;
-  model.groups.forEach(function(group){
+   the view; the zoom (applySequenceZoom) sets its drawn size.
+   #1487 detail: each path's step numbers and texts (sequenceStepDetails, the Steps view's text)
+   in a .seq-detail column after its .seq-scroll; applySequenceZoom places it beside the diagram,
+   each item level with its step row, or under the diagram when the view is too narrow. */
+function createSequenceDiagram(model, diagram, protos, skin, linkOptions, status, detail){
+  var wrap = document.createElement('div'); wrap.className = 'sequence-view' + (detail ? ' seq-with-detail' : '');
+  var multi = model.groups.length > 1, details = detail ? sequenceStepDetails(model) : null;
+  model.groups.forEach(function(group, gi){
     var box = document.createElement('div'); box.className = 'seq-diagram'; box.setAttribute('data-seq-path', group.pathId == null ? '' : group.pathId);
     if (multi){
       var title = document.createElement('div'); title.className = 'seq-group'; title.setAttribute('data-seq-group', group.pathId);
@@ -78,9 +81,26 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions, status
     }
     var scroll = document.createElement('div'); scroll.className = 'seq-scroll';
     scroll.appendChild(sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status));
-    box.appendChild(scroll); wrap.appendChild(box);
+    box.appendChild(scroll);
+    if (details) box.appendChild(sequenceDetailColumn(details[gi], multi));
+    wrap.appendChild(box);
   });
   return wrap;
+}
+/* #1487 one path's detail column: an item per step, its number and its text (proseMarkup, as
+   the Steps view). Placed by layoutSequenceDetail. */
+function sequenceDetailColumn(list, multi){
+  var col = document.createElement('ol'); col.className = 'seq-detail';
+  col.setAttribute('aria-label', 'Detail text' + (multi ? ': ' + list.label : ''));
+  list.items.forEach(function(item){
+    var li = document.createElement('li'); li.className = 'seq-detail-item';
+    li.setAttribute('data-seq-number', String(item.number)); li.setAttribute('data-seq-step', String(item.sourceIndex));
+    var number = document.createElement('span'); number.className = 'seq-detail-number'; number.textContent = String(item.number);
+    var text = document.createElement('div'); text.className = 'seq-detail-text';
+    if (item.text) text.innerHTML = proseMarkup(item.text);
+    li.appendChild(number); li.appendChild(text); col.appendChild(li);
+  });
+  return col;
 }
 
 /* One path's sequence diagram: one lifeline per column of that path, one row per entry. */
@@ -234,18 +254,53 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
 /* #1480 Zoom for the sequence diagrams of one view: one scale for all of them. zoom null is
    Fit: the view's width over the widest diagram, kept between 50% and 100%. The size is set
    in pixels on each SVG (its viewBox scales the drawing), never with CSS zoom. Returns the
-   scale used, or null while the view has no width (hidden). */
+   scale used, or null while the view has no width (hidden).
+   #1487 with the detail column (.seq-with-detail): beside the diagrams when the view has room
+   for the column and SEQUENCE_DETAIL_DIAGRAM_MIN px of diagram, then Fit uses the room the column
+   leaves; else the column goes under the diagram (.seq-detail-under). The column's text keeps
+   its size at every zoom; its items are placed after the diagrams are sized. */
 var SEQUENCE_ZOOM_LEVELS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+var SEQUENCE_DETAIL_GAP = 20, SEQUENCE_DETAIL_DIAGRAM_MIN = 480, SEQUENCE_DETAIL_ITEM_GAP = 4;
 function sequenceFitScale(room, widest){ return Math.min(1, Math.max(0.5, room / Math.max(1, widest))); }
+function sequenceDetailWidth(room){ return Math.round(Math.min(380, Math.max(260, room * 0.3))); }
 function applySequenceZoom(view, zoom){
   var room = view ? view.clientWidth : 0;
   if (!room) return null;
   var svgs = Array.prototype.slice.call(view.querySelectorAll('svg.sequence-svg'));
   var natural = function(svg){ return svg.viewBox && svg.viewBox.baseVal ? svg.viewBox.baseVal : {width:Number(svg.getAttribute('width')) || 0, height:Number(svg.getAttribute('height')) || 0}; };
   var widest = svgs.reduce(function(max, svg){ return Math.max(max, natural(svg).width); }, 0);
-  var scale = typeof zoom === 'number' && zoom > 0 ? zoom : sequenceFitScale(room, widest);
+  var detail = view.classList.contains('seq-with-detail'), column = detail ? sequenceDetailWidth(room) : 0;
+  var beside = detail && room - column - SEQUENCE_DETAIL_GAP >= SEQUENCE_DETAIL_DIAGRAM_MIN;
+  view.classList.toggle('seq-detail-under', detail && !beside);
+  if (detail) view.style.setProperty('--seq-detail-width', column + 'px');
+  var fitRoom = beside ? room - column - SEQUENCE_DETAIL_GAP - 1 : room;
+  var scale = typeof zoom === 'number' && zoom > 0 ? zoom : sequenceFitScale(fitRoom, widest);
   svgs.forEach(function(svg){ var n = natural(svg); svg.style.width = (n.width * scale) + 'px'; svg.style.height = (n.height * scale) + 'px'; });
+  if (detail) layoutSequenceDetail(view, beside);
   return scale;
+}
+/* #1487 Beside: each item's top level with its step row (the step's first number in that path's
+   diagram); an item that would overlap the one above starts just under it instead. Heights are
+   read before any item moves. Under: the items flow in order. */
+function layoutSequenceDetail(view, beside){
+  Array.prototype.forEach.call(view.querySelectorAll('.seq-diagram'), function(box){
+    var col = box.querySelector('.seq-detail'), svg = box.querySelector('svg.sequence-svg');
+    if (!col) return;
+    var items = Array.prototype.slice.call(col.querySelectorAll('.seq-detail-item'));
+    if (!beside || !svg){ col.style.height = ''; items.forEach(function(item){ item.style.top = ''; }); return; }
+    var origin = col.getBoundingClientRect().top;
+    var rows = items.map(function(item){
+      var number = svg.querySelector('g.seq-entry[data-seq-number="' + item.getAttribute('data-seq-number') + '"] text.seq-number');
+      return {item:item, want:number ? number.getBoundingClientRect().top - origin : null, height:item.offsetHeight};
+    });
+    var below = 0;
+    rows.forEach(function(row){
+      var at = Math.max(row.want == null ? below : row.want, below);
+      row.item.style.top = at + 'px';
+      below = at + row.height + SEQUENCE_DETAIL_ITEM_GAP;
+    });
+    col.style.height = Math.max(svg.getBoundingClientRect().height, below) + 'px';
+  });
 }
 function sequenceZoomStep(scale, direction){
   var levels = direction > 0 ? SEQUENCE_ZOOM_LEVELS : SEQUENCE_ZOOM_LEVELS.slice().reverse();
@@ -411,6 +466,13 @@ function createSectionShowViews(box, opts){
   zoomButton('100%', null, function(){ setZoom(1); });
   zoomButton('+', 'Zoom in', function(){ setZoom(sequenceZoomStep(scale || 1, 1)); });
   var zoomValue = el('span', 'seq-zoom-value', '', zoomRow);
+  /* #1487 "Show detail text": reader state only (kept in memory with the zoom), off by default. */
+  el('span', 'seq-zoom-sep', null, zoomRow).setAttribute('aria-hidden', 'true');
+  var detail = memory.detail === true;
+  var detailButton = el('button', 'mbtn seq-detail-switch', 'Show detail text', zoomRow); detailButton.type = 'button';
+  detailButton.addEventListener('click', function(){ detail = !detail; remember(); paintDetail(); render(); });
+  function paintDetail(){ detailButton.setAttribute('aria-pressed', String(detail)); }
+  paintDetail();
   var viewHost = el('div', 'section-alt-view', null, body);
   var shell = box.querySelector('.section-viewport');
   if (shell && shell.parentNode){ shell.parentNode.insertBefore(row, shell); shell.parentNode.insertBefore(alt, shell); }
@@ -422,7 +484,7 @@ function createSectionShowViews(box, opts){
   var notes = el('div', 'section-alt-notes', null, exploreAlt);
   function explore(){ return !!(opts.viewport && opts.viewport.isExplore && opts.viewport.isExplore()); }
   function stage(){ return opts.viewport && opts.viewport.stage ? opts.viewport.stage() : null; }
-  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; }
+  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; memory.detail = detail; }
   var zoom = typeof memory.zoom === 'number' ? memory.zoom : null;
   function applyZoom(){
     var view = mode === 'sequence' ? viewHost.querySelector('.sequence-view') : null;
@@ -474,12 +536,14 @@ function createSectionShowViews(box, opts){
     statusKey = JSON.stringify(status); paintLegend(status);
     if (mode === 'diagram') return;
     var model = sequenceModel(d, {pathId:pathId});
-    var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status)
+    var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status, detail)
       : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions, status);
     viewHost.appendChild(view); sequenceLiveInk(view);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
     zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
     if (mode === 'sequence') applyZoom();
+    /* #1487 the detail items' heights change when the web fonts arrive: place them again. */
+    if (mode === 'sequence' && detail && document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (!destroyed && viewHost.contains(view)) applyZoom(); });
   }
   /* Where the switch and the views sit: Standard (a row under the section text, the views
      in place of the section viewport) or Explore (a card on the stage, the views on a page

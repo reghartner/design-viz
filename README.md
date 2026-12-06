@@ -156,6 +156,8 @@ lines for diffs. `node tools/spec-text.js` prints the same text.
 switch. Sequence draws the steps as a sequence diagram and Steps lists them with their
 connections, story time, text, code references and source link (**Copy as text** copies
 Markdown). Both show every path and step from the spec, as it is; nothing is saved.
+In Sequence, **Show detail text** (end of the Zoom row) puts each path's step numbers and
+texts in a column beside its diagram, each level with its step's row.
 
 **New: [Honeycomb trace → diagram](docs/trace-import.md).** In the workbench,
 choose **import trace…**, paste or open event JSON, and **Build diagram**.

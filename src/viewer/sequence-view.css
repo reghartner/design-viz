@@ -51,6 +51,27 @@
 .seq-note,.seq-empty{fill:color-mix(in srgb,var(--acc,#38bdf8) 10%,transparent);stroke:var(--dfaint,#7e93b8);stroke-opacity:.5;}
 .seq-empty{stroke-dasharray:4 4;}
 .seq-note-text,.seq-empty-text{fill:var(--dtext,currentColor);font-size:11.5px;}
+/* #1487 Show detail text: the switch at the end of the Zoom row; each path's column of step texts
+   beside its diagram, every path's column at one x (applySequenceZoom sets the diagram track,
+   --seq-detail-track, to the room the widest drawn path needs; a wider diagram scrolls in its
+   .seq-scroll box), each item placed level with its step row; under the diagram when the items
+   cannot all sit level. */
+.seq-zoom-sep{width:1px;height:18px;margin:0 4px;background:color-mix(in srgb,var(--dfaint,#7e93b8) 45%,transparent);}
+.sequence-view.seq-with-detail:not(.seq-detail-under) .seq-diagram{display:grid;grid-template-columns:var(--seq-detail-track,max-content) minmax(0,1fr);column-gap:20px;align-items:start;}
+.seq-with-detail .seq-diagram>.seq-group{grid-column:1 / -1;}
+.seq-detail{position:relative;list-style:none;margin:0;padding:0 0 0 14px;min-width:0;box-sizing:border-box;
+  border-left:1px solid color-mix(in srgb,var(--dfaint,#7e93b8) 30%,transparent);font:400 12.5px/1.4 'IBM Plex Sans',sans-serif;color:var(--dtext);}
+.seq-with-detail:not(.seq-detail-under) .seq-detail-item{position:absolute;left:14px;right:0;}
+.seq-detail-item{display:flex;gap:8px;align-items:flex-start;margin:0;}
+.seq-detail-under .seq-detail{border-left:0;border-top:1px solid color-mix(in srgb,var(--dfaint,#7e93b8) 30%,transparent);padding:8px 0 0;margin:6px 0 0;}
+.seq-detail-under .seq-detail-item{margin:0 0 6px;}
+.seq-detail-number{flex:none;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;text-align:center;
+  background:color-mix(in srgb,var(--dfaint,#7e93b8) 18%,transparent);color:var(--dfaint);font:600 11px/18px 'IBM Plex Mono',monospace;}
+.seq-detail-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+.seq-detail-text p,.seq-detail-text ul,.seq-detail-text ol,.seq-detail-text pre{margin:0 0 4px;}
+.seq-detail-text>:last-child{margin-bottom:0;}
+.seq-detail-text ul,.seq-detail-text ol{padding-left:18px;}
+.seq-detail-text pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;}
 /* Steps list */
 .steps-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;}
 .steps-copy-status{font-size:12px;color:var(--dfaint);}

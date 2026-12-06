@@ -189,6 +189,18 @@ function sequenceMetricText(group){
   return group.name + ': ' + group.rows.map(function(r){ return r.label + ' ' + r.text; }).join(' · ') + (group.verdictLabel ? ' (' + group.verdictLabel + ')' : '');
 }
 
+/* #1487 "Show detail text": each shown path's steps as number and text, read from the model's
+   steps (the text the Steps view and "Copy as text" show), so a step whose text differs by path
+   gives each path its own. One item per step; '' for a step without text.
+   -> [{pathId, label, items: [{number, sourceIndex, text}]}] */
+function sequenceStepDetails(model){
+  return (model && Array.isArray(model.groups) ? model.groups : []).map(function(group){
+    return {pathId:group.pathId, label:group.label, items:group.steps.map(function(step){
+      return {number:step.number, sourceIndex:step.sourceIndex, text:step.text || ''};
+    })};
+  });
+}
+
 /* "Copy as text": per step the connection lines, Time:, on a status board (#1479) Tickets: and,
    while Metrics is on, Metrics:, then the text as written (indented), Code: lines and Source:.
    A heading per path when more than one path is shown. */

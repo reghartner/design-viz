@@ -31,7 +31,12 @@
    | step link: https is a url, anything else plain text only  | step link                               |
    | Markdown: connection first, time, text as written, code,  | Markdown tests                          |
    |   source; headings per path; tags; notes; empty           |                                         |
-   | the model never edits the diagram                         | the diagram is not changed              | */
+   | the model never edits the diagram                         | the diagram is not changed              |
+   | #1487 detail text: per path number + text, own text where | detail text: one list per shown path    |
+   |   a step differs by path                                  |                                         |
+   | #1487 detail text: path filter, empty text kept           | detail text: the path filter ...        |
+   | #1487 detail text: same source as Steps view and Markdown | detail text: the text is the model's    |
+   | #1487 doorbell step 3 differs by path                     | detail text: on the doorbell example    | */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -375,4 +380,51 @@ test('Markdown: connections, time, text as written, code and source lines, tags,
     '   Wait',
     ''
   ].join('\n'));
+});
+
+/* ---- #1487 Show detail text: each path's step number and text ---- */
+
+/* sequenceStepDetails(model) -> [{pathId, label, items: [{number, sourceIndex, text}]}]: one list
+   per shown path in the model's order, one item per step of that path, the text read from the
+   model's step (the source the Steps view and the Markdown use), '' for a step without text. */
+function details(diagram, options){
+  return typeof C.sequenceModel === 'function' && typeof C.sequenceStepDetails === 'function'
+    ? plain(C.sequenceStepDetails(C.sequenceModel(diagram, options || {}))) : null;
+}
+const BRANCHED = [
+  {id:'long', label:'Long', steps:['fan', 'reply', 'done']},
+  {id:'warned', label:'Warned', steps:['fan', 'reply', 'warn']}
+];
+
+test('detail text: one list per shown path with each step\'s number and text; a step that differs by path gives each path its own text', () => {
+  assert.deepEqual(details(hand({paths:BRANCHED})), [
+    {pathId:'long', label:'Long', items:[{number:1, sourceIndex:0, text:'Ask and forward'}, {number:2, sourceIndex:1, text:'Reply'}, {number:3, sourceIndex:5, text:'Done'}]},
+    {pathId:'warned', label:'Warned', items:[{number:1, sourceIndex:0, text:'Ask and forward'}, {number:2, sourceIndex:1, text:'Reply'}, {number:3, sourceIndex:4, text:'Ay warns'}]}
+  ]);
+});
+
+test('detail text: the path filter gives only that path, and a step without text is kept with empty text', () => {
+  const diagram = hand({paths:BRANCHED});
+  delete diagram.steps[4].text;
+  assert.deepEqual(details(diagram, {pathId:'warned'}), [
+    {pathId:'warned', label:'Warned', items:[{number:1, sourceIndex:0, text:'Ask and forward'}, {number:2, sourceIndex:1, text:'Reply'}, {number:3, sourceIndex:4, text:''}]}
+  ]);
+});
+
+test('detail text: the text is the model\'s step text, the same text the Markdown carries', () => {
+  const diagram = hand({paths:BRANCHED}), m = C.sequenceModel ? C.sequenceModel(diagram, {}) : null;
+  const fromModel = m ? m.groups.map(g => g.steps.map(step => [step.number, step.text])) : null;
+  assert.deepEqual(details(diagram)?.map(list => list.items.map(item => [item.number, item.text])), fromModel);
+  const text = markdown(diagram) || '';
+  for (const list of details(diagram) || []) for (const item of list.items) assert.ok(text.includes('   ' + item.text), item.text + ' is in the Markdown');
+});
+
+test('detail text: on the doorbell example, step 3 differs between Connected and Offline retry', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '../examples/live-status/live-status.spec.json'), 'utf8'));
+  const page = C.normalize(raw);
+  const lists = details(page.sections[0].diagram);
+  assert.deepEqual(lists?.map(list => list.label), ['Connected', 'Offline retry']);
+  const third = lists?.map(list => list.items.find(item => item.number === 3)?.text);
+  assert.deepEqual(third, ['Firmware publishes a press event to the cloud.', 'Offline: the controller stores the event and retries when the link returns.']);
+  assert.deepEqual(lists?.map(list => list.items.length), [6, 6]);
 });

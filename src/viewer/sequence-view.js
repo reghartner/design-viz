@@ -255,12 +255,14 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
    Fit: the view's width over the widest diagram, kept between 50% and 100%. The size is set
    in pixels on each SVG (its viewBox scales the drawing), never with CSS zoom. Returns the
    scale used, or null while the view has no width (hidden).
-   #1487 with the detail column (.seq-with-detail): beside the diagrams when the view has room
-   for the column and SEQUENCE_DETAIL_DIAGRAM_MIN px of diagram, then Fit uses the room the column
-   leaves; else the column goes under the diagram (.seq-detail-under). The column's text keeps
-   its size at every zoom; its items are placed after the diagrams are sized. */
+   #1487 with the detail column (.seq-with-detail): first beside the diagrams, Fit using the
+   room the column leaves, every path's column starting at one x (the room the widest drawn path
+   needs: --seq-detail-track). The items are then placed and measured: if any item cannot sit
+   level with its step row (it would be pushed down more than SEQUENCE_DETAIL_PUSH_MAX px), the
+   column goes under the diagrams (.seq-detail-under) and Fit uses the whole width. The column's
+   text keeps its size at every zoom. */
 var SEQUENCE_ZOOM_LEVELS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-var SEQUENCE_DETAIL_GAP = 20, SEQUENCE_DETAIL_DIAGRAM_MIN = 480, SEQUENCE_DETAIL_ITEM_GAP = 4;
+var SEQUENCE_DETAIL_GAP = 20, SEQUENCE_DETAIL_ITEM_GAP = 4, SEQUENCE_DETAIL_PUSH_MAX = 4;
 function sequenceFitScale(room, widest){ return Math.min(1, Math.max(0.5, room / Math.max(1, widest))); }
 function sequenceDetailWidth(room){ return Math.round(Math.min(380, Math.max(260, room * 0.3))); }
 function applySequenceZoom(view, zoom){
@@ -269,20 +271,27 @@ function applySequenceZoom(view, zoom){
   var svgs = Array.prototype.slice.call(view.querySelectorAll('svg.sequence-svg'));
   var natural = function(svg){ return svg.viewBox && svg.viewBox.baseVal ? svg.viewBox.baseVal : {width:Number(svg.getAttribute('width')) || 0, height:Number(svg.getAttribute('height')) || 0}; };
   var widest = svgs.reduce(function(max, svg){ return Math.max(max, natural(svg).width); }, 0);
-  var detail = view.classList.contains('seq-with-detail'), column = detail ? sequenceDetailWidth(room) : 0;
-  var beside = detail && room - column - SEQUENCE_DETAIL_GAP >= SEQUENCE_DETAIL_DIAGRAM_MIN;
-  view.classList.toggle('seq-detail-under', detail && !beside);
-  if (detail) view.style.setProperty('--seq-detail-width', column + 'px');
-  var fitRoom = beside ? room - column - SEQUENCE_DETAIL_GAP - 1 : room;
-  var scale = typeof zoom === 'number' && zoom > 0 ? zoom : sequenceFitScale(fitRoom, widest);
-  svgs.forEach(function(svg){ var n = natural(svg); svg.style.width = (n.width * scale) + 'px'; svg.style.height = (n.height * scale) + 'px'; });
-  if (detail) layoutSequenceDetail(view, beside);
-  return scale;
+  var fixed = typeof zoom === 'number' && zoom > 0;
+  function size(scale){ svgs.forEach(function(svg){ var n = natural(svg); svg.style.width = (n.width * scale) + 'px'; svg.style.height = (n.height * scale) + 'px'; }); return scale; }
+  if (!view.classList.contains('seq-with-detail')) return size(fixed ? zoom : sequenceFitScale(room, widest));
+  var track = room - sequenceDetailWidth(room) - SEQUENCE_DETAIL_GAP - 1;
+  if (track > 0){
+    view.classList.remove('seq-detail-under');
+    var beside = size(fixed ? zoom : sequenceFitScale(track, widest));
+    view.style.setProperty('--seq-detail-track', Math.ceil(Math.min(widest * beside, track)) + 'px');
+    if (layoutSequenceDetail(view, true) <= SEQUENCE_DETAIL_PUSH_MAX) return beside;
+  }
+  view.classList.add('seq-detail-under'); view.style.removeProperty('--seq-detail-track');
+  var under = size(fixed ? zoom : sequenceFitScale(room, widest));
+  layoutSequenceDetail(view, false);
+  return under;
 }
 /* #1487 Beside: each item's top level with its step row (the step's first number in that path's
    diagram); an item that would overlap the one above starts just under it instead. Heights are
-   read before any item moves. Under: the items flow in order. */
+   read before any item moves. Returns the most any item was pushed down (px). Under: the items
+   flow in order. */
 function layoutSequenceDetail(view, beside){
+  var pushed = 0;
   Array.prototype.forEach.call(view.querySelectorAll('.seq-diagram'), function(box){
     var col = box.querySelector('.seq-detail'), svg = box.querySelector('svg.sequence-svg');
     if (!col) return;
@@ -296,11 +305,13 @@ function layoutSequenceDetail(view, beside){
     var below = 0;
     rows.forEach(function(row){
       var at = Math.max(row.want == null ? below : row.want, below);
+      if (row.want != null) pushed = Math.max(pushed, at - row.want);
       row.item.style.top = at + 'px';
       below = at + row.height + SEQUENCE_DETAIL_ITEM_GAP;
     });
     col.style.height = Math.max(svg.getBoundingClientRect().height, below) + 'px';
   });
+  return pushed;
 }
 function sequenceZoomStep(scale, direction){
   var levels = direction > 0 ? SEQUENCE_ZOOM_LEVELS : SEQUENCE_ZOOM_LEVELS.slice().reverse();

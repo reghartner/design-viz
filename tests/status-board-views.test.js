@@ -62,7 +62,8 @@ function checkBoard(rel,standard){
     }
   }
   assert.equal(std.sectionLayout.columns,24);assert.equal(exp.sectionLayout.columns,24);
-  const result=context.validate(spec.page);
+  // The validator runs in its own vm realm: compare plain copies of its arrays.
+  const result=JSON.parse(JSON.stringify(context.validate(spec.page)));
   assert.deepEqual(result.errors,[],rel+': no errors');
   assert.deepEqual(result.warnings,[],rel+': no warnings');
 }

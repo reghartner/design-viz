@@ -280,7 +280,8 @@
                     "y": 21,
                     "w": 12,
                     "h": 10,
-                    "panel": "history"
+                    "panel": "history",
+                    "hidden": true
                   },
                   {
                     "panel": "controls",
@@ -316,7 +317,8 @@
                     "x": 0,
                     "y": 32,
                     "w": 24,
-                    "h": 8
+                    "h": 8,
+                    "hidden": true
                   },
                   {
                     "panel": "controls",
@@ -352,7 +354,8 @@
                     "x": 0,
                     "y": 32,
                     "w": 24,
-                    "h": 8
+                    "h": 8,
+                    "hidden": true
                   },
                   {
                     "panel": "controls",
@@ -362,6 +365,27 @@
                     "h": 4
                   }
                 ]
+              },
+              "exploreLayout": {
+                "panels": [
+                  {
+                    "panel": "controls",
+                    "x": 0.66,
+                    "y": 0.02,
+                    "w": 0.32,
+                    "h": 0.2
+                  },
+                  {
+                    "panel": "status",
+                    "x": 0.66,
+                    "y": 0.24,
+                    "w": 0.32,
+                    "h": 0.5
+                  }
+                ],
+                "prose": {
+                  "hidden": true
+                }
               }
             }
           ],

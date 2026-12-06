@@ -192,12 +192,12 @@ in the right half; narrow hosts stack them. Use all three host profiles.
 }
 ```
 
-Also add by default the `status-controls` panel (`{"id":"controls","type":"status-controls","title":"Status controls"}`,
+Add by default the `status-controls` panel (`{"id":"controls","type":"status-controls","title":"Status controls"}`,
 the view controls) and two Views: move the arrangement above into
 `"layouts":[{"id":"standard","name":"Standard","presentation":"standard","sectionLayout":…}]` with a
 `{"panel":"controls",…,"hidden":true}` tile per profile, then `{"id":"explore","name":"Explore","presentation":"explore"}`
-with the same tiles, controls shown; `"defaultLayout":"standard"`. Copy `src/starters/epic-status-board.json`; see
-"Status boards in Explore" in docs/live-status.md.
+with controls shown, history hidden and its `exploreLayout`; `"defaultLayout":"standard"`. Copy
+`src/starters/epic-status-board.json`; see "Status boards in Explore" in docs/live-status.md.
 
 The `edit-history` panel (#827) lists the entries of `page.editHistory`
 (the board's Edit mode appends one per Save; your own change adds one agent

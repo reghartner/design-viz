@@ -339,7 +339,11 @@ test('O9 the < and > buttons sit on the slider row, step one day and stop at eac
 test('O11 buttons and the content below them stay in place when status text grows, a blocker appears or the day changes',async({page,server})=>{
  await page.setViewportSize({width:1440,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
  const timeline=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.timeline.json'),'utf8'));timeline.days[1].label='Day 2 — '+'a very long status message that must not move anything on this panel '.repeat(6);
- const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));execFileSync('python3',[path.join(repo,'tools/inject.py'),path.join(repo,'examples/live-status/live-status.spec.json'),path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
+ const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));// #1486: the board as this layout contract was written: one page (no Views, so no Contents sidebar narrowing it), no Status controls panel.
+ const board=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8')),bd=board.page.sections[0].diagram,std=bd.layouts.find(l=>l.id===bd.defaultLayout).sectionLayout;
+ bd.sectionLayout=Object.fromEntries(Object.entries(std).map(([key,value])=>[key,Array.isArray(value)?value.filter(t=>t.panel!=='controls'):value]));delete bd.layouts;delete bd.defaultLayout;bd.panels=bd.panels.filter(p=>p.type!=='status-controls');
+ const boardFile=path.join(server.root,'long-status.spec.json');await writeFile(boardFile,JSON.stringify(board));
+ execFileSync('python3',[path.join(repo,'tools/inject.py'),boardFile,path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
  const panel=page.locator('#docview .pt-live-status'),live=panel.getByRole('button',{name:'Live',exact:true}),overTime=panel.getByRole('button',{name:'Over time',exact:true}),slot=panel.locator('.dv-live-first'),next=panel.getByRole('button',{name:'Next day',exact:true}),status=panel.locator('.dv-live-status'),epic=panel.locator('.dv-live-epic');
  const places=async()=>{const out={};for(const [name,item] of Object.entries({live,overTime,slot,next})){const box=await item.boundingBox();out[name]=[box.x,box.y,box.width,box.height];}const below=await epic.boundingBox();out.epicTop=below.y;return out;};
  await expect(slot).toHaveText('No blockers');await expect(slot).toBeDisabled();const before=await places();
@@ -589,7 +593,8 @@ test('P6 claude Jira approval is an explicit click and repeats the search exactl
 test('S2 P1 explicit demo takes precedence over the claude connector',async({page,server})=>{
  await page.addInitScript(stubLiveClaude,'data');
  const root=await openStory(page,server);
- await expect(root.locator('.dv-live-demo')).toBeVisible();
+ // #1486: the example also declares a Status controls panel, hidden in its Standard View, with its own (hidden) day row.
+ await expect(root.locator('.dv-live-demo').filter({visible:true})).toBeVisible();
  await expect(root.locator('.dv-live-note')).toContainText('Day 1');
  await root.getByRole('button',{name:'Next day',exact:true}).click();
  await expect(root.locator('.dv-live-note')).toContainText('Day 2');

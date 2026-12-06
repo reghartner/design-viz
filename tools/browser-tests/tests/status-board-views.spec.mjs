@@ -9,8 +9,8 @@
    | Standard is the default View and looks as today: no Status controls panel shown; the Epic   | 1    |
    |   status panel holds Jira | Trace and the Metrics switch                                      |      |
    | the board offers two Views, Standard (selected on open) and Explore                          | 1    |
-   | Explore shows the Epic status panel and the Status controls panel; the controls sit in the   | 2    |
-   |   Status controls panel, not in Epic status                                                  |      |
+   | Explore shows the Epic status panel and the Status controls panel, both uncovered; the       | 2    |
+   |   controls sit in the Status controls panel, not in Epic status                              |      |
    | closing Epic status with its × keeps the Status controls panel                               | 2    |
    | Metrics on from the Status controls panel draws metric cards on the Explore canvas           | 2    |
    | the Panels menu brings Epic status back                                                      | 2    |
@@ -133,6 +133,7 @@ test('2 Explore: Epic status and Status controls; closing Epic status keeps the 
  await expect(button(controls,'Next day')).toBeVisible();
  await expect(metrics(status),'and not in Epic status').toHaveCount(0);
  await expect(status.locator('.dv-live-panel-body').first()).toBeVisible();
+ await expectOnTop(controls,'Status controls on the Explore canvas');await expectOnTop(status,'Epic status on the Explore canvas');
  await shot(page,info,'2-explore');
  // Close Epic status: the controls stay and still drive the canvas.
  await button(status,'Hide Epic status').click();await expect(status).toBeHidden();
@@ -146,7 +147,7 @@ test('2 Explore: Epic status and Status controls; closing Epic status keeps the 
  const choice=root.locator('.explore-panel-choices label').filter({hasText:'Epic status'}).getByRole('checkbox');
  await expect(choice).not.toBeChecked();await choice.check();await page.keyboard.press('Escape');
  await expect(status).toBeVisible();await expect(controls).toBeVisible();
- await expect(status.locator('table.dv-live-tickets')).toBeVisible();
+ await expect(status.getByRole('table',{name:'Tickets',exact:true})).toBeVisible();
  await expect(metrics(status)).toHaveCount(0);
 });
 

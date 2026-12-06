@@ -2,7 +2,8 @@
    its style, Refresh now, Live | Over time, the day row) and the connector lines (refreshed time, Demo, Snapshot), in a
    panel of their own so a reader can hide the Status panel, for example in Explore. It drives the same live-status
    controller as the Status panel, which leaves these controls out while this panel is shown and draws them again when
-   it is hidden, not in the current View or absent. Opt-in; no authored state. */
+   it is hidden, not in the current View or absent. Status boards include it, hidden in Standard and shown in Explore
+   (#1486); no authored state. */
 (function(){
   function empty(){return {};}
   var SAMPLE='<div class="dv-status-header"><div class="dv-status-top"><div class="dv-status-modes dv-status-segmented" role="group" aria-label="Status view">'+
@@ -21,7 +22,8 @@
     validatePatch:function(patch,path,panel,warnings){warnings.push(path+': status controls have no authored state');},
     fold:function(panel,steps){return foldSanitizedPanelStates(panel,steps,empty).map(empty);},
     presentation:{ambientInitial:true},
-    layout:{height:4,fallbackHeight:4,supporting:false,large:false,attachControls:false,
+    /* #1486 staysOverViews: in Explore the panel stays on screen and working over the Sequence and Steps views. */
+    layout:{height:4,fallbackHeight:4,supporting:false,large:false,attachControls:false,staysOverViews:true,
       canvasSizing:{mode:'content-fit',maxHeight:360,resizeAxis:'width'},
       sectionSizing:{minWidth:320,preferredWidth:480,maxWidth:880,aspectPolicy:'content',grow:1,height:'content'}},
     render:function(host,panel,state){return state && state.controlsSample?{html:SAMPLE}:

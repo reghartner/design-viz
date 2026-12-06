@@ -129,99 +129,253 @@
               "id": "history",
               "type": "edit-history",
               "title": "Edit history"
+            },
+            {
+              "id": "controls",
+              "type": "status-controls",
+              "title": "Status controls"
             }
           ],
-          "sectionLayout": {
-            "columns": 24,
-            "default": [
-              {
-                "x": 12,
-                "y": 0,
-                "w": 12,
-                "h": 21
-              },
-              {
-                "x": 12,
-                "y": 30,
-                "w": 12,
-                "h": 5,
-                "controls": "steps",
-                "attachTo": "diagram"
-              },
-              {
-                "x": 0,
-                "y": 0,
-                "w": 12,
-                "h": 27,
-                "panel": "status"
-              },
-              {
-                "panel": "history",
-                "x": 0,
-                "y": 35,
-                "w": 24,
-                "h": 8
+          "layouts": [
+            {
+              "id": "standard",
+              "name": "Standard",
+              "presentation": "standard",
+              "sectionLayout": {
+                "columns": 24,
+                "default": [
+                  {
+                    "x": 12,
+                    "y": 0,
+                    "w": 12,
+                    "h": 21
+                  },
+                  {
+                    "x": 12,
+                    "y": 30,
+                    "w": 12,
+                    "h": 5,
+                    "controls": "steps",
+                    "attachTo": "diagram"
+                  },
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 12,
+                    "h": 27,
+                    "panel": "status"
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 35,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 27,
+                    "w": 12,
+                    "h": 4,
+                    "hidden": true
+                  }
+                ],
+                "backstage": [
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 10
+                  },
+                  {
+                    "controls": "steps",
+                    "x": 0,
+                    "y": 10,
+                    "w": 24,
+                    "h": 6
+                  },
+                  {
+                    "panel": "status",
+                    "x": 0,
+                    "y": 16,
+                    "w": 24,
+                    "h": 16
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 32,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 40,
+                    "w": 24,
+                    "h": 4,
+                    "hidden": true
+                  }
+                ],
+                "confluence": [
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 10
+                  },
+                  {
+                    "controls": "steps",
+                    "x": 0,
+                    "y": 10,
+                    "w": 24,
+                    "h": 6
+                  },
+                  {
+                    "panel": "status",
+                    "x": 0,
+                    "y": 16,
+                    "w": 24,
+                    "h": 16
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 32,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 40,
+                    "w": 24,
+                    "h": 4,
+                    "hidden": true
+                  }
+                ]
               }
-            ],
-            "backstage": [
-              {
-                "x": 0,
-                "y": 0,
-                "w": 24,
-                "h": 10
-              },
-              {
-                "controls": "steps",
-                "x": 0,
-                "y": 10,
-                "w": 24,
-                "h": 6
-              },
-              {
-                "panel": "status",
-                "x": 0,
-                "y": 16,
-                "w": 24,
-                "h": 16
-              },
-              {
-                "panel": "history",
-                "x": 0,
-                "y": 32,
-                "w": 24,
-                "h": 8
+            },
+            {
+              "id": "explore",
+              "name": "Explore",
+              "presentation": "explore",
+              "sectionLayout": {
+                "columns": 24,
+                "default": [
+                  {
+                    "x": 12,
+                    "y": 0,
+                    "w": 12,
+                    "h": 21
+                  },
+                  {
+                    "x": 12,
+                    "y": 30,
+                    "w": 12,
+                    "h": 5,
+                    "controls": "steps",
+                    "attachTo": "diagram"
+                  },
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 12,
+                    "h": 27,
+                    "panel": "status"
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 35,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 27,
+                    "w": 12,
+                    "h": 4
+                  }
+                ],
+                "backstage": [
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 10
+                  },
+                  {
+                    "controls": "steps",
+                    "x": 0,
+                    "y": 10,
+                    "w": 24,
+                    "h": 6
+                  },
+                  {
+                    "panel": "status",
+                    "x": 0,
+                    "y": 16,
+                    "w": 24,
+                    "h": 16
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 32,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 40,
+                    "w": 24,
+                    "h": 4
+                  }
+                ],
+                "confluence": [
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 10
+                  },
+                  {
+                    "controls": "steps",
+                    "x": 0,
+                    "y": 10,
+                    "w": 24,
+                    "h": 6
+                  },
+                  {
+                    "panel": "status",
+                    "x": 0,
+                    "y": 16,
+                    "w": 24,
+                    "h": 16
+                  },
+                  {
+                    "panel": "history",
+                    "x": 0,
+                    "y": 32,
+                    "w": 24,
+                    "h": 8
+                  },
+                  {
+                    "panel": "controls",
+                    "x": 0,
+                    "y": 40,
+                    "w": 24,
+                    "h": 4
+                  }
+                ]
               }
-            ],
-            "confluence": [
-              {
-                "x": 0,
-                "y": 0,
-                "w": 24,
-                "h": 10
-              },
-              {
-                "controls": "steps",
-                "x": 0,
-                "y": 10,
-                "w": 24,
-                "h": 6
-              },
-              {
-                "panel": "status",
-                "x": 0,
-                "y": 16,
-                "w": 24,
-                "h": 16
-              },
-              {
-                "panel": "history",
-                "x": 0,
-                "y": 32,
-                "w": 24,
-                "h": 8
-              }
-            ]
-          },
+            }
+          ],
+          "defaultLayout": "standard",
           "graphFrame": {
             "x": 16,
             "y": 16,

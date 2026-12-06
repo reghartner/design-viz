@@ -582,7 +582,9 @@ function buildPanels(asideEl, d, skin, options) {
             renderHost(host, false);
             if (restoring) settlePanelAnimations(host.body);
           }
-          else unmount(hosts[id]);
+          /* #1486: a panel that stays over the Sequence and Steps views (layout.staysOverViews:
+             Status controls) keeps working while the section's other panels are inactive. */
+          else if (!panelCapability(hosts[id].panel.type, 'staysOverViews', false)) unmount(hosts[id]);
         });
       }
     },

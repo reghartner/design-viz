@@ -1623,6 +1623,8 @@ const CH_ROW=40,CH_GAP=8,CH_TOP=12,chPx=rows=>rows*CH_ROW-CH_GAP;
 const chSettle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 async function contentHeightSpec(statusRows){
  const spec=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8')),d=spec.page.sections[0].diagram,history=spec.page.editHistory;
+ // #1486: this fixture's own arrangement replaces the example's Views; it keeps the Status panel's controls.
+ delete d.layouts;delete d.defaultLayout;d.panels=d.panels.filter(p=>p.type!=='status-controls');
  d.sectionLayout={columns:24,default:[{x:0,y:0,w:24,h:CH_TOP},{panel:'status',x:0,y:CH_TOP,w:16,h:statusRows},{panel:'history',x:0,y:CH_TOP+statusRows,w:24,h:3},{controls:'steps',attachTo:'diagram',x:0,y:CH_TOP+statusRows+3,w:24,h:5}]};
  // Eight Edit history entries: that panel's content is taller than its 3-row tile.
  spec.page.editHistory=Array.from({length:8},(_,i)=>({...structuredClone(history[i%history.length]),at:'2026-10-'+(20+i)+'T10:00:00Z'}));

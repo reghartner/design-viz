@@ -6,7 +6,7 @@
 | T1 card + thumbnail | All examples (precondition: Delivery status not pressed); the four live state colors read from the page's computed --dv-live-todo/-active/-done/-blocked | in #welcome-templates the Epic status board card is visible beside other categories' cards; among the computed fills of its art svg shapes, EACH state has a fill that is a light tint of that state's color and of no other state's (HSL hue within ±10°, saturation ≥ 0.4 so neutral greys never count, lightness ≥ max(0.8, the state color's lightness + 0.1)); at least four distinct fills | no card; the default flow drawing, a single-color or unrelated svg; the saturated state colors themselves; a schematic missing one state |
 | T2 Delivery status filter | real click on the Delivery status filter button | the button is aria-pressed; visible titles in #welcome-templates are exactly [Blank diagram, Epic status board] | no filter; the card filed under Engineering too; a filter that shows every template |
 | T3 opens with demo on | real click on the card | the editor shows; the preview's Demo live status checkbox is checked | a template that opens like Paste JSON, demo off |
-| T4 authored source | #src after T3 | page.tracking.jira.epic, panels status:live-status and history:edit-history, sectionLayout.default equals Chuck's arrangement, backstage/confluence keep the example's; the text never contains demoLiveStatus (the flag is template metadata, Chuck 2026-11-02) | a copy of the worked example without Chuck's arrangement; the demo flag written into the saved document |
+| T4 authored source | #src after T3 | page.tracking.jira.epic, panels status:live-status, history:edit-history and controls:status-controls (#1486), the Standard View's default tiles (less the hidden controls tile) equal Chuck's arrangement, backstage/confluence keep the example's, an Explore View; the text never contains demoLiveStatus (the flag is template metadata, Chuck 2026-11-02) | a copy of the worked example without Chuck's arrangement; the demo flag written into the saved document |
 | T5 diagram + attached steps | #docview after T3 | the diagram tile holds the .board and the one .termbar, whose box lies inside the tile; no separate steps tile | step controls in their own tile, or no steps |
 | T6 Epic status filled | the panel:status tile | .pwidget.pt-live-status shows .dv-live-panel-body and at least two visible "state N" counts | the panel showing only its title (demo off) |
 | T7 Edit history | the panel:history tile | .pwidget.pt-edit-history shows at least one details.dv-edit-details row | a template without the history panel or its entries |
@@ -109,9 +109,13 @@ test.describe('Epic status board template (#865)',()=>{
     const text=await page.locator('#src').inputValue(),source=JSON.parse(text),d=source.page.sections[0].diagram;
     expect(text,'the demo flag never enters the document').not.toContain('demoLiveStatus');
     expect(source.page.tracking.jira.epic).toBeTruthy();
-    expect(d.panels.map(p=>[p.id,p.type])).toEqual([['status','live-status'],['history','edit-history']]);
-    expect(d.sectionLayout.default).toEqual(ARRANGEMENT);
-    expect(d.sectionLayout.backstage).toEqual(HOST_PROFILE);expect(d.sectionLayout.confluence).toEqual(HOST_PROFILE);
+    // #1486: the Status controls panel, and the arrangement in a Standard View (default; controls tile hidden) beside an Explore View.
+    expect(d.panels.map(p=>[p.id,p.type])).toEqual([['status','live-status'],['history','edit-history'],['controls','status-controls']]);
+    expect(d.layouts.map(l=>[l.id,l.presentation])).toEqual([['standard','standard'],['explore','explore']]);expect(d.defaultLayout).toBe('standard');
+    const standard=d.layouts[0].sectionLayout,shown=tiles=>tiles.filter(t=>t.panel!=='controls');
+    expect(standard.default.find(t=>t.panel==='controls').hidden).toBe(true);
+    expect(shown(standard.default)).toEqual(ARRANGEMENT);
+    expect(shown(standard.backstage)).toEqual(HOST_PROFILE);expect(shown(standard.confluence)).toEqual(HOST_PROFILE);
 
     // T5
     const view=page.locator('#docview'),tile=key=>view.locator('.section-layout-tile[data-layout-key="'+key+'"]');

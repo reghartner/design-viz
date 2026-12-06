@@ -1061,13 +1061,14 @@ width. It appears immediately, with no menu click.
 The generic desktop Workbench picker lists **Delivery → Live status**; insertion
 and Export project preserve the panel. There are no authored state or patch fields.
 
-**Status controls (#1371, opt-in).** Add `{"id":"controls","type":"status-controls","title":"Status controls"}`
-beside the Status panel (Workbench picker: **Delivery → Status controls**) to move the view controls into a panel
+**Status controls (#1371; on status boards by default, #1486).** `{"id":"controls","type":"status-controls","title":"Status controls"}`
+beside the Status panel (Workbench picker: **Delivery → Status controls**) moves the view controls into a panel
 of their own: Jira | Trace, Env, the Metrics overlay with its style and Refresh now, Live | Over time, the day row,
 and the connector lines (refreshed time, Demo, Snapshot). Both panels drive one controller. While the controls
 panel is shown, the Status panel leaves those controls out and keeps Edit, the counts, Tickets, Proof and the Trace
 details. When it is hidden (Panels menu, a step, or a View that hides it) or absent, the controls return to the
-Status panel. For Explore, show the controls and hide the Status panel in that View's tiles (`"hidden": true`).
+Status panel. The Epic status board starter and the doorbell example declare it, hidden in the Standard View's
+tiles (`"hidden": true`, so Standard looks as before) and shown in the Explore View (see below).
 
 The Jira and Trace views share one header (#1131). Its top row holds **Jira** | **Trace**,
 an **Env** select when the board names environments, **Edit** (then **Save N changes**,
@@ -1149,6 +1150,16 @@ and Over time in the panel, the Trace view finds log lines and loads traces, and
 Edit mode drops tickets on canvas nodes. The panel moves, resizes and hides like
 any Explore panel, and the **Panels** menu shows it again.
 `tools/browser-tests/tests/status-explore.spec.mjs` covers these.
+
+New status boards (the Workbench **Epic status board** starter, the doorbell example) have two Views by
+default (#1486): **Standard** (the default, unchanged) and **Explore** (`"presentation": "explore"`), which shows
+the Epic status panel and the Status controls panel. A reader can close Epic status with its × to see the whole
+canvas and keep the controls; the trace list stays in Epic status. When the Show row switches to **Sequence** or
+**Steps**, the Status controls panel stays on top of that view (other panels hide as before) and its Metrics
+switch, Jira | Trace, Live | Over time and day buttons change what Sequence and Steps show; a Status controls
+panel the reader closed stays closed. Any panel type with `layout.staysOverViews` behaves this way. Boards
+published earlier keep their arrangement: add the Explore View and the panel in the Workbench and republish.
+`tools/browser-tests/tests/status-board-views.spec.mjs` covers these.
 
 ### Proof summary and table
 

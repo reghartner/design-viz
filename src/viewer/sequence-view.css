@@ -18,6 +18,8 @@
 .section-show-float{position:absolute;left:14px;top:12px;z-index:46;padding:6px 10px;border-radius:12px;
   background:var(--explore-bg,var(--dbg,#fff));border:1px solid var(--explore-border,rgba(127,127,127,.3));box-shadow:0 2px 8px rgba(0,0,0,.12);}
 .section-viewport.explore-showing-alt :is(.explore-canvas,.explore-player,.explore-tools,.explore-window,[data-explore-panel],[data-explore-content]){visibility:hidden !important;pointer-events:none !important;}
+/* #1486: a floating Status controls window stays on top of the Sequence and Steps page (a closed one keeps [hidden]). */
+.section-viewport.explore-showing-alt .explore-stage>.explore-window.explore-window-over-views{visibility:visible !important;pointer-events:auto !important;z-index:48 !important;}
 .explore-alt{position:absolute;inset:0;z-index:47;overflow:auto;padding:14px 18px 24px;box-sizing:border-box;
   background:var(--explore-bg,var(--dbg,#fff));color:var(--dtext);}
 .explore-alt-switch{margin:0 0 10px;}

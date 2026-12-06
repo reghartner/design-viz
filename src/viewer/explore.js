@@ -813,6 +813,8 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     check.type='checkbox';text.textContent=label;choice.appendChild(check);choice.appendChild(text);choice.appendChild(note);choices.appendChild(choice);
     var w={el:el,body:body,card:card,panel:panel,prose:!!notes,label:label,state:state,grip:grip,resize:resize,check:check,note:note,hide:hide,authoredHidden:!!it.hidden,canvasSizing:sizing};
     if(sizing)el.setAttribute('data-explore-canvas-sizing',sizing.mode);
+    // #1486: shown (floating, unless the reader closed it) over the Sequence and Steps views; sequence-view.css.
+    if(!notes && panelCapability(panel.type,'staysOverViews',false))el.classList.add('explore-window-over-views');
     {
       var row=document.createElement('div');row.className='explore-panel-choice';choice.replaceWith(row);row.appendChild(choice);
       var placementLabel=document.createElement('label');placementLabel.className='explore-placement';placementLabel.textContent='Placement';

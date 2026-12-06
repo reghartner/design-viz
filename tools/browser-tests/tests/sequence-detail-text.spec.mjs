@@ -10,9 +10,11 @@
    - On: each shown path's box .seq-diagram[data-seq-path] holds, beside its .seq-scroll, a column
      .seq-detail with one .seq-detail-item[data-seq-number] per step of that path: the number
      (.seq-detail-number) and the step text (.seq-detail-text), the same text the Steps view shows
-     for that path and step (.steps-text). Each item is level with its step row (the step's first
-     text.seq-number): its top within a few pixels of the number box's top, unless the item above
-     reaches lower, then it starts just under that item. Items never overlap.
+     for that path and step (.steps-text). Beside the diagram, every item is level with its step row
+     (the step's first text.seq-number): its top within 8px of the number box's top. Items never
+     overlap. When the items cannot all sit level (rows too close for the text), the column goes
+     under the diagram instead (PR #1488 review, Chuck: measured, not a width guess).
+   - All the beside columns of one section start at the same x (the room the widest path needs).
    - Fit with the switch on leaves room for the column: diagram and column fit the section width,
      the diagram's scale is smaller than with the switch off. Zoom in / out / 100% change only the
      diagram: the column's text keeps its size and stays level with the rows.
@@ -31,14 +33,18 @@
    | on: a column per shown path, one item per step, number + Steps-view text   | 2    |
    | on: each path its own text (doorbell step 3 differs)                       | 2    |
    | reader state only: address bar and storage unchanged                       | 2    |
-   | items level with their step row at Fit and after Zoom in; never overlap    | 3    |
+   | items level with their step row at Fit (beside, doorbell 1600px); after    | 3    |
+   |   Zoom out, 100% and Zoom in level or under; never overlap                 |      |
    | Zoom changes only the diagram: column text size kept                       | 3    |
    | Fit with the switch on: diagram + column fit, no sideways scroll, smaller  | 4    |
    | off: column gone, Fit back to the old scale                                | 5    |
    | Paths set to one path: only that path's column                             | 6    |
    | status board: status, keys and metrics under arrows unchanged              | 7    |
    | plain board, narrow section: the column moves under the diagram            | 8    |
-   | Explore: switch in the Zoom row, column beside each diagram, no page scroll | 9    | */
+   | Explore: switch in the Zoom row, column beside each diagram, no page scroll | 9    |
+   | rows too close for the text (shared-downstream, 900px): every item level   | 10   |
+   |   with its row, else the column is under the diagram                       |      |
+   | all paths' beside columns share one left edge (shared-blocks, 1600px)      | 11   | */
 import {readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
@@ -62,7 +68,7 @@ async function board(){
 }
 /* The status board, opened like sequence-live-status.spec.mjs: a fixed telemetry provider, then a
    fixed Jira map applied through the controller. */
-async function openBoard(page,server,name,{width=1280,height=1000}={}){
+async function openBoard(page,server,name,{width=1600,height=1000}={}){
   await page.setViewportSize({width,height});
   await page.addInitScript(samples=>{
     window.flowviewBooted=ctl=>{window.ctl=ctl;};
@@ -108,21 +114,34 @@ const items=(scope,pathId)=>box(scope,pathId).evaluate(b=>[...b.querySelectorAll
   return {n,number:(item.querySelector('.seq-detail-number')||{}).textContent,text:((item.querySelector('.seq-detail-text')||{}).textContent||'').trim(),
     top:r.top,bottom:r.bottom,left:r.left,numTop:nr?nr.top:null,font:getComputedStyle(item.querySelector('.seq-detail-text')||item).fontSize};
 }));
-/* Level: an item starts within TOL px of its number box's top, unless the item above reaches lower;
-   then it starts just under that item (within TOL of its bottom plus a small gap). Never overlapping. */
-const TOL=6;
+/* Level: every item starts within TOL px of its number box's top, and never overlaps the item above. */
+const TOL=8;
 function expectLevel(list,label){
   expect(list.length,label+': items').toBeGreaterThan(0);
   let prevBottom=-Infinity;
   for(const it of list){
     expect(it.numTop,label+': step '+it.n+' has a row').not.toBeNull();
     expect(it.top,label+': step '+it.n+' does not overlap the item above').toBeGreaterThanOrEqual(prevBottom-0.5);
-    const pushed=prevBottom+TOL>it.numTop;
-    if(pushed)expect(it.top-prevBottom,label+': step '+it.n+' starts just under the item above').toBeLessThanOrEqual(TOL+6);
-    else expect(Math.abs(it.top-it.numTop),label+': step '+it.n+' is level with its row').toBeLessThanOrEqual(TOL);
+    expect(Math.abs(it.top-it.numTop),label+': step '+it.n+' is level with its row').toBeLessThanOrEqual(TOL);
     prevBottom=it.bottom;
   }
-  expect(Math.abs(list[0].top-list[0].numTop),label+': step 1 is level with its row').toBeLessThanOrEqual(TOL);
+}
+/* Where a path's column is: 'beside' (right of its scroll box, starting at its top), 'under' (below
+   its scroll box) or 'other'. */
+const placement=(scope,pathId)=>box(scope,pathId).evaluate(b=>{
+  const s=b.querySelector('.seq-scroll').getBoundingClientRect(),c=b.querySelector('.seq-detail')?.getBoundingClientRect();
+  if(!c)return 'none';
+  if(c.left>=s.right-1 && c.top<s.bottom)return 'beside';
+  if(c.top>=s.bottom-1)return 'under';
+  return 'other';
+});
+/* Level beside the diagram, or the column under it with the items in order. */
+async function expectLevelOrUnder(scope,pathId,label){
+  const where=await placement(scope,pathId),list=await items(scope,pathId);
+  expect(['beside','under'],label+': the column is beside or under the diagram').toContain(where);
+  if(where==='beside')expectLevel(list,label+' (beside)');
+  else for(let i=1;i<list.length;i++)expect(list[i].top,label+' (under): step '+list[i].n+' is under step '+list[i-1].n).toBeGreaterThanOrEqual(list[i-1].bottom-0.5);
+  return list;
 }
 /* Sizes of the view: its width, each diagram's natural and drawn width, its scroll box, its column,
    and whether the page scrolls sideways. */
@@ -175,21 +194,26 @@ test('2 on: each shown path has a column with one item per step, the number and 
   expect(await storage(page),'the switch is reader state only').toEqual(before);
 });
 
-test('3 each item is level with its step row at Fit and after Zoom in; items never overlap; the column keeps its text size',async({page,server})=>{
+test('3 each item is level with its step row at Fit, and after Zoom out, 100% and Zoom in (or the column is under the diagram); items never overlap; the column keeps its text size',async({page,server})=>{
   const {sec}=await openBoard(page,server,'seq-detail-3');
   await choose(sec,'Sequence');await expect(sec.locator('.sequence-view')).toBeVisible();
   await setDetail(sec,true);
   await expect(zoomButton(sec,'Fit')).toHaveAttribute('aria-pressed','true');
   const fit={};
-  for(const pathId of ['happy','offline']){await expect(column(sec,pathId)).toBeVisible();fit[pathId]=await items(sec,pathId);expectLevel(fit[pathId],pathId+' at Fit');}
-  const fitPercent=await percent(sec);
-  await zoom(sec,'Zoom in');
-  await expect.poll(()=>percent(sec)).toBeGreaterThan(fitPercent);
   for(const pathId of ['happy','offline']){
-    const zoomed=await items(sec,pathId);expectLevel(zoomed,pathId+' after Zoom in');
-    expect(zoomed.map(it=>it.font),pathId+': text size kept').toEqual(fit[pathId].map(it=>it.font));
-    // The column stays beside the diagram.
-    for(const it of zoomed)expect(it.left,pathId+' step '+it.n+' is right of the diagram box').toBeGreaterThanOrEqual((await sizes(sec,page)).diagrams.find(d=>d.path===pathId).scrollRight-1);
+    await expect(column(sec,pathId)).toBeVisible();
+    expect(await placement(sec,pathId),pathId+' at Fit: beside the diagram at 1600px').toBe('beside');
+    fit[pathId]=await items(sec,pathId);expectLevel(fit[pathId],pathId+' at Fit');
+  }
+  let last=await percent(sec);
+  for(const [name,moves] of [['Zoom out',p=>p<last],['100%',p=>p===100],['Zoom in',p=>p>100]]){
+    await zoom(sec,name);
+    await expect.poll(async()=>moves(await percent(sec)),{message:name+' changes the scale'}).toBe(true);
+    last=await percent(sec);
+    for(const pathId of ['happy','offline']){
+      const zoomed=await expectLevelOrUnder(sec,pathId,pathId+' after '+name);
+      expect(zoomed.map(it=>it.font),pathId+' after '+name+': text size kept').toEqual(fit[pathId].map(it=>it.font));
+    }
   }
 });
 
@@ -300,4 +324,40 @@ test('9 Explore: the switch is at the end of the Zoom row on the Explore page; e
   const south=await items(alt,'south');
   expect(south.map(it=>it.text)).toEqual(['Hop 1 of south','Hop 2 of south']);
   expectLevel(south,'explore south');
+});
+
+/* The examples/shared-downstream boards, opened as they are (no tracking data). */
+async function openExample(page,server,file,name,width){
+  await page.setViewportSize({width,height:1000});
+  const raw=JSON.parse(await readFile(path.join(repo,'examples/shared-downstream',file),'utf8'));
+  const root=await inject(page,server,raw,name),sec=root.locator('#section-'+raw.page.sections[0].id);
+  await expect(sec.locator('.boardcanvas svg').first()).toBeVisible();
+  await choose(sec,'Sequence');await expect(sec.locator('.sequence-view')).toBeVisible();
+  await setDetail(sec,true);
+  return sec;
+}
+
+test('10 rows too close for the text (shared-downstream in a 900px window): every item is level with its row, or the column is under the diagram',async({page,server})=>{
+  const sec=await openExample(page,server,'shared-downstream.spec.json','seq-detail-10',900);
+  const paths=await sec.locator('.sequence-view .seq-diagram').evaluateAll(boxes=>boxes.map(b=>b.getAttribute('data-seq-path')));
+  expect(paths,'fixture: both paths shown').toEqual(['button','motion']);
+  for(const pathId of paths){await expect(column(sec,pathId)).toBeVisible();await expectLevelOrUnder(sec,pathId,pathId+' at 900px');}
+  expect((await sizes(sec,page)).pageOverflow,'the page does not scroll sideways').toBeLessThanOrEqual(0);
+  // Wider, the doorbell board keeps its column beside the diagram.
+  const {sec:wideSec}=await openBoard(page,server,'seq-detail-10b');
+  await choose(wideSec,'Sequence');await setDetail(wideSec,true);
+  for(const pathId of ['happy','offline'])expect(await placement(wideSec,pathId),pathId+' at 1600px').toBe('beside');
+});
+
+test('11 all paths of a section start their beside columns at the same x (shared-blocks, 1600px)',async({page,server})=>{
+  const sec=await openExample(page,server,'shared-blocks.spec.json','seq-detail-11',1600);
+  const paths=await sec.locator('.sequence-view .seq-diagram').evaluateAll(boxes=>boxes.map(b=>b.getAttribute('data-seq-path')));
+  expect(paths,'fixture: three paths shown').toEqual(['normal','retry','offline']);
+  const s=await sizes(sec,page);
+  expect(new Set(s.diagrams.map(d=>Math.round(d.natural))).size,'fixture: the paths have different widths').toBeGreaterThan(1);
+  for(const pathId of paths)expect(await placement(sec,pathId),pathId+' beside its diagram').toBe('beside');
+  const lefts=s.diagrams.map(d=>d.col.left);
+  expect(Math.max(...lefts)-Math.min(...lefts),'columns share one left edge: '+lefts.map(Math.round).join(', ')).toBeLessThanOrEqual(1);
+  for(const d of s.diagrams)expect(d.col.right,d.path+': the column fits the section').toBeLessThanOrEqual(s.right+1);
+  for(const pathId of paths)expectLevel(await items(sec,pathId),pathId);
 });

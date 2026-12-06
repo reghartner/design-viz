@@ -16,7 +16,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.join(__dirname,'..'),context={};
+// URL is a host global the validator's link checks use; a bare vm context lacks it.
+const root=path.join(__dirname,'..'),context={URL,URLSearchParams};
 vm.createContext(context);
 vm.runInContext(['validator.js','engine.js'].map(name=>readSource(name)).join('\n'),context);
 const read=rel=>JSON.parse(fs.readFileSync(path.join(root,rel),'utf8'));

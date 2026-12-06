@@ -339,19 +339,26 @@ test('O9 the < and > buttons sit on the slider row, step one day and stop at eac
 test('O11 buttons and the content below them stay in place when status text grows, a blocker appears or the day changes',async({page,server})=>{
  await page.setViewportSize({width:1440,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
  const timeline=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.timeline.json'),'utf8'));timeline.days[1].label='Day 2 — '+'a very long status message that must not move anything on this panel '.repeat(6);
- const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));// #1486: the board as this layout contract was written: one page (no Views, so no Contents sidebar narrowing it), no Status controls panel.
- const board=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8')),bd=board.page.sections[0].diagram,std=bd.layouts.find(l=>l.id===bd.defaultLayout).sectionLayout;
- bd.sectionLayout=Object.fromEntries(Object.entries(std).map(([key,value])=>[key,Array.isArray(value)?value.filter(t=>t.panel!=='controls'):value]));delete bd.layouts;delete bd.defaultLayout;bd.panels=bd.panels.filter(p=>p.type!=='status-controls');
- const boardFile=path.join(server.root,'long-status.spec.json');await writeFile(boardFile,JSON.stringify(board));
- execFileSync('python3',[path.join(repo,'tools/inject.py'),boardFile,path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
+ const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));
+ // The shipped board: its Standard View (default) with the Status controls tile hidden, so the controls are in Epic status.
+ execFileSync('python3',[path.join(repo,'tools/inject.py'),path.join(repo,'examples/live-status/live-status.spec.json'),path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
  const panel=page.locator('#docview .pt-live-status'),live=panel.getByRole('button',{name:'Live',exact:true}),overTime=panel.getByRole('button',{name:'Over time',exact:true}),slot=panel.locator('.dv-live-first'),next=panel.getByRole('button',{name:'Next day',exact:true}),status=panel.locator('.dv-live-status'),epic=panel.locator('.dv-live-epic');
- const places=async()=>{const out={};for(const [name,item] of Object.entries({live,overTime,slot,next})){const box=await item.boundingBox();out[name]=[box.x,box.y,box.width,box.height];}const below=await epic.boundingBox();out.epicTop=below.y;return out;};
+ await expect(page.locator('#docview .pwidget.pt-status-controls'),'guard: the Standard View hides the Status controls panel').toBeHidden();
+ // statusTop/statusHeight: the status text row; epicGap: the space from its bottom to the epic box below it.
+ const places=async()=>{const out={};for(const [name,item] of Object.entries({live,overTime,slot,next})){const box=await item.boundingBox();out[name]=[box.x,box.y,box.width,box.height];}
+  const text=await status.boundingBox(),below=await epic.boundingBox();out.statusTop=text.y;out.statusHeight=text.height;out.epicGap=below.y-(text.y+text.height);out.epicTop=below.y;return out;};
+ const fixed=({live,overTime,slot,next,statusTop,epicGap})=>({live,overTime,slot,next,statusTop,epicGap});
  await expect(slot).toHaveText('No blockers');await expect(slot).toBeDisabled();const before=await places();
  await next.click();await expect(status).toHaveAttribute('title',/very long status message/);
  // #1162: long status text wraps in full below the buttons, which keep their place; only the content below moves down.
- const grown=await places(),{epicTop,...buttons}=grown,{epicTop:epicBefore,...buttonsBefore}=before;expect(buttons,'long status text').toEqual(buttonsBefore);expect(epicTop).toBeGreaterThan(epicBefore);
+ const grown=await places();expect(fixed(grown),'long status text').toEqual(fixed(before));expect(grown.epicTop).toBeGreaterThan(before.epicTop);
  expect(await status.locator('.dv-live-note').evaluate(el=>el.scrollWidth<=el.clientWidth),'the long note is shown in full').toBe(true);
- await next.click();await next.click();await expect(slot).toHaveText('First blocker');await expect(slot).toBeEnabled();expect(await places(),'a blocker appears').toEqual(before);
+ /* A blocker appearing moves no button and adds no space. #1486: on the shipped board the Standard page is narrower
+    (its two Views open the Contents sidebar), and Day 4's status line ("Day 4 — signal blocker") wraps where Day 1's
+    fits; that text height is the only change allowed, so the epic box keeps its gap below the status text. */
+ await next.click();await next.click();await expect(slot).toHaveText('First blocker');await expect(slot).toBeEnabled();
+ const blocked=await places();expect(fixed(blocked),'a blocker appears').toEqual(fixed(before));
+ expect(blocked.epicTop-before.epicTop,'the content below moves only by the status text\'s own growth').toBeCloseTo(blocked.statusHeight-before.statusHeight,1);
  // Every count chip lies inside the counts strip (#1162: the strip wraps, so none is clipped).
  expect(await panel.locator('.dv-live-counts').evaluate(strip=>{const r=strip.getBoundingClientRect();const chips=[...strip.querySelectorAll('[data-live-count]')].filter(el=>el.getClientRects().length);return chips.length>0 && chips.every(el=>{const b=el.getBoundingClientRect();return b.left>=r.left-1 && b.right<=r.right+1 && b.top>=r.top-1 && b.bottom<=r.bottom+1;});}),'every count chip lies inside the counts strip').toBe(true);
 });

@@ -18,7 +18,12 @@
    |   overflow ancestor and elementFromPoint); Epic status and Edit history are hidden           |      |
    | its day button changes the Sequence column status                                            | 3    |
    | its Metrics switch adds and removes the Sequence arrow metrics                               | 3    |
-   | the same for Steps (node status dots, the Steps Metrics rows)                                | 3    |
+   | its Live | Over time: Over time and a day on the Day slider show that day's status in        | 3    |
+   |   Sequence; Live brings back the live day                                                    |      |
+   | its Jira | Trace switches the board's status view (controller mode). By design Sequence and   | 3    |
+   |   Steps read no mode (viewStatus, #1479), so they keep showing the same status: asserted as  |      |
+   |   mode changed + the view unchanged                                                          |      |
+   | the same for Steps (node status dots, Over time / Live, Jira | Trace, the Steps Metrics rows) | 3    |
    | back on Diagram, the windows return                                                          | 3    |
    | Explore, Status controls closed by the reader, Show → Sequence or Steps: it stays closed     | 4    |
 
@@ -65,6 +70,10 @@ async function demoDay(page,scope,day){
   await button(scope,'Next day').click();await expect.poll(()=>dayNote(page)).toMatch(new RegExp('^Day '+(current+1)+' —'));
  }
 }
+// Over time's Day slider (index 0 = Day 1) in a scope, moved with the keyboard as a reader does.
+async function slideTo(scope,index){const s=scope.getByRole('slider',{name:'Day',exact:true});await expect(s).toBeVisible();await s.focus();await s.press('Home');for(let i=0;i<index;i++)await s.press('ArrowRight');await expect(s).toHaveValue(String(index));}
+const statusMode=page=>page.evaluate(()=>window.ctl.liveStatus.snapshot().mode);
+const trace=scope=>scope.getByRole('button',{name:/^Trace( · \d+)?$/});
 // The reader's Explore View: its tab in the toolbar's Views strip, else the Choose View picker.
 async function enterExplore(root){
  const page=root.page(),tab=page.locator('.reader-view-strip [role="tab"]').filter({hasText:/^Explore$/}).first(),picker=page.locator('select.reader-view-picker').first();
@@ -169,6 +178,15 @@ test('3 Explore, Show → Sequence and Steps: the Status controls panel stays on
  await expect(col,'Day 1: the button column is To do').toHaveAttribute('data-live-appearance','todo');
  await button(controls,'Next day').click();
  await expect(col,'a day button in Status controls changes the Sequence column').toHaveAttribute('data-live-appearance','active');
+ // Live | Over time: Over time, then Day 12 on its slider, shows that day in Sequence; Live returns to the live day (Day 2).
+ await button(controls,'Over time').click();await slideTo(controls,11);
+ await expect(col,'Over time Day 12 in Status controls changes the Sequence column').toHaveAttribute('data-live-appearance','done');
+ await button(controls,'Live').click();await expect(col,'Live brings back the live day').toHaveAttribute('data-live-appearance','active');
+ // Jira | Trace: the board's status view switches; Sequence keeps the same status (it reads no mode).
+ expect(await statusMode(page)).toBe('jira');
+ await trace(controls).click();await expect.poll(()=>statusMode(page),{message:'Trace in Status controls switches the board to the Trace view'}).toBe('trace');
+ await expect(root.locator('.explore-alt .sequence-view'),'Sequence stays shown').toBeVisible();await expect(col,'and keeps its status').toHaveAttribute('data-live-appearance','active');
+ await button(controls,'Jira').click();await expect.poll(()=>statusMode(page)).toBe('jira');
  await demoDay(page,controls,10);
  const arrowMetrics=root.locator('.explore-alt .sequence-view .seq-metric');
  await expect(arrowMetrics,'Metrics off: no arrow metrics').toHaveCount(0);
@@ -186,6 +204,14 @@ test('3 Explore, Show → Sequence and Steps: the Status controls panel stays on
  await expect.poll(states,{message:'Day 10: button done, mcu in progress'}).toEqual(['done','active']);
  await demoDay(page,controls,12);
  await expect.poll(states,{message:'a day button in Status controls changes the Steps status'}).toEqual(['done','done']);
+ // Live | Over time in Steps: Over time Day 1 shows that day's dots; Live returns to Day 12.
+ await button(controls,'Over time').click();await slideTo(controls,0);
+ await expect.poll(states,{message:'Over time Day 1 in Status controls changes the Steps status'}).toEqual(['todo','todo']);
+ await button(controls,'Live').click();await expect.poll(states,{message:'Live brings back the live day in Steps'}).toEqual(['done','done']);
+ // Jira | Trace in Steps: the mode switches, the Steps status stays.
+ await trace(controls).click();await expect.poll(()=>statusMode(page),{message:'Trace in Status controls over Steps'}).toBe('trace');
+ await expect(root.locator('.explore-alt .steps-view')).toBeVisible();await expect.poll(states,{message:'Steps keeps its status in Trace'}).toEqual(['done','done']);
+ await button(controls,'Jira').click();await expect.poll(()=>statusMode(page)).toBe('jira');
  const stepMetrics=root.locator('.explore-alt .steps-view .steps-metric');
  await expect(stepMetrics).toHaveCount(0);
  await metrics(controls).click();await expect.poll(()=>stepMetrics.count(),{message:'the Metrics switch adds the Steps metrics'}).toBeGreaterThan(0);

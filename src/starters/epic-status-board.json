@@ -1,6 +1,7 @@
 {
   "page": {
     "title": "Doorbell delivery status board",
+    "contentsOpen": false,
     "contract": "1",
     "flowview": {
       "authoredWith": "0.2.0",

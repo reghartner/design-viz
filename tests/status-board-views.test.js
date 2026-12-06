@@ -8,6 +8,7 @@
    | Standard is the default View; no bare sectionLayout beside the Views                       | 1, 2 |
    | Standard keeps today's arrangement in every host profile, plus a hidden controls tile      | 1, 2 |
    | Explore shows the Epic status panel and the Status controls panel in every host profile    | 1, 2 |
+   | page.contentsOpen:false: the reader opens with Contents closed                              | 1, 2 |
    | both validate with no errors and no warnings                                                | 1, 2 |
    The browser half (Standard, Explore, Sequence and Steps) is tools/browser-tests/tests/status-board-views.spec.mjs. */
 const {readSource}=require('../tools/source-loader.cjs');
@@ -45,6 +46,7 @@ function checkBoard(rel,standard){
   assert.ok(Array.isArray(d.layouts),rel+': diagram.layouts holds the Views');
   assert.deepEqual(d.layouts.map(l=>[l.id,l.name,l.presentation]),[['standard','Standard','standard'],['explore','Explore','explore']],rel+': Standard then Explore');
   assert.equal(d.defaultLayout,'standard',rel+': Standard stays the default View');
+  assert.equal(spec.page.contentsOpen,false,rel+': opens with Contents closed (Chuck, 2026-12-06)');
   assert.equal(d.sectionLayout,undefined,rel+': the arrangement lives in the Views, not a bare sectionLayout');
   const [std,exp]=d.layouts;
   for(const profile of PROFILES){

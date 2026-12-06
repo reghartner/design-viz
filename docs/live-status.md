@@ -1154,7 +1154,8 @@ any Explore panel, and the **Panels** menu shows it again.
 New status boards (the Workbench **Epic status board** starter, the doorbell example) have two Views by
 default (#1486): **Standard** (the default, unchanged) and **Explore** (`"presentation": "explore"`), which shows
 the Epic status panel and the Status controls panel (its `exploreLayout` puts the controls at the top right and Epic
-status below them; Edit history and the section notes start hidden, the **Panels** menu shows them). A reader can
+status below them; Edit history and the section notes start hidden, the **Panels** menu shows them). The page sets
+`"contentsOpen": false`, so the reader opens with Contents closed and Standard keeps its full width. A reader can
 close Epic status with its × to see the whole
 canvas and keep the controls; the trace list stays in Epic status. When the Show row switches to **Sequence** or
 **Steps**, the Status controls panel stays on top of that view (other panels hide as before) and its Metrics

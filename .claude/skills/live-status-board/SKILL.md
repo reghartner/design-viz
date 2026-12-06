@@ -193,10 +193,10 @@ in the right half; narrow hosts stack them. Use all three host profiles.
 ```
 
 Add by default the `status-controls` panel (`{"id":"controls","type":"status-controls","title":"Status controls"}`,
-the view controls) and two Views: move the arrangement above into
+the view controls) and two Views: put the arrangement above in
 `"layouts":[{"id":"standard","name":"Standard","presentation":"standard","sectionLayout":…}]` with a
 `{"panel":"controls",…,"hidden":true}` tile per profile, then `{"id":"explore","name":"Explore","presentation":"explore"}`
-with controls shown, history hidden and its `exploreLayout`; `"defaultLayout":"standard"`. Copy
+with controls shown, history hidden and its `exploreLayout`; `"defaultLayout":"standard"`; page `"contentsOpen":false`. Copy
 `src/starters/epic-status-board.json`; see "Status boards in Explore" in docs/live-status.md.
 
 The `edit-history` panel (#827) lists the entries of `page.editHistory`
@@ -205,7 +205,7 @@ entry, section 4b)
 newest first, below the board in every profile; a profile that does not name
 it hides it. It needs no authored state. See `docs/live-status.md` § Edit history.
 
-Rules of thumb that make the board readable:
+Rules of thumb:
 
 - One to three keys per carrier. A carrier with many keys rolls up to its
   worst state and the popover becomes a long list.

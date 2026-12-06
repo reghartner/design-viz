@@ -353,12 +353,9 @@ test('O11 buttons and the content below them stay in place when status text grow
  // #1162: long status text wraps in full below the buttons, which keep their place; only the content below moves down.
  const grown=await places();expect(fixed(grown),'long status text').toEqual(fixed(before));expect(grown.epicTop).toBeGreaterThan(before.epicTop);
  expect(await status.locator('.dv-live-note').evaluate(el=>el.scrollWidth<=el.clientWidth),'the long note is shown in full').toBe(true);
- /* A blocker appearing moves no button and adds no space. #1486: on the shipped board the Standard page is narrower
-    (its two Views open the Contents sidebar), and Day 4's status line ("Day 4 — signal blocker") wraps where Day 1's
-    fits; that text height is the only change allowed, so the epic box keeps its gap below the status text. */
- await next.click();await next.click();await expect(slot).toHaveText('First blocker');await expect(slot).toBeEnabled();
- const blocked=await places();expect(fixed(blocked),'a blocker appears').toEqual(fixed(before));
- expect(blocked.epicTop-before.epicTop,'the content below moves only by the status text\'s own growth').toBeCloseTo(blocked.statusHeight-before.statusHeight,1);
+ // A blocker appearing moves nothing: no button, not the status text, not the content below (the board opens with
+ // Contents closed, #1486, so its Standard page has today's width).
+ await next.click();await next.click();await expect(slot).toHaveText('First blocker');await expect(slot).toBeEnabled();expect(await places(),'a blocker appears').toEqual(before);
  // Every count chip lies inside the counts strip (#1162: the strip wraps, so none is clipped).
  expect(await panel.locator('.dv-live-counts').evaluate(strip=>{const r=strip.getBoundingClientRect();const chips=[...strip.querySelectorAll('[data-live-count]')].filter(el=>el.getClientRects().length);return chips.length>0 && chips.every(el=>{const b=el.getBoundingClientRect();return b.left>=r.left-1 && b.right<=r.right+1 && b.top>=r.top-1 && b.bottom<=r.bottom+1;});}),'every count chip lies inside the counts strip').toBe(true);
 });

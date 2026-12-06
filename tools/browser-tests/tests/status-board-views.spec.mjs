@@ -26,6 +26,8 @@
    | the same for Steps (node status dots, Over time / Live, Jira | Trace, the Steps Metrics rows) | 3    |
    | back on Diagram, the windows return                                                          | 3    |
    | Explore, Status controls closed by the reader, Show → Sequence or Steps: it stays closed     | 4    |
+   | the board opens with Contents closed (Chuck, 2026-12-06): at 1600 px the Standard page is as | 5    |
+   |   wide as the same board with a single View; the Contents button still opens the sidebar     |      |
 
    Tests 1 and 2 use the example as it is. Tests 3 and 4 use the example's own Views when it has them; before
    #1486 they add the same Views (the Status controls panel hidden in Standard, shown in Explore) so their red
@@ -47,8 +49,8 @@ function withViews(){
  d.layouts=[{id:'standard',name:'Standard',presentation:'standard',sectionLayout:tiles(true)},{id:'explore',name:'Explore',presentation:'explore',sectionLayout:tiles(false)}];
  d.defaultLayout='standard';delete d.sectionLayout;return spec;
 }
-async function open(page,server,spec,name){
- await page.setViewportSize({width:1440,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
+async function open(page,server,spec,name,width=1440){
+ await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{try{localStorage.setItem('dv_tour_v1','done');}catch(e){}window.flowviewBooted=ctl=>{window.ctl=ctl;};});
  const file=path.join(server.root,name+'.json'),out=path.join(server.root,name+'.html');await writeFile(file,JSON.stringify(spec));
  execFileSync('python3',[path.join(repo,'tools/inject.py'),file,path.join(repo,'template/flowview.html'),out,'--timeline',path.join(repo,'examples/live-status/live-status.timeline.json')]);
@@ -234,4 +236,27 @@ test('4 Explore: a Status controls panel the reader closed stays closed over Seq
   await expect(controls,'closed by the reader: stays closed over '+view).toBeHidden();
  }
  await choose(root,'Diagram');await expect(controls,'and on Diagram').toBeHidden();await expect(status).toBeVisible();
+});
+
+test('5 Standard opens with Contents closed: as wide as the single-View board; the Contents button still opens it',async({page,server},info)=>{
+ // The same board with one View (its Standard tiles, no Views, no Status controls panel): one page, so no Contents sidebar.
+ const single=example(),sd=single.page.sections[0].diagram,std=sd.layouts.find(l=>l.id===sd.defaultLayout).sectionLayout;
+ sd.sectionLayout=Object.fromEntries(Object.entries(std).map(([key,value])=>[key,Array.isArray(value)?value.filter(t=>t.panel!=='controls'):value]));
+ delete sd.layouts;delete sd.defaultLayout;sd.panels=sd.panels.filter(p=>p.type!=='status-controls');
+ const statusBox=root=>root.locator('.pwidget.pt-live-status').first().boundingBox();
+ let root=await open(page,server,single,'views-5-single',1600);
+ const reference=await statusBox(root);
+ root=await open(page,server,example(),'views-5',1600);
+ const toggle=page.getByRole('button',{name:/^(Open|Close) Contents$/}).first(),sidebar=page.locator('aside.reader-contents').first();
+ await expect(toggle).toBeVisible();
+ await expect(toggle,'Contents starts closed').toHaveAttribute('aria-expanded','false');
+ await expect(sidebar,'no Contents sidebar on load').toBeHidden();
+ const shipped=await statusBox(root);
+ expect(Math.abs(shipped.x-reference.x),'Epic status starts where it does on the single-View board').toBeLessThanOrEqual(1);
+ expect(Math.abs(shipped.width-reference.width),'and is as wide').toBeLessThanOrEqual(1);
+ await shot(page,info,'5-standard-contents-closed');
+ // The Contents button still opens it, and the Views still switch from the top bar.
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(sidebar).toBeVisible();
+ expect((await statusBox(root)).x,'the open sidebar pushes the page right').toBeGreaterThan(reference.x+100);
+ await enterExplore(root);
 });

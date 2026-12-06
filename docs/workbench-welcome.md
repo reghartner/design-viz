@@ -49,7 +49,9 @@ also appears under **All examples**. It opens a diagram whose nodes and
 connections carry Jira ticket keys, with a Jira site and Epic set in
 `page.tracking` and two panels already arranged: **Epic status** on the left, the
 diagram with its step controls attached on the right, and **Edit history** below
-the diagram (the Backstage and Confluence profiles stack them full width). It is
+the diagram (the Backstage and Confluence profiles stack them full width). That is
+its Standard View; an **Explore** View adds the **Status controls** panel so a
+reader can close Epic status and keep the controls (#1486). It is
 the only template that opens with **Demo live status**
 checked, so the diagram and **Epic status** show sample states at once;
 **Next day** in **Epic status** moves them along. **Paste JSON**, **Open file**,

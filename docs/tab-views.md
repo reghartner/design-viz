@@ -70,6 +70,10 @@ Contents, Page n of m, Previous/Next, links, native navigation and preview state
 retain the exact section + View identity. Header View choices belong to the
 selected section. In Contents, a section with one View is one title row;
 sections with multiple Views show named View subrows.
+On a wide reader, Contents starts open when the document has more than one page.
+`"contentsOpen": false` on `page` starts it closed, with no page rail (status boards,
+#1486), so a board whose one section has a Standard and an Explore View keeps a
+full-width page; the Contents button and the View buttons still work.
 A repeated View ID in another section or Tab is independent.
 Standalone links use `d=<section>&v=<view>`. Native
 `navigate({section,view})` rejects a mismatched pair. Detail domains remain

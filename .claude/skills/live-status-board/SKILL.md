@@ -163,8 +163,7 @@ on `page` beside `title` (omit `github` when no repositories are known), and lis
 
 Add this to the diagram so the rollup is visible on open. The default profile
 puts the panel in the left half and the diagram, with its step controls attached,
-in the right half; narrow hosts stack them. The header owns Live and demo
-controls; no reader menu is needed. Use all three host profiles.
+in the right half; narrow hosts stack them. Use all three host profiles.
 
 ```json
 {
@@ -193,9 +192,12 @@ controls; no reader menu is needed. Use all three host profiles.
 }
 ```
 
-Optional: a `status-controls` panel (`{"id":"controls","type":"status-controls","title":"Status controls"}`)
-takes the view controls (Jira | Trace, Metrics, Live | Over time, the day, Refresh) out of the Status panel. For an
-Explore View, show it and hide the Status panel in that View's tiles. See `docs/live-status.md` § Live status panel.
+Add by default the `status-controls` panel (`{"id":"controls","type":"status-controls","title":"Status controls"}`,
+the view controls) and two Views: put the arrangement above in
+`"layouts":[{"id":"standard","name":"Standard","presentation":"standard","sectionLayout":…}]` with a
+`{"panel":"controls",…,"hidden":true}` tile per profile, then `{"id":"explore","name":"Explore","presentation":"explore"}`
+with controls shown, history hidden and its `exploreLayout`; `"defaultLayout":"standard"`; page `"contentsOpen":false`. Copy
+`src/starters/epic-status-board.json`; see "Status boards in Explore" in docs/live-status.md.
 
 The `edit-history` panel (#827) lists the entries of `page.editHistory`
 (the board's Edit mode appends one per Save; your own change adds one agent
@@ -203,7 +205,7 @@ entry, section 4b)
 newest first, below the board in every profile; a profile that does not name
 it hides it. It needs no authored state. See `docs/live-status.md` § Edit history.
 
-Rules of thumb that make the board readable:
+Rules of thumb:
 
 - One to three keys per carrier. A carrier with many keys rolls up to its
   worst state and the popover becomes a long list.
@@ -222,10 +224,6 @@ Validate with `node tools/validate.js <spec.json>`; tracking problems are
 warnings, never errors. In the Workbench the same fields live under
 **Inspect → Tracking** on a selected node or connection, and **Demo live
 status** beside Preview paints sample colors without touching Jira.
-
-For a full-canvas board, add a View with `"presentation": "explore"`; the Live
-status panel floats over the canvas and keeps every mode (see "Status boards in
-Explore" in docs/live-status.md).
 
 ## 2b. Dependencies
 

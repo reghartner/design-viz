@@ -339,14 +339,22 @@ test('O9 the < and > buttons sit on the slider row, step one day and stop at eac
 test('O11 buttons and the content below them stay in place when status text grows, a blocker appears or the day changes',async({page,server})=>{
  await page.setViewportSize({width:1440,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
  const timeline=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.timeline.json'),'utf8'));timeline.days[1].label='Day 2 — '+'a very long status message that must not move anything on this panel '.repeat(6);
- const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));execFileSync('python3',[path.join(repo,'tools/inject.py'),path.join(repo,'examples/live-status/live-status.spec.json'),path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
+ const file=path.join(server.root,'long-status.timeline.json'),out=path.join(server.root,'long-status.html');await writeFile(file,JSON.stringify(timeline));
+ // The shipped board: its Standard View (default) with the Status controls tile hidden, so the controls are in Epic status.
+ execFileSync('python3',[path.join(repo,'tools/inject.py'),path.join(repo,'examples/live-status/live-status.spec.json'),path.join(repo,'template/flowview.html'),out,'--timeline',file]);await page.goto(server.origin+'/long-status.html#live=demo');
  const panel=page.locator('#docview .pt-live-status'),live=panel.getByRole('button',{name:'Live',exact:true}),overTime=panel.getByRole('button',{name:'Over time',exact:true}),slot=panel.locator('.dv-live-first'),next=panel.getByRole('button',{name:'Next day',exact:true}),status=panel.locator('.dv-live-status'),epic=panel.locator('.dv-live-epic');
- const places=async()=>{const out={};for(const [name,item] of Object.entries({live,overTime,slot,next})){const box=await item.boundingBox();out[name]=[box.x,box.y,box.width,box.height];}const below=await epic.boundingBox();out.epicTop=below.y;return out;};
+ await expect(page.locator('#docview .pwidget.pt-status-controls'),'guard: the Standard View hides the Status controls panel').toBeHidden();
+ // statusTop/statusHeight: the status text row; epicGap: the space from its bottom to the epic box below it.
+ const places=async()=>{const out={};for(const [name,item] of Object.entries({live,overTime,slot,next})){const box=await item.boundingBox();out[name]=[box.x,box.y,box.width,box.height];}
+  const text=await status.boundingBox(),below=await epic.boundingBox();out.statusTop=text.y;out.statusHeight=text.height;out.epicGap=below.y-(text.y+text.height);out.epicTop=below.y;return out;};
+ const fixed=({live,overTime,slot,next,statusTop,epicGap})=>({live,overTime,slot,next,statusTop,epicGap});
  await expect(slot).toHaveText('No blockers');await expect(slot).toBeDisabled();const before=await places();
  await next.click();await expect(status).toHaveAttribute('title',/very long status message/);
  // #1162: long status text wraps in full below the buttons, which keep their place; only the content below moves down.
- const grown=await places(),{epicTop,...buttons}=grown,{epicTop:epicBefore,...buttonsBefore}=before;expect(buttons,'long status text').toEqual(buttonsBefore);expect(epicTop).toBeGreaterThan(epicBefore);
+ const grown=await places();expect(fixed(grown),'long status text').toEqual(fixed(before));expect(grown.epicTop).toBeGreaterThan(before.epicTop);
  expect(await status.locator('.dv-live-note').evaluate(el=>el.scrollWidth<=el.clientWidth),'the long note is shown in full').toBe(true);
+ // A blocker appearing moves nothing: no button, not the status text, not the content below (the board opens with
+ // Contents closed, #1486, so its Standard page has today's width).
  await next.click();await next.click();await expect(slot).toHaveText('First blocker');await expect(slot).toBeEnabled();expect(await places(),'a blocker appears').toEqual(before);
  // Every count chip lies inside the counts strip (#1162: the strip wraps, so none is clipped).
  expect(await panel.locator('.dv-live-counts').evaluate(strip=>{const r=strip.getBoundingClientRect();const chips=[...strip.querySelectorAll('[data-live-count]')].filter(el=>el.getClientRects().length);return chips.length>0 && chips.every(el=>{const b=el.getBoundingClientRect();return b.left>=r.left-1 && b.right<=r.right+1 && b.top>=r.top-1 && b.bottom<=r.bottom+1;});}),'every count chip lies inside the counts strip').toBe(true);
@@ -589,7 +597,8 @@ test('P6 claude Jira approval is an explicit click and repeats the search exactl
 test('S2 P1 explicit demo takes precedence over the claude connector',async({page,server})=>{
  await page.addInitScript(stubLiveClaude,'data');
  const root=await openStory(page,server);
- await expect(root.locator('.dv-live-demo')).toBeVisible();
+ // #1486: the example also declares a Status controls panel, hidden in its Standard View, with its own (hidden) day row.
+ await expect(root.locator('.dv-live-demo').filter({visible:true})).toBeVisible();
  await expect(root.locator('.dv-live-note')).toContainText('Day 1');
  await root.getByRole('button',{name:'Next day',exact:true}).click();
  await expect(root.locator('.dv-live-note')).toContainText('Day 2');
@@ -1623,6 +1632,8 @@ const CH_ROW=40,CH_GAP=8,CH_TOP=12,chPx=rows=>rows*CH_ROW-CH_GAP;
 const chSettle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 async function contentHeightSpec(statusRows){
  const spec=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8')),d=spec.page.sections[0].diagram,history=spec.page.editHistory;
+ // #1486: this fixture's own arrangement replaces the example's Views; it keeps the Status panel's controls.
+ delete d.layouts;delete d.defaultLayout;d.panels=d.panels.filter(p=>p.type!=='status-controls');
  d.sectionLayout={columns:24,default:[{x:0,y:0,w:24,h:CH_TOP},{panel:'status',x:0,y:CH_TOP,w:16,h:statusRows},{panel:'history',x:0,y:CH_TOP+statusRows,w:24,h:3},{controls:'steps',attachTo:'diagram',x:0,y:CH_TOP+statusRows+3,w:24,h:5}]};
  // Eight Edit history entries: that panel's content is taller than its 3-row tile.
  spec.page.editHistory=Array.from({length:8},(_,i)=>({...structuredClone(history[i%history.length]),at:'2026-10-'+(20+i)+'T10:00:00Z'}));

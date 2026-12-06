@@ -872,6 +872,9 @@ function validate(page){
   if (!specObject(page)){ errors.push('top level: expected {page:{blocks:[...]}} (or sections), or a bare diagram with nodes+rows'); return {errors:errors, warnings:warnings}; }
   errors = specStructureErrors(page);
   if (errors.length) return {errors:errors, warnings:warnings};
+  // #1486: contentsOpen:false opens the reader with its Contents sidebar closed (omitted: open when there are several pages).
+  if (Object.prototype.hasOwnProperty.call(page, 'contentsOpen') && typeof page.contentsOpen !== 'boolean')
+    warnings.push('contentsOpen: must be true or false — ignored');
   if (Object.prototype.hasOwnProperty.call(page, 'tracking')){
     if (!specObject(page.tracking)) warnings.push('tracking: must be an object — ignored');
     else if (specObject(page.tracking.jira) && Object.prototype.hasOwnProperty.call(page.tracking.jira, 'site') && !deltaLinkUrl(page.tracking.jira.site))

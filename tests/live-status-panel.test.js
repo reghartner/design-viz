@@ -40,8 +40,9 @@ test('L6 headless validator warns for missing and empty panels across sections',
  delete raw.page.sections[0].diagram.nodes.a.tickets;const result=C.validate(C.normalize(raw));assert.deepEqual(plain(result.errors),[]);assert.ok(result.warnings.some(x=>/this page has no ticket references — the panel will be empty/.test(x)));
 });
 test('L5 L8 L9 L11 authored example, guidance and built artifact carry the panel',()=>{
- const raw=JSON.parse(fs.readFileSync('examples/live-status/live-status.spec.json')),d=raw.page.sections[0].diagram;
- assert.deepEqual(d.panels,[panel,HISTORY_PANEL]);assert.equal(d.sectionLayout.columns,24);
+ // #1486: the arrangement lives in the Standard View (the default); its Status controls tile is hidden there.
+ const raw=JSON.parse(fs.readFileSync('examples/live-status/live-status.spec.json')),d=standardArrangement(raw.page.sections[0].diagram);
+ assert.deepEqual(d.panels,[panel,HISTORY_PANEL,CONTROLS_PANEL]);assert.equal(d.sectionLayout.columns,24);
  // Default (Chuck 2026-10-27): panel in the left half, diagram in the right half with the step controls attached; narrow host profiles stack full width.
  assert.equal(d.view,'ambient');
  const def=d.sectionLayout.default,panelTile=def.find(t=>t.panel==='status'),diagramTile=def.find(t=>t.panel==null && t.controls==null),stepsTile=def.find(t=>t.controls==='steps');
@@ -113,6 +114,14 @@ test('import-local ticket refs participate in live-status panel warnings before 
 | H10 example + skill + docs + contract carry the panel | files on disk | example declares it after status and places it below the board in every profile; html built; docs section before Story mode; skill template; contract bullet + field | a type registered but never placed |
 */
 const HISTORY_PANEL={id:'history',type:'edit-history',title:'Edit history'};
+// #1486: the example's Status controls panel, and its Standard View's tiles without that panel's hidden tile.
+const CONTROLS_PANEL={id:'controls',type:'status-controls',title:'Status controls'};
+function standardArrangement(d){
+ const view=(d.layouts || []).find(l=>l.id===d.defaultLayout);assert.ok(view,'the default View');
+ assert.equal(view.presentation,'standard');assert.equal(d.sectionLayout,undefined);
+ const tiles=Object.fromEntries(Object.entries(view.sectionLayout).map(([key,value])=>[key,Array.isArray(value)?value.filter(t=>{if(t.panel!=='controls')return true;assert.equal(t.hidden,true,key+': controls tile hidden in Standard');return false;}):value]));
+ return {...d,sectionLayout:tiles};
+}
 const entryAt=(at,extra)=>Object.assign({at,by:{id:'u_alex',name:'Alex'},changes:[{op:'add',ticket:'AA-1',node:'a',path:['sections',0,'diagram','nodes','a'],label:'Node A'}]},extra||{});
 function historyFixture(editHistory){const raw=fixture();raw.page.sections[0].diagram.panels.push({...HISTORY_PANEL});if(editHistory!==undefined)raw.page.editHistory=editHistory;return raw;}
 const historyWarnings=raw=>plain(C.validate(C.normalize(raw)).warnings).filter(w=>w.startsWith('editHistory'));
@@ -268,8 +277,8 @@ test('H6 H6b H9 edit-history definition is complete for insertion, compatibility
  for(const token of ['--dtext','--dink','--dfaint'])assert.ok(String(d.styles).includes(token),token);
 });
 test('H10 the live-status example, board skill, docs and contract carry the edit-history panel below the board',()=>{
- const raw=JSON.parse(fs.readFileSync('examples/live-status/live-status.spec.json')),d=raw.page.sections[0].diagram;
- assert.deepEqual(d.panels,[panel,HISTORY_PANEL],'declared after the live-status panel');
+ const raw=JSON.parse(fs.readFileSync('examples/live-status/live-status.spec.json')),d=standardArrangement(raw.page.sections[0].diagram);
+ assert.deepEqual(d.panels,[panel,HISTORY_PANEL,CONTROLS_PANEL],'declared after the live-status panel (#1486: then Status controls)');
  assert.ok(Array.isArray(raw.page.editHistory) && raw.page.editHistory.length>=1,'a hand-written history ships with the example');
  assert.equal(C.editHistoryEntries(C.normalize(raw)).length,raw.page.editHistory.length);assert.deepEqual(plain(C.validate(C.normalize(raw))),{errors:[],warnings:[]});
  for(const profile of ['default','backstage','confluence']){

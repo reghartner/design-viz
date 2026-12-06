@@ -115,7 +115,10 @@ test('C3 a board without the Status controls panel keeps every control in the St
 
 test('C4 Workbench: Add → Panel… offers Status controls; the preview shows it holding the controls',async({page,server},info)=>{
  await page.setViewportSize({width:1440,height:1000});await page.goto(server.origin+'/workbench.html');
- const raw=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8'));
+ const raw=JSON.parse(await readFile(path.join(repo,'examples/live-status/live-status.spec.json'),'utf8')),d=raw.page.sections[0].diagram;
+ // #1486: the example ships the panel in its Views; start from the board without them (Standard tiles, no controls panel).
+ const standard=d.layouts.find(l=>l.id==='standard').sectionLayout;d.panels=d.panels.filter(p=>p.type!=='status-controls');
+ d.sectionLayout=Object.fromEntries(Object.entries(standard).map(([key,value])=>[key,Array.isArray(value)?value.filter(t=>t.panel!=='controls'):value]));delete d.layouts;delete d.defaultLayout;
  await paste(page,JSON.stringify(raw,null,2));await prepareEditorSurface(page);
  await page.locator('#diagram-add').click();await page.locator('[data-add-kind=panel]').click();await expect(page.locator('#panel-picker')).toBeVisible();
  const pick=page.locator('.panel-picker-card[data-panel-type="status-controls"]');await expect(pick).toContainText('Status controls');await pick.click();await page.locator('#panel-picker-add').click();

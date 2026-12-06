@@ -3,8 +3,8 @@
 | row | fixture | assertion (in Explore) | rejects |
 |---|---|---|---|
 | X1 | the doorbell example board (examples/live-status), host Jira provider refreshing every 30 s | the Status panel floats over the canvas; node and edge carriers wear their Jira states; a refresh repaints them and the Tickets table; the panel moves and resizes; the Panels menu hides and restores it | a Status panel or carrier paint that only works in Standard |
-| X2 | the doorbell story with its demo timeline (#live=demo) | Next day in the Status panel advances the day note and repaints carriers | a demo that cannot drive the Explore canvas |
-| X3 | the doorbell board pasted in the Workbench, File → Load snapshot… | the snapshot states paint the Explore canvas and the connection line says Snapshot from … | a snapshot that only paints Standard |
+| X2 | the doorbell story with its demo timeline (#live=demo) | Next day in the Status controls panel (#1486) advances the day note and repaints carriers | a demo that cannot drive the Explore canvas |
+| X3 | the doorbell board pasted in the Workbench, File → Load snapshot… | the snapshot states paint the Explore canvas and the connection line (in Status controls, #1486) says Snapshot from … | a snapshot that only paints Standard |
 | X4 | the telemetry proof board (helpers/telemetry-proof.mjs) | Metrics on: cards on the Explore canvas, Proof rows in the panel; Over time loads the history once and moves the cards to a day | metrics that do not reach the Explore canvas |
 | X5 | the Load trace log-search board (trace-log-lookup.spec.mjs) | Trace view: Find log lines, Load trace on a row, the line's span is focused | a Trace view that breaks in a floating window |
 | X6 | the board-edit board (helpers/board-edit.mjs), editor runtime | Edit in the Status panel; dragging a NOT ON DIAGRAM ticket onto a node on the Explore canvas and Save publishes it on that node | Edit mode that cannot target the Explore canvas |
@@ -29,7 +29,8 @@ function addExplore(d){
  d.layouts=[layout({id:'standard',name:'Standard',presentation:'standard'}),layout({id:'explore',name:'Explore',presentation:'explore'})];
  d.defaultLayout='standard';delete d.sectionLayout;return d;
 }
-function exampleWithExplore(){const spec=structuredClone(EXAMPLE);addExplore(spec.page.sections[0].diagram);return spec;}
+// #1486: the example has its own Standard and Explore Views (Status controls shown in Explore); use them when present.
+function exampleWithExplore(){const spec=structuredClone(EXAMPLE),d=spec.page.sections[0].diagram;if(!(d.layouts || []).some(l=>l.presentation==='explore'))addExplore(d);return spec;}
 async function inject(server,name,spec,extra=[]){
  const file=path.join(server.root,name+'.json'),out=path.join(server.root,name+'.html');await writeFile(file,JSON.stringify(spec));
  execFileSync('python3',[path.join(repo,'tools/inject.py'),file,path.join(repo,'template/flowview.html'),out,...extra]);return server.origin+'/'+name+'.html';
@@ -86,7 +87,8 @@ test('X2 Explore: the demo story advances its days',async({page,server},info)=>{
  await page.addInitScript(()=>{try{localStorage.setItem('dv_tour_v1','done');}catch(e){}});
  const url=await inject(server,'status-explore-demo',exampleWithExplore(),['--timeline',path.join(repo,'examples/live-status/live-status.timeline.json')]);
  await page.goto(url+'#live=demo');const root=page.locator('#docview');await expect(root.locator('.dv-live-note').first()).toHaveText('Day 1 — kickoff');
- await enterExplore(root);const status=statusWindow(root),next=status.getByRole('button',{name:'Next day',exact:true});await expect(next).toBeVisible();
+ // #1486: the example's Explore View shows the Status controls panel, which holds the day buttons.
+ await enterExplore(root);const status=statusWindow(root),next=root.locator('[data-explore-panel="controls"]').getByRole('button',{name:'Next day',exact:true});await expect(next).toBeVisible();
  await expect(status.locator('.dv-live-note')).toHaveText('Day 1 — kickoff');const first=await node(root,'button').getAttribute('class');
  for(let day=2;day<=12;day++)await next.click();
  await expect(status.locator('.dv-live-note')).not.toHaveText('Day 1 — kickoff');
@@ -107,7 +109,8 @@ test('X3 Explore in the Workbench preview: a loaded snapshot paints the canvas',
  await expect(page.getByRole('checkbox',{name:/^Snapshot from /})).toBeChecked();
  await expect(view.locator('.explore-stage'),'still in Explore').toBeVisible();
  await expect(node(view,'mcu'),'snapshot paint on the Explore canvas').toHaveClass(/\bdv-live-blocked\b/);await expect(node(view,'button')).toHaveClass(/\bdv-live-done\b/);
- await expect(statusWindow(view).locator('.dv-live-connection')).toHaveAttribute('data-state','snapshot');
+ // #1486: the example's Explore View shows the Status controls panel, which holds the connection line.
+ await expect(view.locator('[data-explore-panel="controls"] .dv-live-connection')).toHaveAttribute('data-state','snapshot');
  await shot(page,info,'x3-snapshot');
 });
 

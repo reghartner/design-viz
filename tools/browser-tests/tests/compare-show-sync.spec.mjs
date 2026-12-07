@@ -4,8 +4,12 @@
    compare-view-standalone.spec.mjs (the public entry point window.FlowviewCompare), with the
    checkout fixture of sequence-view.spec.mjs: Before is the older checkout (paths Success and
    Storage failure), After adds the return step and a third path "Retry" that Before does not have.
-   A tall "Overview" section without steps comes first on both sides (taller on After), and After
-   alone ends with a section "Extra flow" that has steps.
+   After also renames the node client ("Checkout web client") and rewrites the text of step
+   "persist". A tall "Overview" section without steps comes first on both sides (taller on After).
+   A section "Handoff" (packer -> shipper) follows the checkout on both sides: Before has no steps
+   there (so no Show switch), After adds a step and relabels the connection. After alone ends with
+   a section "Extra flow" that has steps. The reader shows one section per page: a test reaches a
+   section by choosing one of its changes in the change list.
 
    CONTRACT MATRIX
    | rule                                                                              | test |
@@ -21,7 +25,13 @@
    | Sequence Zoom: 100%, a set percentage (Zoom out) and Fit reach the other side      | 3    |
    | reader choices only: neither document, the address bar nor storage changes        | 3    |
    | Diagram chosen again: both sides show Diagram; reader Zoom in still links cameras | 4    |
-   | a section on only one side has no counterpart: nothing is copied                  | 5    |
+   | Added ruling (Chuck 2026-12-07): choosing a change in the change list goes to it   |      |
+   |   in the view each side shows, scrolled into its pane, marked data-agent-change:   |      |
+   | step change in Sequence: that step's g.seq-entry[data-seq-step] on each side      | 5    |
+   | node change in Steps: the first step involving the node on each side              | 6    |
+   | connection change, one side Sequence and one Diagram: the Sequence side's arrow   | 7    |
+   |   (g.seq-entry[data-seq-key]); the Diagram side frames the edge as today          |      |
+   | a section on only one side has no counterpart: nothing is copied                  | 8    |
 */
 import {test,expect} from '../helpers/test.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -37,8 +47,14 @@ function fixture(){
   const before=checkout(null,{confirm:false}),after=checkout();
   const overview=n=>({id:'overview',heading:'Overview',text:['Context for the checkout.'],diagram:{
     nodes:Object.fromEntries(Array.from({length:n},(_,i)=>['o'+i,{title:'Overview '+i}])),rows:Array.from({length:n},(_,i)=>['o'+i])}});
-  before.page.sections.unshift(overview(3));after.page.sections.unshift(overview(7));
-  after.page.sections[1].diagram.paths.push({id:'retry',label:'Retry',steps:['request','persist','confirm']});
+  before.page.sections.unshift(overview(8));after.page.sections.unshift(overview(12));
+  const flow=after.page.sections[1].diagram;
+  flow.paths.push({id:'retry',label:'Retry',steps:['request','persist','confirm']});
+  flow.nodes.client.title='Checkout web client';flow.steps.find(st=>st.id==='persist').text='Persist the order durably';
+  const handoff=()=>({id:'handoff',heading:'Handoff',diagram:{nodes:{packer:{title:'Packer'},shipper:{title:'Shipper'}},rows:[['packer','shipper']],
+    edges:[{from:'packer',to:'shipper',label:'hand over'}]}});
+  before.page.sections.push(handoff());after.page.sections.push(handoff());
+  const hand=after.page.sections[2].diagram;hand.edges[0].label='hand over sealed';hand.steps=[{id:'h1',edge:'packer->shipper',text:'Packer hands the parcel over'}];
   after.page.sections.push({id:'extra',heading:'Extra flow',diagram:{nodes:{x:{title:'Sender'},y:{title:'Receiver'}},rows:[['x','y']],
     edges:[{from:'x',to:'y',label:'ping'}],steps:[{id:'e1',edge:'x->y',text:'Sender pings'}]}});
   return {before,after};
@@ -85,8 +101,11 @@ const stepsView=sec=>sec.locator('.steps-view');
    assertion, not a click timeout. */
 async function click(button){await expect(button).toBeVisible();await button.click();}
 async function frames(page){await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));}
-/* Both panes are drawn: Before's background completion has rendered the checkout section. */
+/* The reader shows one section per page: choosing a checkout change in the change list takes
+   both panes to the checkout section. Then both are drawn (Before's background completion has
+   rendered the whole document). */
 async function ready(host){
+  await choosePlace(host,'Step persist');
   for(const side of ['before','after']){
     const sec=section(host,side,'Checkout narrative');
     await expect(sec.locator('.boardcanvas svg').first(),'precondition: the '+side+' checkout diagram is drawn').toBeVisible({timeout:30000});
@@ -214,9 +233,10 @@ test('4 Diagram chosen again shows Diagram on both sides and the reader Zoom sti
   }
 });
 
-test('5 a section on only one side has no counterpart: choosing Sequence there changes nothing on the other side',async({page,server})=>{
+test('8 a section on only one side has no counterpart: choosing Sequence there changes nothing on the other side',async({page,server})=>{
   const host=await mountPage(page,server);await ready(host);
   const extra=section(host,'after','Extra flow');
+  await choosePlace(host,'Section Extra flow');
   await expect(showGroup(extra),'precondition: the After-only section has its Show switch').toBeVisible();
   await expect(pane(host,'before').locator('.doc-sec').filter({hasText:'Extra flow'})).toHaveCount(0);
   await reveal(page,host,'after','Extra flow');
@@ -227,7 +247,84 @@ test('5 a section on only one side has no counterpart: choosing Sequence there c
   await expect(pane(host,'before').locator('.sequence-view,.steps-view')).toHaveCount(0);
   await expect(show(section(host,'after','Checkout narrative'),'Diagram'),'After\'s other section keeps Diagram').toHaveAttribute('aria-pressed','true');
   /* Still linked afterwards: the paired section follows. */
+  await choosePlace(host,'Step persist');
   await reveal(page,host,'after','Checkout narrative');
   await click(show(section(host,'after','Checkout narrative'),'Steps'));
   await expect(stepsView(before),'the paired checkout section still follows').toBeVisible();
+});
+
+/* ---------- Added ruling: choosing a change goes to it in Sequence and Steps (tests 5-7) ---------- */
+const railItem=(host,text)=>host.locator('.compare-rail button.compare-rail-item').filter({hasText:text});
+async function choosePlace(host,text){
+  const item=railItem(host,text);await expect(item,'precondition: the change list has '+text).toHaveCount(1);
+  await item.click();await expect(item).toHaveAttribute('aria-current','true');
+}
+/* Entirely inside its pane's scroll box, and inside every sideways-scrolling box around it. */
+async function inPane(host,side,node){
+  return node.evaluate((n,box)=>{
+    const r=n.getBoundingClientRect();if(!r.width && !r.height)return false;
+    for(let a=n.parentElement;a;a=a.parentElement){
+      const s=getComputedStyle(a);if(!/(auto|scroll|hidden)/.test(s.overflowX+s.overflowY))continue;
+      const b=a.getBoundingClientRect();if(r.left<b.left-1 || r.right>b.right+1 || r.top<b.top-1 || r.bottom>b.bottom+1)return false;
+      if(a===box)return true;
+    }
+    return false;
+  },await scroller(host,side).elementHandle());
+}
+async function shownAndMarked(host,side,node,what){
+  await expect(node,what+' on '+side).toHaveCount(1);
+  await expect(node,what+' on '+side+' carries the change mark').toHaveAttribute('data-agent-change','modified');
+  await expect.poll(()=>inPane(host,side,node),{message:what+' is scrolled into the '+side+' pane'}).toBe(true);
+}
+/* Away from the checkout: the Overview change scrolls both panes to the top. */
+async function leaveCheckout(host){await choosePlace(host,'Section Overview');}
+
+test('5 a step change chosen with both sides on Sequence scrolls each side to that step\'s row and marks it',async({page,server})=>{
+  const host=await mountPage(page,server);await ready(host);
+  const before=section(host,'before','Checkout narrative'),after=section(host,'after','Checkout narrative');
+  await reveal(page,host,'after','Checkout narrative');
+  await click(show(after,'Sequence'));await expect(sequence(after)).toBeVisible();
+  await expect(sequence(before),'precondition (rule 1): Before follows to Sequence').toBeVisible();
+  await leaveCheckout(host);
+  await choosePlace(host,'Step persist');
+  /* persist is source step 1 on both sides; its row in the Success diagram (the first path). */
+  for(const [sec,side] of [[before,'before'],[after,'after']])
+    await shownAndMarked(host,side,sec.locator('.sequence-view .seq-diagram[data-seq-path="success"] g.seq-entry[data-seq-step="1"]'),'the persist row');
+});
+
+test('6 a node change chosen with both sides on Steps scrolls each side to the first step involving the node and marks it',async({page,server})=>{
+  const host=await mountPage(page,server);await ready(host);
+  const before=section(host,'before','Checkout narrative'),after=section(host,'after','Checkout narrative');
+  await reveal(page,host,'before','Checkout narrative');
+  await click(show(before,'Steps'));await expect(stepsView(before)).toBeVisible();
+  await expect(stepsView(after),'precondition (rule 1): After follows to Steps').toBeVisible();
+  await leaveCheckout(host);
+  await choosePlace(host,'Node Checkout web client');
+  /* The client's first step is "request" (source step 0), first in the Success group. */
+  for(const [sec,side] of [[before,'before'],[after,'after']]){
+    const first=sec.locator('.steps-view li.steps-step[data-agent-change]').first();
+    await shownAndMarked(host,side,first,'the first step involving the client');
+    await expect(first).toHaveAttribute('data-seq-step','0');
+    await expect(first).toContainText('Submit checkout');
+  }
+});
+
+test('7 a connection change with After on Sequence and Before on Diagram: After shows the arrow, Before frames the edge as today',async({page,server})=>{
+  const host=await mountPage(page,server);await ready(host);
+  const before=section(host,'before','Handoff'),after=section(host,'after','Handoff');
+  await choosePlace(host,'Step h1');
+  await expect(before.locator('.boardcanvas svg').first(),'precondition: Before draws the Handoff diagram').toBeVisible();
+  await expect(showGroup(before),'precondition: Before\'s Handoff has no steps, so no Show switch').toHaveCount(0);
+  await reveal(page,host,'after','Handoff');
+  await click(show(after,'Sequence'));await expect(sequence(after)).toBeVisible();
+  await expect(before.locator('.boardcanvas svg').first(),'Before keeps its diagram').toBeVisible();
+  await leaveCheckout(host);
+  await choosePlace(host,'Connection packer → shipper');
+  await shownAndMarked(host,'after',after.locator('.sequence-view g.seq-entry[data-seq-key="packer->shipper"]'),'the packer -> shipper arrow');
+  /* As compare-view-standalone.spec.mjs V7b: a marked copy of edge 0 lies inside the Before pane. */
+  await expect(before.locator('[data-dv-edge="0"][data-agent-change="modified"]').first(),'Before marks the edge in its diagram').toBeAttached();
+  const box=await scroller(host,'before').boundingBox();
+  await expect.poll(()=>before.locator('[data-dv-edge="0"][data-agent-change="modified"]').evaluateAll((nodes,b)=>nodes.some(n=>{
+    const r=n.getBoundingClientRect();return r.width+r.height>0 && r.left>=b.x && r.right<=b.x+b.width && r.top>=b.y && r.bottom<=b.y+b.height;}),box),
+    {message:'Before frames the edge as today'}).toBe(true);
 });

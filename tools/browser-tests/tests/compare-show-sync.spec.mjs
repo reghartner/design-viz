@@ -245,7 +245,9 @@ test('8 a section on only one side has no counterpart: choosing Sequence there c
   const before=section(host,'before','Checkout narrative');
   await expect(show(before,'Diagram'),'Before keeps Diagram').toHaveAttribute('aria-pressed','true');
   await expect(pane(host,'before').locator('.sequence-view,.steps-view')).toHaveCount(0);
-  await expect(show(section(host,'after','Checkout narrative'),'Diagram'),'After\'s other section keeps Diagram').toHaveAttribute('aria-pressed','true');
+  /* The checkout section is on another reader page now (hidden): include hidden elements. */
+  const hiddenShow=(sec,name)=>sec.getByRole('group',{name:'Show',exact:true,includeHidden:true}).getByRole('button',{name,exact:true,includeHidden:true});
+  await expect(hiddenShow(section(host,'after','Checkout narrative'),'Diagram'),'After\'s other section keeps Diagram').toHaveAttribute('aria-pressed','true');
   /* Still linked afterwards: the paired section follows. */
   await choosePlace(host,'Step persist');
   await reveal(page,host,'after','Checkout narrative');
@@ -282,9 +284,11 @@ async function leaveCheckout(host){await choosePlace(host,'Section Overview');}
 test('5 a step change chosen with both sides on Sequence scrolls each side to that step\'s row and marks it',async({page,server})=>{
   const host=await mountPage(page,server);await ready(host);
   const before=section(host,'before','Checkout narrative'),after=section(host,'after','Checkout narrative');
+  /* Each side's own Show button, so this test does not depend on mirroring (rule 1). */
   await reveal(page,host,'after','Checkout narrative');
   await click(show(after,'Sequence'));await expect(sequence(after)).toBeVisible();
-  await expect(sequence(before),'precondition (rule 1): Before follows to Sequence').toBeVisible();
+  await reveal(page,host,'before','Checkout narrative');
+  await click(show(before,'Sequence'));await expect(sequence(before)).toBeVisible();
   await leaveCheckout(host);
   await choosePlace(host,'Step persist');
   /* persist is source step 1 on both sides; its row in the Success diagram (the first path). */
@@ -295,9 +299,11 @@ test('5 a step change chosen with both sides on Sequence scrolls each side to th
 test('6 a node change chosen with both sides on Steps scrolls each side to the first step involving the node and marks it',async({page,server})=>{
   const host=await mountPage(page,server);await ready(host);
   const before=section(host,'before','Checkout narrative'),after=section(host,'after','Checkout narrative');
+  /* Each side's own Show button, so this test does not depend on mirroring (rule 1). */
   await reveal(page,host,'before','Checkout narrative');
   await click(show(before,'Steps'));await expect(stepsView(before)).toBeVisible();
-  await expect(stepsView(after),'precondition (rule 1): After follows to Steps').toBeVisible();
+  await reveal(page,host,'after','Checkout narrative');
+  await click(show(after,'Steps'));await expect(stepsView(after)).toBeVisible();
   await leaveCheckout(host);
   await choosePlace(host,'Node Checkout web client');
   /* The client's first step is "request" (source step 0), first in the Success group. */

@@ -606,11 +606,7 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     var keys = stepKeys(st);
     var failures = stepFailures(st);
     // #1196: a connection gets a trace time only when traceMatch.nodeId is the node it ends at.
-    var ends = keys.filter(function(k){return typeof k === 'string' && k.indexOf('->') > 0;}).map(function(k){
-      var tagged = (d.edges || [])[edgeIndexByKey(d.edges, k)];
-      if (edgeHasId(tagged)) return {key:k, from:tagged.from, to:tagged.to}; // #1502: from->to#id
-      var i = k.indexOf('->');return {key:k, from:k.slice(0, i), to:k.slice(i + 2)};
-    });
+    var ends = keys.filter(function(k){return typeof k === 'string' && k.indexOf('->') > 0;}).map(function(k){var i = k.indexOf('->');return {key:k, from:k.slice(0, i), to:k.slice(i + 2)};});
     if (st && ends.length) (Array.isArray(st.traceMatch) ? st.traceMatch : [st.traceMatch]).forEach(function(m, mi){
       if (!m || typeof m !== 'object' || typeof m.nodeId !== 'string' || !m.nodeId || ends.some(function(e){return e.to === m.nodeId;})) return;
       var at = DP + '.steps[' + ti + '].traceMatch' + (Array.isArray(st.traceMatch) ? '[' + mi + ']' : '') + ".nodeId: '" + m.nodeId + "' is ";

@@ -87,7 +87,7 @@ function trackingStepMissingWork(diagram,step,page){
 function trackingStepCarriers(diagram,step,directOnly){
   var out=[],nodes=stepNodes(step).slice(),keys=stepKeys(step).concat(Object.keys(stepFailures(step)));
   (diagram.edges || []).forEach(function(edge){
-    var key=edgeKey(edge);if(keys.indexOf(key)<0)return; // #1502: from->to#id for a parallel connection
+    var key=edge.from+'->'+edge.to;if(keys.indexOf(key)<0)return;
     out.push({id:key,value:edge});if(!directOnly)nodes.push(edge.from,edge.to);
   });
   nodes.filter(function(id,i){return nodes.indexOf(id)===i;}).forEach(function(id){

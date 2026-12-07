@@ -3,8 +3,8 @@
    it, and turns it into text for reading and for line diffs.
 
    Uses at call time: normalize, specObject, sectionRecords (core/document.js);
-   diagramPathList, diagramForPath, edgeKey, edgeHasId, stepKeys, stepFailures, stepPanelPatch (core/paths.js);
-   trackingStepCarriers, trackingRefs, trackingTicket, trackingExistsWhen,
+   diagramPathList, diagramForPath, edgeKey, edgeHasId, stepKeys, stepFailures, stepNodes, stepPanelPatch (core/paths.js);
+   trackingRefs, trackingTicket, trackingExistsWhen,
    trackingStepFilter, trackingStepTicketFilter, trackingDependencies,
    carrierTelemetry, trackingTelemetry (core/tracking.js); storyTimeSequence,
    storyTimeLabel (core/story-time.js); isTextBoxNode (core/text-box.js);
@@ -184,8 +184,22 @@ function textViewCarrier(d,kind,id,value,templates,ordinal){
   if(kind==='node'){out.edgesIn=[];out.edgesOut=[];}
   return out;
 }
+/* The carriers a step touches, as trackingStepCarriers(d,st,false) gives them, except that a
+   connection is matched by edgeKey, so a parallel connection (from->to#id, #1502) is touched only
+   by its own steps. Ticket tracking keeps trackingStepCarriers (parallel connections there are #1501 phase 3). */
+function textViewStepCarriers(d,st){
+  var out=[],nodes=stepNodes(st).slice(),keys=stepKeys(st).concat(Object.keys(stepFailures(st)));
+  (d.edges || []).forEach(function(edge){
+    var key=edgeKey(edge);if(keys.indexOf(key)<0)return;
+    out.push({id:key,value:edge});nodes.push(edge.from,edge.to);
+  });
+  nodes.filter(function(id,i){return nodes.indexOf(id)===i;}).forEach(function(id){
+    var node=(d.nodes || {})[id];if(node && !isTextBoxNode(node))out.push({id:id,value:node});
+  });
+  return out;
+}
 function textViewStep(d,page,st,n,story,index,elementOf){
-  var keys=stepKeys(st).concat(Object.keys(stepFailures(st))),carriers=trackingStepCarriers(d,st,false);
+  var keys=stepKeys(st).concat(Object.keys(stepFailures(st))),carriers=textViewStepCarriers(d,st);
   var edges=carriers.filter(function(c){return !(textViewOwn(d.nodes,c.id) && d.nodes[c.id]===c.value);});
   var nodes=carriers.filter(function(c){return edges.indexOf(c)<0;});
   edges.sort(function(a,b){return keys.indexOf(a.id)-keys.indexOf(b.id);});

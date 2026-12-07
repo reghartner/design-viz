@@ -102,7 +102,8 @@ export async function showBoard(page,{pageNumber=1}={}){
  return {root,panel};
 }
 export const ticketRow=(panel,key)=>panel.locator('tr[data-live-ticket="'+key+'"]');
-export const coverageTag=(panel,key)=>panel.locator('tr[data-live-coverage-for="'+key+'"] .dv-live-coverage-tag');
+// #1497: the chip sits in the ticket's own Key cell, under the link.
+export const coverageTag=(panel,key)=>panel.locator('tr[data-live-ticket="'+key+'"] td.dv-live-ticket-key .dv-live-coverage-tag');
 export const editButton=panel=>panel.getByRole('button',{name:'Edit',exact:true});
 export const saveButton=panel=>panel.getByRole('button',{name:/^Save \d+ changes?$/});
 export const discardButton=panel=>panel.getByRole('button',{name:'Discard',exact:true});

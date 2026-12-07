@@ -105,7 +105,7 @@ test('desktop imported node and edge tracking edits, history, export and reload 
   await expect(root.locator('.schip[data-step-source="0"]').first()).toHaveClass(/dv-live-todo/);
   await expect(panel.locator('tr[data-live-ticket]')).toHaveCount(2);await expect(panel.locator('[data-live-count="todo"]')).toContainText('1');
   await expect(panel.locator('.dv-live-epic-counts')).toContainText('1 blocked');
-  await expect(panel.locator('tr[data-live-coverage-for="API-2"],.dv-live-chip')).toHaveCount(0);
+  await expect(panel.locator('tr[data-live-ticket="API-2"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);
   const card=node(page).locator('.card');await card.focus();await expect(card).toBeFocused();
   await page.keyboard.press('Enter');await expect(root.locator('.dv-live-popover')).toContainText('API-2');await expect(root.locator('.dv-live-popover').getByRole('link',{name:pr,exact:true})).toHaveAttribute('href',pr);await page.keyboard.press('Escape');
   const label=root.locator('text.lbl[data-dv-edge="0"]');await label.focus();await expect(label).toBeFocused();await page.keyboard.press('Enter');
@@ -156,9 +156,9 @@ test('an Initiative board discovers stories over imported-only tracking and focu
   const root=page.locator('#docview'),panel=root.locator('.pt-live-status');
   await expect(panel.locator('.dv-live-scope')).toHaveText('Initiative · 2 epics');await expect(panel.locator('.dv-live-epic-progress')).toHaveText('1 of 3 stories done · 2 of 3 on diagram');
   await expect(panel.locator('tr[data-live-ticket]')).toHaveCount(3);await expect(panel.locator('tr[data-live-ticket="API-2"] .dv-live-ticket-epic')).toHaveText('epic EP-101');
-  await expect(panel.locator('tr[data-live-coverage-for="ST-3"]')).toContainText('NOT ON DIAGRAM');await expect(panel.locator('tr[data-live-ticket="API-2"] .dv-live-dep[data-live-dep-for="ST-3"]')).toHaveAttribute('data-tone','red');
+  await expect(panel.locator('tr[data-live-ticket="ST-3"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(panel.locator('tr[data-live-ticket="API-2"] .dv-live-dep[data-live-dep-for="ST-3"]')).toHaveAttribute('data-tone','red');
   await expect(node(page)).toHaveClass(/dv-live-active/);await expect(root.locator('path.edge')).toHaveClass(/dv-live-todo/);await expect(root.locator('path.edge')).toHaveClass(/dv-live-waiting/);
-  await expect(panel.locator('tr[data-live-coverage-for="API-2"],.dv-live-chip')).toHaveCount(0);
+  await expect(panel.locator('tr[data-live-ticket="API-2"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);
   const card=node(page).locator('.card');await card.focus();await expect(card).toBeFocused();
   const label=root.locator('text.lbl[data-dv-edge="0"]');await label.focus();await expect(label).toBeFocused();
   // Dependency navigation covers provider tickets and consumer tracking on real imported nodes.

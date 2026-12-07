@@ -1034,6 +1034,16 @@ test('S1 #1497 parent chips give way to the epic line; DEPENDENCY ONLY, NOT ON D
  assert.equal(iby('ST-8').tag,'NOT IN PARENT INITIATIVE');assert.equal(iby('ST-8').epicLabel,'');
  assert.equal(iby('ST-1').tag,'');assert.equal(iby('ST-1').epicLabel,'epic EP-1');ai.destroy();
 });
+test('S2 #1497 Not on diagram first reorders while mounted and does nothing once the panel retires',()=>{
+ const h=harness(epicFixture()),api=h.ctl.liveStatus,panel=mountStatus(h);
+ api.apply({'AA-1':{state:'done',epic:'EP-1'},'BB-1':{state:'done',epic:'EP-1'},'CC-1':{state:'active',epic:'EP-1'},'DD-1':{state:'done',epic:'EP-1'},'EE-1':{state:'done',epic:'EP-1'},'FF-1':{state:'done',epic:'EP-1'},'EX-1':{state:'todo',epic:'EP-1'}});
+ const keys=()=>panel.body.querySelector('tbody').children.map(el=>el.getAttribute('data-live-ticket')),toggle=panel.body.querySelector('.dv-live-not-on-diagram-first');
+ assert.equal(toggle.textContent,'Not on diagram first (1)');assert.equal(toggle.getAttribute('aria-pressed'),'false');assert.deepEqual(keys(),['CC-1','EX-1','AA-1','BB-1','DD-1','EE-1','FF-1']);
+ toggle.dispatchEvent({type:'click'});assert.equal(toggle.getAttribute('aria-pressed'),'true');assert.deepEqual(keys(),['EX-1','CC-1','AA-1','BB-1','DD-1','EE-1','FF-1']);
+ // Retired: the button may still be in the page, but a click changes no reader state and repaints nothing.
+ panel.body._panelMotionCleanup();assert.equal(panel.body._liveFirstHandler,null);const before=JSON.stringify(keys());
+ assert.doesNotThrow(()=>toggle.dispatchEvent({type:'click'}));assert.equal(panel.body._liveNotOnDiagramFirst,true);assert.equal(toggle.getAttribute('aria-pressed'),'true');assert.equal(JSON.stringify(keys()),before);api.destroy();
+});
 test('E7 later unreferenced epic children log addition once with evidence time and cap',()=>{
  const h=harness(epicFixture()),api=h.ctl.liveStatus;mountStatus(h);api.apply({'AA-1':{state:'done',epic:'EP-1'}});assert.ok(h.view.querySelector('.dv-live-panel-body'));
  const map={'AA-1':{state:'done',epic:'EP-1'},'EX-1':{state:'todo',epic:'EP-1'}};api.apply(map);

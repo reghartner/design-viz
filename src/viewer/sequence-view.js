@@ -605,11 +605,16 @@ function createSectionShowViews(box, opts){
       alt.hidden = !on;
     }
   }
-  function leaveDiagram(){
+  /* Leaving Diagram, in two parts (#1490): the board's camera is saved while the diagram is
+     still shown (suspendBoard), and the step player and panels stop after the new view is in the
+     page (quietDiagram). Unmounting the panels first made the page shorter, and the camera
+     snapshot's layout read then cut the reader's scroll to the top. */
+  function suspendBoard(){ if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend(); }
+  function quietDiagram(){
     if (opts.stepper){ opts.stepper.pause(); opts.stepper.onHide(); }
     if (opts.panels) opts.panels.setActive(false);
-    if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend();
   }
+  function leaveDiagram(){ quietDiagram(); suspendBoard(); }
   function enterDiagram(){
     if (!explore() && opts.boardSize && opts.boardSize.resume) opts.boardSize.resume();
     var visible = !opts.sectionVisible || opts.sectionVisible();
@@ -622,8 +627,9 @@ function createSectionShowViews(box, opts){
     /* #1490 the view is built while the diagram (or the old view) is still shown, and swapped in
        right after place() hides it, with no layout read in between. */
     var built = build();
-    if (was === 'diagram') leaveDiagram();
+    if (was === 'diagram') suspendBoard();
     paintButtons(); place(); show(built);
+    if (was === 'diagram') quietDiagram();
     if (next === 'diagram') enterDiagram();
   }
   function changed(){ place(); }

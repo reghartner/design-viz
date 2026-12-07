@@ -1,7 +1,8 @@
 /* #1477 Sequence and Steps views (src/viewer/sequence-view.js). Desktop reading; at phone
    width the views only scroll sideways. */
 .section-show,.section-paths,.section-show-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-.section-show{margin:4px 0 10px;}
+/* #1491 the larger Show buttons are about 5px taller; the row keeps its total height (and the Auto board below it keeps its room). */
+.section-show{margin:1px 0 8px;}
 .section-show[hidden],.section-alt[hidden],.explore-alt[hidden],.seq-zoom[hidden]{display:none !important;}
 .section-show-caption{font:600 11px 'IBM Plex Mono',monospace;color:var(--dfaint);margin-right:2px;}
 .section-paths{margin:0 0 12px;}

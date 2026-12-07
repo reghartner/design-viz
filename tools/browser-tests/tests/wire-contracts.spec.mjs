@@ -141,7 +141,9 @@ test('native Canvas keeps the full preview above its toolbar when no adjacent ca
   document.body.style.overflow='hidden';document.querySelector('#host').style.marginTop='560px';
   await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
   const scope=document.querySelector('#host').shadowRoot,board=scope.querySelector('.board');
-  const toolbarBottom=Math.max(...[...scope.querySelectorAll('.explore-navigation,.diagram-views,.explore-tools')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>r.bottom));
+  // #1491: the section's Show card (.section-show-float) floats over the top of the canvas, so it is one
+  // of the controls the marker sits below.
+  const toolbarBottom=Math.max(...[...scope.querySelectorAll('.explore-navigation,.diagram-views,.explore-tools,.section-show-float')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>r.bottom));
   // Wrapped View choices change the toolbar height. Keep the marker just below
   // the actual controls while retaining too little room for the complete card.
   board.scrollTop+=scope.querySelector('.wire-contract-marker').getBoundingClientRect().top-(toolbarBottom+8);

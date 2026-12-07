@@ -71,8 +71,9 @@ artifact and republishes it after every later accepted change; without it, it
 delivers the spec (and built HTML only when standalone output was explicitly
 requested). Stories the agent cannot place stay
 off the diagram on purpose: the panel's Tickets table lists included children of the
-linked epic and tags the unplaced ones NOT ON DIAGRAM, so the author can decide
-later. Mention them in the hand-over message as well.
+linked epic and tags the unplaced ones NOT ON DIAGRAM (a small chip under the
+key; the table's **Not on diagram first** toggle lists them at the top), so the
+author can decide later. Mention them in the hand-over message as well.
 
 Where the author sees real colors: only in the published artifact. The
 Workbench never calls Jira; its **Demo live status** shows sample colors so

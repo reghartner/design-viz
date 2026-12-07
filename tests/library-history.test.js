@@ -18,6 +18,8 @@
       format plus its copies); none for a diagram no merged PR changed; diagrams.json points
       at history.json only when it exists                                              -> T5
    R7 the CLI writes the same files for one spec (the build.py --artifact path)          -> T6
+   R8 the generator owns its library output: a diagram removed from canon.json loses its
+      history folder on the next run; a folder it did not write is refused             -> T7
 
    Test repositories use made-up authors and example.com addresses. */
 const test=require('node:test'),assert=require('node:assert/strict');
@@ -210,4 +212,24 @@ test('T6 the CLI writes one spec history to a folder',async t=>{
   const history=JSON.parse(fs.readFileSync(path.join(out,'history.json'),'utf8'));
   assert.deepEqual(history.versions.map(v=>v.note),['Add orders (#61)','Rename the shop (#62)']);
   assert.equal(fs.readFileSync(path.join(out,'versions/2.spec.json'),'utf8'),text(ordersSpec('Storefront')));
+});
+
+test('T7 library generation owns its output: a diagram removed from canon.json loses its history',async t=>{
+  const {publishLibraryHistory}=await generator(),repo=repository(t,['diagrams/team/orders','diagrams/team/billing']);
+  const BILLING='diagrams/team/billing/billing.spec.json';
+  repo.pr(71,'Add orders and billing',{[SPEC]:ordersSpec('Shop'),[BILLING]:ordersSpec('Billing')},{at:'2026-09-01T10:00:00Z'});
+  const output=path.join(repo.dir,'workbench/library-history'),registryPath=path.join(repo.dir,'canon.json');
+  await publishLibraryHistory({repo:repo.dir,registryPath,output,ref:'main'});
+  assert.ok(fs.existsSync(path.join(output,'orders/history.json')));
+  assert.ok(fs.existsSync(path.join(output,'billing/history.json')));
+  // billing leaves canon.json; its history must not stay published at its old address.
+  fs.writeFileSync(registryPath,JSON.stringify({version:1,diagrams:[{folder:'diagrams/team/orders',owner:OWNER}]}));
+  await publishLibraryHistory({repo:repo.dir,registryPath,output,ref:'main'});
+  assert.equal(fs.existsSync(path.join(output,'billing')),false,'history of a removed diagram is gone');
+  assert.ok(fs.existsSync(path.join(output,'orders/history.json')),'the remaining diagram keeps its history');
+  // A non-empty folder the generator did not write is never cleared.
+  const foreign=path.join(repo.dir,'foreign');
+  fs.mkdirSync(foreign);fs.writeFileSync(path.join(foreign,'keep.txt'),'mine');
+  await assert.rejects(publishLibraryHistory({repo:repo.dir,registryPath,output:foreign,ref:'main'}),/did not write/);
+  assert.equal(fs.readFileSync(path.join(foreign,'keep.txt'),'utf8'),'mine');
 });

@@ -12,7 +12,9 @@
    M4 nothing newer: nothing is appended and the live history is unchanged             -> T3
    M5 limits as artifact Save (100 copies, 20 MB): the oldest copies are pruned first and
       deleted in the same publish; the newly added copies never                        -> T4
-   M6 a live history.json this editor cannot extend is refused                         -> T5 */
+   M6 a live history.json this editor cannot extend is refused                         -> T5
+   M7 no live history and a generated history pruned by the limits: the generated numbers are
+      kept (never renumbered), so History still counts the removed versions            -> T6 */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const context={};
 for(const name of ['document','window','localStorage','fetch'])Object.defineProperty(context,name,{get(){throw new Error('History merge accessed '+name);}});
@@ -87,4 +89,16 @@ test('T4 limits prune the oldest copies first and never the copies this merge ad
 test('T5 a live history.json this editor did not write is refused',()=>{
   for(const live of [{version:2,versions:[]},{version:1,versions:[{n:'x'}]},{version:1}])
     assert.match(merge({live,git:[pr(1,51)]}).error,/history\.json/);
+});
+
+test('T6 without a live history a pruned generated history keeps its version numbers',()=>{
+  // The generator kept the newest two of four versions (numbers 3 and 4).
+  const git=[{n:3,...pr(3,63)},{n:4,...pr(4,64)}];
+  const out=merge({live:null,git});
+  assert.deepEqual(out.history.versions.map(v=>[v.n,v.note]),[[3,'Change 63 (#63)'],[4,'Change 64 (#64)']]);
+  assert.deepEqual(Object.keys(out.files).sort(),['history.json','versions/3.spec.json','versions/4.spec.json']);
+  assert.deepEqual(out.added,[3,4]);
+  assert.equal(context.artifactHistoryRows(out.history).removed,2,'History counts the two pruned versions');
+  // With live versions the git numbers are ignored: appended after the last live one.
+  assert.deepEqual(merge({live:{version:1,versions:[saved(1,1)]},git}).added,[2,3]);
 });

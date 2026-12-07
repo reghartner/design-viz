@@ -256,8 +256,9 @@ the versions saved inside the artifact. Merge, then publish:
    plain function of the live history and the generated versions: every live
    entry and stored copy is kept unchanged and never renumbered; only the
    generated versions newer (by `at`) than the newest live entry are appended,
-   numbered after the last live one; pruning follows Save (oldest first, never
-   the copies it adds).
+   numbered after the last live one (with no live history the generated
+   numbers are kept); pruning follows Save (oldest first, never the copies it
+   adds).
 3. Publish, in one call to the same artifact `url`: the page, `flowspec.json`,
    and every path in the folder's `publish.json`: each `write` path from that
    folder, and each `delete` path as `null`.

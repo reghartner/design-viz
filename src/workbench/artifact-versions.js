@@ -116,9 +116,11 @@ function planArtifactSave(input){
    the versions saved inside the artifact) merged with the versions tools/canon/history.mjs
    generates from the merged PRs on main.
    input: {live, git, limits}. live: the parsed live history.json, or null when the artifact has
-   none. git: [{at, note, author, text}], oldest first.
+   none. git: [{n, at, note, author, text}], oldest first (n optional).
    Every live entry and stored copy is kept as it is, never renumbered. Only git versions newer
-   (by at) than the newest live entry are appended, numbered after the last live one, with by
+   (by at) than the newest live entry are appended, numbered after the last live one. With no
+   live versions the git numbers are kept, so a generated history whose oldest versions were
+   pruned still says how many were removed. Appended versions have by
    null (no user id) and author the merge commit's author name. Pruning follows Save: at most 100
    copies and 20 MB of copies, oldest first, never the copies this merge adds.
    Returns {files, history, added, deleted} or {error}. files are the paths one
@@ -128,12 +130,13 @@ function mergeArtifactHistory(input){
   var versions=artifactHistoryVersions(input.live==null?null:input.live);
   if(!versions)return {error:'The live history.json is not a version history this editor can extend.'};
   var newest=versions.reduce(function(max,entry){var time=Date.parse(entry.at);return time>max?time:max;},-Infinity);
-  var last=versions.length?versions[versions.length-1].n:0,files={},added=[],deleted=[];
+  var last=versions.length?versions[versions.length-1].n:0,keepNumbers=!versions.length,files={},added=[],deleted=[];
   (input.git || []).forEach(function(version){
     var time=Date.parse(version && version.at);
     if(!(time>newest) || typeof version.text!=='string')return;
     newest=time;
-    var entry={n:++last,at:version.at,by:null,note:typeof version.note==='string'?version.note:'',
+    last=keepNumbers && Number.isInteger(version.n) && version.n>last?version.n:last+1;
+    var entry={n:last,at:version.at,by:null,note:typeof version.note==='string'?version.note:'',
       author:typeof version.author==='string' && version.author?version.author:null,changes:null,bytes:artifactUtf8Bytes(version.text)};
     versions.push(entry);added.push(entry.n);
     files[artifactVersionPath(entry.n)]={content:version.text,contentType:'application/json'};

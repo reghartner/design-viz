@@ -22,7 +22,10 @@ The versions come from the git history of main, so they are generated before
 `docker build`: the build stage copies no `.git`. Run the generator at the fork
 root, in a checkout with the full history of main (in GitHub Actions, check out
 with `fetch-depth: 0`). Commit nothing it writes; `workbench/library-history/`
-is ignored by git and the image build copies it with `workbench/`.
+is ignored by git and the image build copies it with `workbench/`. The generator owns that
+folder: each run replaces it whole (it carries a `.flowview-library-history`
+marker), so a diagram removed from `canon.json` loses its history, and it
+refuses a non-empty folder without the marker.
 
 ```sh
 git fetch origin main

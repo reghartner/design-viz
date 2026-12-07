@@ -141,7 +141,9 @@ test('native Canvas keeps the full preview above its toolbar when no adjacent ca
   document.body.style.overflow='hidden';document.querySelector('#host').style.marginTop='560px';
   await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
   const scope=document.querySelector('#host').shadowRoot,board=scope.querySelector('.board');
-  const toolbarBottom=Math.max(...[...scope.querySelectorAll('.explore-navigation,.diagram-views,.explore-tools')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>r.bottom));
+  // #1491: the section's Show card (.section-show-float) floats over the top of the canvas, so it is one
+  // of the controls the marker sits below.
+  const toolbarBottom=Math.max(...[...scope.querySelectorAll('.explore-navigation,.diagram-views,.explore-tools,.section-show-float')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>r.bottom));
   // Wrapped View choices change the toolbar height. Keep the marker just below
   // the actual controls while retaining too little room for the complete card.
   board.scrollTop+=scope.querySelector('.wire-contract-marker').getBoundingClientRect().top-(toolbarBottom+8);
@@ -186,6 +188,27 @@ for(const native of [false,true])test('edge JSON hover, exact clipboard, default
   await pop.getByRole('button',{name:'Copy JSON',exact:true}).click();await expect(pop.getByRole('status')).toHaveText('Copying…');
   await page.evaluate(()=>viewer.destroy());await expect(root).toBeEmpty();await page.evaluate(()=>finishDestroyedCopy());expect(await page.evaluate(()=>oldCopyStatus.textContent)).toBe('Copying…');
  }
+});
+
+/* Follow active on a short board (found in PR #1492; the bug is on main): this board's Auto view is 164px
+   tall, and the Scroll row takes 90px of it, so Follow's 72px camera padding left about 2px of room and
+   the diagram shrank to a few pixels. Follow must never zoom out below the board's fit zoom. */
+test('Follow active never zooms a short board below its fit zoom',async({page,server})=>{
+ await page.setViewportSize({width:1400,height:1000});await page.emulateMedia({reducedMotion:'no-preference'});
+ const root=await open(page,server,jsonFixture()),board=root.locator('.board').first();
+ const width=()=>board.evaluate(b=>parseFloat(b.style.getPropertyValue('--board-zoom-width')) || 0);
+ await expect(root.getByRole('button',{name:'Follow active',exact:true})).toHaveAttribute('aria-pressed','true');
+ // The Auto view's fit: the zoom width once it stops changing.
+ let fit=0;await expect.poll(async()=>{const now=await width();const same=now>0 && Math.abs(now-fit)<.5;fit=now;return same;},{message:'guard: the Auto fit settles'}).toBe(true);
+ expect(await board.evaluate(b=>b.clientHeight),'guard: a short board').toBeLessThan(200);
+ // Sample the zoom width every frame while Follow moves to the next step.
+ await board.evaluate(b=>{window.__zoomMin=Infinity;const tick=()=>{const w=parseFloat(b.style.getPropertyValue('--board-zoom-width'));if(w)window.__zoomMin=Math.min(window.__zoomMin,w);window.__zoomFrame=requestAnimationFrame(tick);};tick();});
+ await root.getByRole('button',{name:'Next step',exact:true}).click();
+ await expect(root.locator('.schip[aria-current="true"]:visible').first(),'guard: the step moved').toHaveText('2');
+ await page.waitForTimeout(1500);
+ const smallest=await page.evaluate(()=>{cancelAnimationFrame(window.__zoomFrame);return window.__zoomMin;});
+ expect(smallest,'Follow keeps the diagram at least at its fit width ('+Math.round(fit)+'px)').toBeGreaterThanOrEqual(fit-1);
+ expect(await width(),'and ends there or larger').toBeGreaterThanOrEqual(fit-1);
 });
 
 test('clipboard failure, unavailability and late completion cannot mutate a retired JSON preview',async({page,server})=>{

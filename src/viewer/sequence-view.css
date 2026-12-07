@@ -1,10 +1,40 @@
 /* #1477 Sequence and Steps views (src/viewer/sequence-view.js). Desktop reading; at phone
    width the views only scroll sideways. */
 .section-show,.section-paths,.section-show-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-.section-show{margin:4px 0 10px;}
+/* #1491 the larger Show buttons are about 5px taller; the row keeps its total height (and the Auto board below it keeps its room). */
+.section-show{margin:1px 0 8px;}
 .section-show[hidden],.section-alt[hidden],.explore-alt[hidden],.seq-zoom[hidden]{display:none !important;}
 .section-show-caption{font:600 11px 'IBM Plex Mono',monospace;color:var(--dfaint);margin-right:2px;}
 .section-paths{margin:0 0 12px;}
+/* #1491 the Show row (Diagram, Sequence, Steps) as larger icon buttons, in the Standard row, the
+   Explore float card and the Explore Sequence/Steps page switch. Scoped to .section-show-group:
+   every other .mbtn keeps its look. Each skin sets its accent below (its own .mbtn[aria-pressed]
+   accent in style.core.css). "body" (flowview-root in a native embed) and the doubled class outrank the skins' .mbtn rules. */
+.section-show-group{gap:8px;--show-acc:#5263B9;--show-on-acc:#FFFFFF;--show-tint:#AEB8E1;--show-bg:#FFFFFF;--show-ink:#3E4C6E;
+  --show-shadow:rgba(82,99,185,.12);--show-shadow-on:rgba(82,99,185,.35);}
+.sk-aurora .section-show-group{--show-acc:#38E1FF;--show-on-acc:#06121F;--show-tint:#2A6A80;--show-bg:#101A2C;--show-ink:#C9D6EA;
+  --show-shadow:rgba(0,0,0,.35);--show-shadow-on:rgba(56,225,255,.28);}
+.sk-daylight .section-show-group{--show-acc:#4956C9;--show-on-acc:#FFFFFF;--show-tint:#B6BCEA;--show-bg:#FFFFFF;--show-ink:#3D414C;
+  --show-shadow:rgba(73,86,201,.12);--show-shadow-on:rgba(73,86,201,.35);}
+body.sk-pastel .section-show-group{--show-acc:#5263B9;--show-on-acc:#FFFFFF;--show-tint:#AEB8E1;--show-bg:#FFFFFF;--show-ink:#3E4C6E;
+  --show-shadow:rgba(82,99,185,.12);--show-shadow-on:rgba(82,99,185,.35);}
+body.sk-editorial .section-show-group{--show-acc:var(--ed-accent,#0E5B56);--show-on-acc:#FFFFFF;--show-tint:color-mix(in srgb,var(--ed-accent,#0E5B56) 40%,#FFFFFF);
+  --show-bg:var(--ed-sheet,#FBF8F1);--show-ink:#2E3431;--show-shadow:rgba(14,91,86,.10);--show-shadow-on:rgba(14,91,86,.30);}
+body.sk-terminal .section-show-group{--show-acc:var(--tm-good,#5EEB9A);--show-on-acc:#04110A;--show-tint:color-mix(in srgb,var(--tm-good,#5EEB9A) 45%,#0C1411);
+  --show-bg:var(--tm-raised,#0C1411);--show-ink:#CFE9DA;--show-shadow:rgba(0,0,0,.4);--show-shadow-on:rgba(94,235,154,.25);}
+body.sk-blueprint .section-show-group{--show-acc:#8DEAFF;--show-on-acc:#042A54;--show-tint:#4389A9;--show-bg:#052B59;--show-ink:#DCEFF8;
+  --show-shadow:rgba(0,0,0,.3);--show-shadow-on:rgba(141,234,255,.3);}
+body:is(.sk-rose,.sk-lavender,.sk-lilac) .section-show-group{--show-acc:var(--fl-accent);--show-on-acc:#FFFFFF;--show-tint:color-mix(in srgb,var(--fl-accent) 40%,var(--fl-paper));
+  --show-bg:var(--fl-card,#FFFFFF);--show-ink:var(--fl-ink);--show-shadow:color-mix(in srgb,var(--fl-accent) 12%,transparent);--show-shadow-on:color-mix(in srgb,var(--fl-accent) 35%,transparent);}
+.section-show-group>.section-show-caption{font:600 12px 'IBM Plex Mono',monospace;color:var(--show-acc);letter-spacing:.04em;text-transform:uppercase;margin-right:6px;}
+body .section-show-group.section-show-group .mbtn[data-show-view]{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:0;
+  font:600 14px/1.25 'Sora','IBM Plex Sans',sans-serif;letter-spacing:normal;text-transform:none;padding:8px 16px 8px 12px;
+  border:1.5px solid var(--show-tint);border-radius:10px;background:var(--show-bg);color:var(--show-ink);box-shadow:0 2px 8px var(--show-shadow);}
+body .section-show-group.section-show-group .mbtn[data-show-view]:hover{border-color:var(--show-acc);color:var(--show-acc);background:var(--show-bg);}
+body .section-show-group.section-show-group .mbtn[data-show-view][aria-pressed="true"]{border-color:var(--show-acc);color:var(--show-on-acc);background:var(--show-acc);
+  box-shadow:0 3px 10px var(--show-shadow-on);}
+.section-show-icon{flex:none;font:600 15px/1 'IBM Plex Mono',monospace;color:var(--show-acc);}
+.section-show-group .mbtn[aria-pressed="true"] .section-show-icon{color:inherit;}
 /* Standard: the views replace the whole section viewport (diagram, step bar, caption, panels). */
 .doc-sec.section-showing-alt .section-viewport:not(.viewport-explore){display:none !important;}
 .section-alt{margin:0 0 8px;color:var(--dtext);min-width:0;}

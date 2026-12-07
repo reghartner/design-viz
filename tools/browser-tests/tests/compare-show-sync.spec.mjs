@@ -245,11 +245,13 @@ test('8 a section on only one side has no counterpart: choosing Sequence there c
   const before=section(host,'before','Checkout narrative');
   await expect(show(before,'Diagram'),'Before keeps Diagram').toHaveAttribute('aria-pressed','true');
   await expect(pane(host,'before').locator('.sequence-view,.steps-view')).toHaveCount(0);
-  /* The checkout section is on another reader page now (hidden): include hidden elements. */
-  const hiddenShow=(sec,name)=>sec.getByRole('group',{name:'Show',exact:true,includeHidden:true}).getByRole('button',{name,exact:true,includeHidden:true});
-  await expect(hiddenShow(section(host,'after','Checkout narrative'),'Diagram'),'After\'s other section keeps Diagram').toHaveAttribute('aria-pressed','true');
-  /* Still linked afterwards: the paired section follows. */
+  /* Back to the checkout page (the reader shows one section per page): both checkout sections
+     still show Diagram. */
   await choosePlace(host,'Step persist');
+  for(const side of ['before','after'])
+    await expect(show(section(host,side,'Checkout narrative'),'Diagram'),side+'\'s checkout section keeps Diagram').toHaveAttribute('aria-pressed','true');
+  await expect(pane(host,'before').locator('.sequence-view,.steps-view')).toHaveCount(0);
+  /* Still linked afterwards: the paired section follows. */
   await reveal(page,host,'after','Checkout narrative');
   await click(show(section(host,'after','Checkout narrative'),'Steps'));
   await expect(stepsView(before),'the paired checkout section still follows').toBeVisible();

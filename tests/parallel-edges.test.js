@@ -82,7 +82,8 @@ test('2 a reference resolves to its own connection: plain to the untagged one, #
   assert.equal(edgeIndexByKey(d.edges, 'cloud->app'), 2);
   assert.equal(edgeIndexByKey(d.edges, 'door->cloud#nope'), -1);
   assert.equal(edgeIndexByKey(d.edges, 'cloud->door'), -1);
-  const resolved = d.steps.map(st => C.stepKeys(st).map(key => edgeIndexByKey(d.edges, key)));
+  /* stepKeys returns the vm context's Array; plain() compares values, not realms. */
+  const resolved = d.steps.map(st => plain(C.stepKeys(st)).map(key => edgeIndexByKey(d.edges, key)));
   assert.deepEqual(resolved, [[0], [1], [2]], 'each step names a different connection');
 });
 

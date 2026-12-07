@@ -18,7 +18,9 @@
    Without status (a Jira-free board, Metrics off) nothing below adds anything. */
 
 var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
-var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram'], ['sequence', 'Sequence'], ['steps', 'Steps']];
+/* [mode, label, icon]. #1491: the icon is decorative (aria-hidden), so each button's accessible
+   name stays its label. */
+var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram', '\u25C7'], ['sequence', 'Sequence', '\u21C5'], ['steps', 'Steps', '\u2630']];
 
 /* Choices for one section reference in one host view (the renderPage view). Keyed by
    nothing the author edits, such as the title, so a Workbench preview rerender after any
@@ -446,7 +448,10 @@ function createSectionShowViews(box, opts){
   el('span', 'section-show-caption', 'Show', group);
   var buttons = {};
   SEQUENCE_VIEW_CHOICES.forEach(function(choice){
-    var b = el('button', 'mbtn', choice[1], group); b.type = 'button'; buttons[choice[0]] = b;
+    var b = el('button', 'mbtn section-show-choice', null, group); b.type = 'button'; buttons[choice[0]] = b;
+    b.setAttribute('data-show-view', choice[0]);
+    el('span', 'section-show-icon', choice[2], b).setAttribute('aria-hidden', 'true');
+    el('span', 'section-show-label', choice[1], b);
     b.addEventListener('click', function(){ setMode(choice[0]); });
   });
   var row = el('div', 'section-show');row.appendChild(group);
@@ -528,28 +533,33 @@ function createSectionShowViews(box, opts){
     if (offLive) offLive();
     liveController = api; offLive = api.onChange(statusChanged); statusChanged();
   }) : null;
+  /* #1490 the legend row is built off the page and swapped in with one replaceChildren, so the
+     legend host is never empty while liveStatusInk's getComputedStyle lays out the page. */
   function paintLegend(status){
-    legendHost.replaceChildren(); legendHost.hidden = !status;
-    if (!status) return;
-    var row = el('div', 'seq-status-legend', null, legendHost);
+    legendHost.hidden = !status;
+    if (!status){ legendHost.replaceChildren(); return; }
+    var row = el('div', 'seq-status-legend');
     if (status.live){
       row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Status');
       el('span', 'section-show-caption', 'Status', row);
       LIVE_STATUS_STATES.forEach(function(state){ sequenceLiveMark(el('span', 'dv-live-state-pill seq-status-pill', status.labels[state], row), state); });
     }
     if (status.metrics) el('span', 'seq-status-metrics', 'Metrics · ' + status.metrics.window + ' window', row);
-    sequenceLiveInk(legendHost);
+    legendHost.replaceChildren(row); sequenceLiveInk(legendHost);
   }
+  /* #1490 the new view is built off the page and swapped for the old one in one replaceChildren,
+     and the legend painted after: the views area is never empty while the browser lays out the
+     page (liveStatusInk reads computed styles), so the page never shrinks and the reader's scroll
+     (the page in Standard, .explore-alt in Explore) is kept. */
   function render(){
     if (wiring){ wiring.destroy(); wiring = null; }
-    viewHost.replaceChildren();
     var status = mode === 'diagram' ? null : liveStatusNow();
-    statusKey = JSON.stringify(status); paintLegend(status);
-    if (mode === 'diagram') return;
+    statusKey = JSON.stringify(status);
+    if (mode === 'diagram'){ viewHost.replaceChildren(); paintLegend(status); return; }
     var model = sequenceModel(d, {pathId:pathId});
     var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status, detail)
       : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions, status);
-    viewHost.appendChild(view); sequenceLiveInk(view);
+    viewHost.replaceChildren(view); sequenceLiveInk(view); paintLegend(status);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
     zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
     if (mode === 'sequence') applyZoom();

@@ -124,7 +124,8 @@ test('3 Paths and Zoom buttons and the Paths caption look as they did',async({pa
  // Pastel .mbtn on main: 600 11px IBM Plex Mono, 5px 10px, a 999px pill; white, or #EEF0FF when pressed.
  for(const [b,pressed] of [[button(paths,'All paths'),true],[button(paths,'Offline retry'),false],[button(zoom,'Fit'),true],[button(zoom,'100%'),false]]){
   const what=(await b.textContent())+(pressed?' (pressed)':'');
-  await expect(b).toHaveAttribute('aria-pressed',String(pressed));
+  // Pressed ones carry aria-pressed="true"; on main Zoom's 100% has no aria-pressed at all.
+  if(pressed)await expect(b).toHaveAttribute('aria-pressed','true');else expect(await b.getAttribute('aria-pressed')).not.toBe('true');
   expect.soft(await css(b,'fontFamily'),what+' font').toMatch(/^"?IBM Plex Mono/);
   expect.soft(await css(b,'fontSize'),what+' font size').toBe('11px');
   expect.soft(await css(b,'fontWeight'),what+' font weight').toBe('600');

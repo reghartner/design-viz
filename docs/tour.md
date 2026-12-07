@@ -153,8 +153,8 @@ Per step:
   `"both"`. Omitted = every track. `"both"` is its own track and sees only
   steps that list it (or list nobody) — the author decides its walk; nothing
   is inferred. The shipped default gives `both` the engineering mode pair
-  and links plus the panels, Explore and Expand lessons. View choice and
-  branching lessons are shared by all tracks.
+  and links plus the panels, Explore and Expand lessons. View choice, the
+  Show row and branching lessons are shared by all tracks.
 - `target.selector` / `target.within` — the spotlit control, strictly scoped
   to `"section"` (default) or `"page"`. The first rendered match in that
   scope is used, rather than a hidden copy in an inactive layout. It is
@@ -243,6 +243,14 @@ its primary diagram's current chapter uses Explore viewing mode. The marker's to
 accessible description explain that the canvas can be panned and zoomed.
 Both viewing modes present the same underlying story and honor its chapter
 visibility settings, including a hidden diagram.
+
+Right after **Choose a View**, the built-in **Diagram, Sequence or Steps** lesson
+(`show-views`) rings the section's Show row (`.section-show-group`, in the
+Standard row or on the Explore float card) and explains the three ways a section
+is drawn: Diagram, Sequence (one sequence diagram per path, with Zoom and **Show
+detail text**) and Steps (every step as text). Every track has it. It does not
+switch the view for the reader, and it is left out where no Show row is drawn
+(a diagram without steps).
 
 The built-in Explore pair declares `presentation: "explore"`. Its first
 lesson highlights a visible floating panel and explains moving, resizing

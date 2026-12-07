@@ -88,7 +88,10 @@ test('the default tour omits unavailable lessons and numbers the available contr
   await page.goto(server.origin+'/standalone.html#tour=1');
   await page.locator('.dv-tour-choice').nth(1).click(); // The engineering
   const heading=page.locator('.dv-tour-ui .dv-tour-heading');
-  // eng track opens on the mode pair: the map (AMBIENT really on) ...
+  // #1491: every track opens on the Show row lesson (no View choice here) ...
+  await expect(heading).toHaveText('Diagram, Sequence or Steps');
+  await page.locator('.dv-tour-next').click();
+  // ... then the eng mode pair: the map (AMBIENT really on) ...
   await expect(heading).toHaveText('The big picture');
   await expect(page.locator('.mtoggle .mbtn[aria-pressed=true]').first()).toHaveText('Ambient');
   // the reveal lands after settle: the SVG dim mask gains one black rounded
@@ -141,7 +144,7 @@ test('the default tour omits unavailable lessons and numbers the available contr
   await page.locator('.dv-tour-next').click();
   // Branching is absent, so the next numbered lesson is source links.
   await expect(heading).toHaveText('Nodes link to the real system');
-  await expect(page.locator('.dv-tour-count')).toHaveText('3 / 5');
+  await expect(page.locator('.dv-tour-count')).toHaveText('4 / 6'); // #1491: Show row lesson first
   expect(warnings.filter(w=>w.includes('tour step'))).toEqual([]);
   // The links step CLICKED the ⋯ trigger (after its cause-before-effect
   // hold): the real menu opens and is the spotlit target; leaving closes it.
@@ -221,6 +224,8 @@ test.describe('with motion allowed',()=>{
     await page.goto(server.origin+'/tour-paths.html#tour=1');
     await page.locator('.dv-tour-choice').nth(2).click(); // Show me both
     const heading=page.locator('.dv-tour-ui .dv-tour-heading');
+    await expect(heading).toHaveText('Diagram, Sequence or Steps'); // #1491: the Show row lesson comes first
+    await page.locator('.dv-tour-next').click();
     await expect(heading).toHaveText('The big picture');
     await page.locator('.dv-tour-next').click();
     await expect(heading).toHaveText('One call at a time');
@@ -253,6 +258,8 @@ test.describe('with motion allowed',()=>{
     await page.goto(server.origin+'/tour-paths-reordered.html#tour=1');
     await page.locator('.dv-tour-choice').nth(2).click(); // Show me both
     const heading=page.locator('.dv-tour-ui .dv-tour-heading');
+    await expect(heading).toHaveText('Diagram, Sequence or Steps'); // #1491: the Show row lesson comes first
+    await page.locator('.dv-tour-next').click();
     await expect(heading).toHaveText('The big picture');
     await page.locator('.dv-tour-next').click();
     await expect(heading).toHaveText('One call at a time');
@@ -472,7 +479,8 @@ test('Tab and Shift+Tab stay in the tour or its highlighted controls',async({pag
   await page.addInitScript(()=>{try{localStorage.removeItem('dv_tour_v1');}catch(e){}});
   await page.goto(server.origin+'/standalone.html#tour=1');
   await expect(page.locator('.dv-tour-chooser')).toBeVisible();
-  const insideTour=()=>page.evaluate(()=>!!(document.activeElement&&document.activeElement.closest('.dv-tour, .mtoggle')));
+  // #1491: the first lesson now highlights the Show row (.section-show-group); later ones the mode toggle (.mtoggle).
+  const insideTour=()=>page.evaluate(()=>!!(document.activeElement&&document.activeElement.closest('.dv-tour, .mtoggle, .section-show-group')));
   const cycle=async()=>{
     for(const key of ['Tab','Shift+Tab'])
       for(let i=0;i<8;i++){await page.keyboard.press(key);expect(await insideTour(),key+' #'+i).toBe(true);}

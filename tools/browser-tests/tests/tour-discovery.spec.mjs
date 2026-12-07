@@ -29,6 +29,8 @@ async function walk(page){
   }
   throw Error('Tour did not finish');
 }
+// Seeds list every topic the rich diagram offers except the ones a test is about (#1491 added the
+// Show row topic, show-views, to every walkthrough).
 async function seed(page,seen,persona='both'){
   await page.addInitScript(({key,seen,persona})=>localStorage.setItem(key,JSON.stringify({version:1,seen,persona})),{key,seen,persona});
 }
@@ -52,7 +54,7 @@ test('learning a simple Canon tour offers only new branching topics on a richer 
 });
 
 test('skipping new-topic tips records only the displayed topic and offers the rest later',async({page,server})=>{
-  await publish(page);await seed(page,['mode-ambient','mode-step','expand']);
+  await publish(page);await seed(page,['show-views','mode-ambient','mode-step','expand']);
   await page.goto(server.origin+'/workbench.html?diagram=rich');
   await expect(badge(page)).toHaveText('2');await launcher(page).click();
   await expect(heading(page)).toHaveText('Flows can split');await expect(page.locator('.dv-tour-ui')).toBeVisible();
@@ -64,7 +66,7 @@ test('skipping new-topic tips records only the displayed topic and offers the re
 });
 
 test('discovery honors the chosen audience, legacy completion, deep links and suppression',async({page,server})=>{
-  await publish(page);await seed(page,['mode-step','expand','branching-split','branching-rejoin'],'ux');
+  await publish(page);await seed(page,['show-views','mode-step','expand','branching-split','branching-rejoin'],'ux');
   await page.goto(server.origin+'/workbench.html?diagram=rich');
   await expect(page.locator('#canon-reader-edit')).toBeEnabled();await expect(badge(page)).toHaveCount(0);
   await page.goto(server.origin+'/standalone.html#m=step&s=2');

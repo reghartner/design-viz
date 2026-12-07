@@ -72,6 +72,12 @@ function findings(C, raw){
     sequence: digest(() => C.sectionRecords(page).filter(r => isObject(r.section) && isObject(r.section.diagram))
       .map(r => { const model = C.sequenceModel(r.section.diagram, {}); return [model, C.sequenceStepsMarkdown(model, C.resolveProtocols(page))]; }))};
 }
+/* A fork's company/ overlay adds panel types, which changes the findings (an unknown panel
+   type becomes known). The stored list is upstream's, so the guard runs only without one. */
+function companyOverlay(){
+  const dir = path.join(ROOT, 'company');
+  return fs.existsSync(dir) && fs.readdirSync(dir).some(name => name !== 'README.md');
+}
 function generate(){
   const C = context();
   return specFiles().map(({file, text, raw}) => Object.assign({file, sha256: sha(text)}, findings(C, raw)));
@@ -82,4 +88,4 @@ function write(){
   fs.writeFileSync(BASELINE, JSON.stringify(all, null, 1) + '\n');
   return all.length;
 }
-module.exports = {ROOT, BASELINE, context, specFiles, findings, generate, write, sha};
+module.exports = {ROOT, BASELINE, context, specFiles, findings, generate, write, sha, companyOverlay};

@@ -18,7 +18,9 @@
    Without status (a Jira-free board, Metrics off) nothing below adds anything. */
 
 var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
-var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram'], ['sequence', 'Sequence'], ['steps', 'Steps']];
+/* [mode, label, icon]. #1491: the icon is decorative (aria-hidden), so each button's accessible
+   name stays its label. */
+var SEQUENCE_VIEW_CHOICES = [['diagram', 'Diagram', '\u25C7'], ['sequence', 'Sequence', '\u21C5'], ['steps', 'Steps', '\u2630']];
 
 /* Choices for one section reference in one host view (the renderPage view). Keyed by
    nothing the author edits, such as the title, so a Workbench preview rerender after any
@@ -336,8 +338,9 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
       dot.title = (own.tickets.length ? own.tickets.join(', ') : 'No tickets') + (own.state && live.labels[own.state] ? ' · ' + live.labels[own.state] : '');
     }
     if (linked[id] === undefined) linked[id] = nodeReferenceLinks(diagram, id, linkOptions).length > 0;
-    if (!linked[id]) return el('span', 'steps-node', title, parent);
-    var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button';
+    /* #1493 data-seq-node / data-seq-key: what the compare view looks for when a change is chosen. */
+    if (!linked[id]){ var plain = el('span', 'steps-node', title, parent); plain.setAttribute('data-seq-node', id); return plain; }
+    var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button'; b.setAttribute('data-seq-node', id);
     b.setAttribute('data-dv-node-id', id); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
     b.title = 'Links for ' + title;
     return b;
@@ -363,6 +366,7 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
           return;
         }
         if (entry.type === 'empty'){ line.textContent = 'No connection or node'; return; }
+        if (entry.key) line.setAttribute('data-seq-key', entry.key);
         var edgeLive = live && entry.key && live.edges[entry.key];
         if (edgeLive && edgeLive.state){ line.classList.add('steps-connection-live'); sequenceLiveMark(line, edgeLive.state); }
         nodeName(entry.from, entry.fromTitle, line);
@@ -446,7 +450,10 @@ function createSectionShowViews(box, opts){
   el('span', 'section-show-caption', 'Show', group);
   var buttons = {};
   SEQUENCE_VIEW_CHOICES.forEach(function(choice){
-    var b = el('button', 'mbtn', choice[1], group); b.type = 'button'; buttons[choice[0]] = b;
+    var b = el('button', 'mbtn section-show-choice', null, group); b.type = 'button'; buttons[choice[0]] = b;
+    b.setAttribute('data-show-view', choice[0]);
+    el('span', 'section-show-icon', choice[2], b).setAttribute('aria-hidden', 'true');
+    el('span', 'section-show-label', choice[1], b);
     b.addEventListener('click', function(){ setMode(choice[0]); });
   });
   var row = el('div', 'section-show');row.appendChild(group);
@@ -495,7 +502,7 @@ function createSectionShowViews(box, opts){
   var notes = el('div', 'section-alt-notes', null, exploreAlt);
   function explore(){ return !!(opts.viewport && opts.viewport.isExplore && opts.viewport.isExplore()); }
   function stage(){ return opts.viewport && opts.viewport.stage ? opts.viewport.stage() : null; }
-  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; memory.detail = detail; }
+  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; memory.detail = detail; announce(); }
   var zoom = typeof memory.zoom === 'number' ? memory.zoom : null;
   function applyZoom(){
     var view = mode === 'sequence' ? viewHost.querySelector('.sequence-view') : null;
@@ -528,28 +535,40 @@ function createSectionShowViews(box, opts){
     if (offLive) offLive();
     liveController = api; offLive = api.onChange(statusChanged); statusChanged();
   }) : null;
+  /* #1490 the legend row is built off the page and swapped in with one replaceChildren, so the
+     legend host is never empty while liveStatusInk's getComputedStyle lays out the page. */
   function paintLegend(status){
-    legendHost.replaceChildren(); legendHost.hidden = !status;
-    if (!status) return;
-    var row = el('div', 'seq-status-legend', null, legendHost);
+    legendHost.hidden = !status;
+    if (!status){ legendHost.replaceChildren(); return; }
+    var row = el('div', 'seq-status-legend');
     if (status.live){
       row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Status');
       el('span', 'section-show-caption', 'Status', row);
       LIVE_STATUS_STATES.forEach(function(state){ sequenceLiveMark(el('span', 'dv-live-state-pill seq-status-pill', status.labels[state], row), state); });
     }
     if (status.metrics) el('span', 'seq-status-metrics', 'Metrics · ' + status.metrics.window + ' window', row);
-    sequenceLiveInk(legendHost);
+    legendHost.replaceChildren(row); sequenceLiveInk(legendHost);
   }
-  function render(){
-    if (wiring){ wiring.destroy(); wiring = null; }
-    viewHost.replaceChildren();
+  /* #1490 the reader's scroll (the page in Standard, .explore-alt in Explore) is kept: build()
+     makes the new view off the page while the old one (or the diagram) is still shown, and show()
+     swaps it in with one replaceChildren and paints the legend after. The views area is never
+     empty or hidden-and-empty while the browser lays out the page (liveStatusInk reads computed
+     styles), so the page never gets shorter than the scroll position. */
+  function build(){
     var status = mode === 'diagram' ? null : liveStatusNow();
-    statusKey = JSON.stringify(status); paintLegend(status);
-    if (mode === 'diagram') return;
+    if (mode === 'diagram') return {status:null, view:null};
     var model = sequenceModel(d, {pathId:pathId});
     var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status, detail)
       : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions, status);
-    viewHost.appendChild(view); sequenceLiveInk(view);
+    return {status:status, view:view};
+  }
+  function render(){ show(build()); }
+  function show(built){
+    if (wiring){ wiring.destroy(); wiring = null; }
+    var status = built.status, view = built.view;
+    statusKey = JSON.stringify(status);
+    if (!view){ viewHost.replaceChildren(); paintLegend(status); return; }
+    viewHost.replaceChildren(view); sequenceLiveInk(view); paintLegend(status);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
     zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
     if (mode === 'sequence') applyZoom();
@@ -560,8 +579,15 @@ function createSectionShowViews(box, opts){
      in place of the section viewport) or Explore (a card on the stage, the views on a page
      covering the stage). Explore content is hidden with visibility, so its camera, windows
      and scroll positions are kept exactly. */
+  /* #1490 move a node only when its host changes. Re-appending the Show group removed the
+     focused Show button for a moment, and the browser laid out the page right then, with the
+     diagram already hidden and the new view not yet in: the page was short and the scroll went
+     to the top. When the group must move (Explore card ↔ page switch), place() returns focus to
+     the button the reader pressed, without scrolling. */
+  function moveTo(node, host){ if (node.parentNode !== host) host.appendChild(node); }
   function place(){
     if (destroyed) return;
+    var active = document.activeElement, focused = active && group.contains(active) ? active : null;
     var on = mode !== 'diagram', ex = explore(), st = ex ? stage() : null;
     box.classList.toggle('section-showing-alt', on && !ex);
     if (shell) shell.classList.toggle('explore-showing-alt', on && ex);
@@ -571,26 +597,33 @@ function createSectionShowViews(box, opts){
     if (ex && st){
       row.hidden = true; alt.hidden = true;
       if (on){
-        exploreSwitch.appendChild(group); exploreAlt.appendChild(body); float.remove();
+        moveTo(group, exploreSwitch); moveTo(body, exploreAlt); float.remove();
         notes.replaceChildren(); var prose = opts.prose && opts.prose.proseEl;
         if (prose){ var copy = prose.cloneNode(true); copy.removeAttribute('id'); copy.hidden = false; Array.prototype.forEach.call(copy.querySelectorAll('[id]'), function(n){ n.removeAttribute('id'); }); notes.appendChild(copy); }
         notes.hidden = !prose;
         if (exploreAlt.parentNode !== st) st.appendChild(exploreAlt);
         exploreAlt.hidden = false;
       } else {
-        float.appendChild(group); if (float.parentNode !== st) st.appendChild(float);
-        exploreAlt.hidden = true; alt.appendChild(body);
+        moveTo(group, float);
+        /* #1491 Explore keeps its first view (and Fit) below this card. */
+        if (float.parentNode !== st){ st.appendChild(float); if (opts.viewport.showCardChanged) opts.viewport.showCardChanged(); }
+        exploreAlt.hidden = true; moveTo(body, alt);
       }
     } else {
-      row.hidden = false; row.appendChild(group); alt.appendChild(body); float.remove(); exploreAlt.remove(); exploreAlt.hidden = true;
+      row.hidden = false; moveTo(group, row); moveTo(body, alt); float.remove(); exploreAlt.remove(); exploreAlt.hidden = true;
       alt.hidden = !on;
     }
+    if (focused && focused.isConnected && document.activeElement !== focused){ try { focused.focus({preventScroll:true}); } catch (ex) {} }
   }
-  function leaveDiagram(){
+  /* Leaving Diagram, in two parts (#1490): the board's camera is saved while the diagram is
+     still shown (suspendBoard), and the step player and panels stop after the new view is in the
+     page (quietDiagram), so nothing lays out the page while it is short. */
+  function suspendBoard(){ if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend(); }
+  function quietDiagram(){
     if (opts.stepper){ opts.stepper.pause(); opts.stepper.onHide(); }
     if (opts.panels) opts.panels.setActive(false);
-    if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend();
   }
+  function leaveDiagram(){ quietDiagram(); suspendBoard(); }
   function enterDiagram(){
     if (!explore() && opts.boardSize && opts.boardSize.resume) opts.boardSize.resume();
     var visible = !opts.sectionVisible || opts.sectionVisible();
@@ -600,17 +633,58 @@ function createSectionShowViews(box, opts){
   function setMode(next){
     if (destroyed || next === mode) return;
     var was = mode; mode = next; remember();
-    if (was === 'diagram') leaveDiagram();
-    paintButtons(); place(); render();
+    /* #1490 the view is built while the diagram (or the old view) is still shown, and swapped in
+       right after place() hides it, with no layout read in between. */
+    var built = build();
+    if (was === 'diagram') suspendBoard();
+    paintButtons(); place(); show(built);
+    if (was === 'diagram') quietDiagram();
     if (next === 'diagram') enterDiagram();
   }
   function changed(){ place(); }
   if (shell) shell.addEventListener('dv:explorechange', changed);
   paintButtons(); paintPaths(); place();
   if (mode !== 'diagram'){ leaveDiagram(); render(); }
+  /* #1493 The reader state from outside, for the compare view that keeps its two sides
+     together: state() reads it; setState() sets it without announcing it (no copy back). A
+     path this diagram lacks gives All paths. Every reader change (remember) is announced
+     once, after it is drawn, as a bubbling section-show-change on the section. */
+  var quiet = false, announcing = false;
+  function state(){ return {mode:mode, pathId:pathId, detail:detail, zoom:zoom}; }
+  function announce(){
+    if (quiet || announcing || destroyed || typeof CustomEvent !== 'function') return;
+    announcing = true;
+    Promise.resolve().then(function(){
+      announcing = false;
+      if (!destroyed) box.dispatchEvent(new CustomEvent('section-show-change', {bubbles:true, detail:state()}));
+    });
+  }
+  function setState(next){
+    if (destroyed || !next) return;
+    quiet = true;
+    try {
+      var redraw = false, rezoom = false;
+      if ('pathId' in next){
+        var id = next.pathId != null && paths.some(function(p){ return p.id === next.pathId; }) ? next.pathId : null;
+        if (id !== pathId){ pathId = id; paintPaths(); redraw = true; }
+      }
+      if ('detail' in next && (next.detail === true) !== detail){ detail = next.detail === true; paintDetail(); redraw = true; }
+      if ('zoom' in next){
+        var z = typeof next.zoom === 'number' && next.zoom > 0 ? next.zoom : null;
+        if (z !== zoom){ zoom = z; rezoom = true; }
+      }
+      remember();
+      var nextMode = SEQUENCE_VIEW_CHOICES.some(function(c){ return c[0] === next.mode; }) ? next.mode : mode;
+      if (nextMode !== mode) setMode(nextMode);
+      else if (redraw && mode !== 'diagram') render();
+      else if (rezoom) applyZoom();
+    } finally { quiet = false; }
+  }
   return {
     active:function(){ return mode !== 'diagram'; },
     mode:function(){ return mode; },
+    state:state,
+    setState:setState,
     destroy:function(){
       destroyed = true; if (wiring) wiring.destroy(); if (resize) resize.disconnect();
       if (offPending) offPending(); if (offLive) offLive();

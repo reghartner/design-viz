@@ -37,6 +37,16 @@ var TOUR_DEFAULT_CONFIG = {
       }
     },
     {
+      /* #1491: every walkthrough (no personas); only points at the Show row, never switches
+         the view. Left out where the section draws no Show row (no steps, detail previews). */
+      id: 'show-views',
+      target: {selector: '.section-show-group', within: 'section'},
+      copy: {
+        heading: 'Diagram, Sequence or Steps',
+        body: 'Show picks how this section is drawn. Diagram draws the system and its calls. Sequence draws each path as a sequence diagram, with Zoom and Show detail text. Steps lists every step as text.'
+      }
+    },
+    {
       id: 'mode-ambient',
       personas: ['eng', 'both'],
       target: {selector: '.mtoggle', within: 'section'},

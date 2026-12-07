@@ -233,6 +233,43 @@ high-contrast banner under the bar says which version it is and that it is not
 the latest, and offers **Back to latest**. Edit is not offered then. A missing or
 invalid version file is reported, and the latest diagram stays.
 
+**Repo-built artifact history (#1495).** For an artifact whose diagram is a
+spec in a git repository, `--artifact-spec <spec.json>` (with `--artifact`) also
+writes `workbench/artifact-history/`: `history.json` and `versions/<n>.spec.json`
+from the merged pull requests on main that changed that spec, by the same
+generator and rules as the full Workbench library
+([deploy/workbench/README.md](../deploy/workbench/README.md#version-history-of-library-diagrams-1495)):
+one version per merged PR (merge time, PR title with its number, `by` null, the
+merge author's name as `author`), old specs the validator rejects dropped, and
+the 100-copy and 20 MB limits. `--history-ref <ref>` chooses the main line
+(default `origin/main` when it exists, else `main`); the spec's own repository
+is read. The generator is `node tools/canon/history.mjs spec <spec.json> --out <folder>`.
+
+Publishing it never replaces the artifact's history: `history.json` also holds
+the versions saved inside the artifact. Merge, then publish:
+
+1. Read the live artifact's `history.json` with the Artifact tool
+   (`action: "read"`, `path: "history.json"`) and save it to a local file. An
+   artifact with no `history.json` yet has none; omit `--live`.
+2. `node tools/canon/history.mjs merge --git workbench/artifact-history --live <live history.json> --out <empty folder>`.
+   It runs `mergeArtifactHistory` (`src/workbench/artifact-versions.js`), a
+   plain function of the live history and the generated versions: every live
+   entry and stored copy is kept unchanged and never renumbered; only the
+   generated versions newer (by `at`) than the newest live entry are appended,
+   numbered after the last live one (with no live history the generated
+   numbers are kept); pruning follows Save (oldest first, never the copies it
+   adds).
+3. Publish, in one call to the same artifact `url`: the page, `flowspec.json`,
+   and every path in the folder's `publish.json`: each `write` path from that
+   folder, and each `delete` path as `null`.
+
+Run the merge with the live history read in the same session, just before the
+publish: a Save between the read and the publish would be lost. When the merge
+appends versions, publish the newest appended copy (`versions/<n>.spec.json` in
+the output folder: the spec as merged on main, flattened when it has topology
+declarations) as `flowspec.json`, so the next Save does not record it again as
+"Published outside the editor".
+
 **Agent kit (#1463).** `--artifact` also writes `workbench/agent/`. Publish every
 file in it beside the page as `agent/<name>`, so a Claude session that has only
 the artifact link can read them with the Artifact tool (`action: "read"`, `path`):

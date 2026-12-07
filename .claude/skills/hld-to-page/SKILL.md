@@ -27,15 +27,14 @@ Follow packet routes; do not preload the contract, cookbook or examples.
 Follow packet story, fidelity, state, placement and verification rules, ledger
 evidence and visibility/value/icon checks. Fit, occlusion and legibility remain
 unverified until Workbench preview or authorized rendered evidence. File-only kits need no browser,
-server, install or additional agent.
+server, install or extra agent.
 
 Layout: `tools/compose-page-layout.cjs`, then `tools/size-section-layout.cjs`.
 Nodes auto-place; reposition with `tools/place-nodes.cjs`.
 `section.views` share section content; each View is a page: [Views](../../../docs/tab-views.md).
 `sectionLayout` is geometry: [migration](../../../docs/section-layout-migration.md), [limits](../../../docs/auto-arrange.md).
 
-Play buttons: [`playbackPosition`](../../../docs/section-layouts.md#play-button-placement).
-
+Play buttons: [`playbackPosition`](../../../docs/section-layouts.md#play-button-placement);
 Explore notes: [`textStyle`](../../../docs/section-layouts.md#section-notes-typography).
 
 JSON: `--feature contracts`; [recipe](../../../docs/contract-blocks.md#json-directly-on-a-connection). Desktop editing only.
@@ -82,7 +81,7 @@ Table `showChange:false`; contract `fieldLabel`: [columns](../../../cookbook/sof
 - **Details:** [workflow](references/authoring-workflow.md),
   [recipes](references/recipe-routing.md), [special features](references/authoring-details.md).
   [Independent visual review](references/independent-visual-review.md) applies
-  only with already-authorized delegation and available rendered captures.
+  only with authorized delegation and rendered captures.
 - [Diagram links](../../../cookbook/diagram-handoffs.md); [design reviews](../../../docs/design-review.md).
 - [Live Jira / metrics proof / `missingWork`](../../../docs/live-status.md): use
   `live-status-board` when requested; its Metrics chapter is conditional.
@@ -94,7 +93,7 @@ Table `showChange:false`; contract `fieldLabel`: [columns](../../../cookbook/sof
 
 Deliver spec/ledger together. Ask unresolved story decisions and needed
 Mixed/Engineering access after relevant checks. HTML needs an explicit
-standalone-output request. Commit, publish and Canon enrollment require user
-authorization. Never modify the renderer to make a spec pass.
+standalone-output request. Commit, publish ([history](references/repo-history.md)) and Canon enrollment
+need user authorization. Never modify the renderer to make a spec pass.
 
 Direct trace IDs/links: [connection profiles](../../../docs/trace-connections.md) or the `traces` packet; company defaults reach only trace boards (`traceConnections: {}` disables). Map by step `traceMatch` or carrier `trace.spans`; never guess.

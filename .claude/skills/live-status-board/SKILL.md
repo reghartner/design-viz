@@ -343,6 +343,18 @@ has only the artifact URL can run this loop too. Do this after every accepted
 spec change the author has authorized publishing for; the author is working in
 the Workbench and sees no live state there.
 
+Version history of a repo-built Workbench artifact (#1495): when the board is
+published as a Workbench artifact (`workbench/artifact.html` with
+`flowspec.json`, `history.json` and `versions/`) and its spec lives in a git
+repository, never replace its `history.json`: it holds the versions saved
+inside the artifact. Build with `--artifact --artifact-spec <spec.json>`, read
+the live `history.json` with the Artifact tool's read action (`path:
+"history.json"`; none on a first publish), then run
+`node tools/canon/history.mjs merge --git workbench/artifact-history --live <that file> --out <empty folder>`
+and publish what its `publish.json` lists (`delete` paths as `null`) with the
+page and `flowspec.json`. Steps and rules:
+[repo-built artifact history](../../../docs/build-entrypoints.md).
+
 ## 4b. Board edits: fold them in, ask only on a conflict, log your change
 
 A published two-file board changes without you: editors move tickets on it in

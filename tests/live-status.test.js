@@ -334,9 +334,9 @@ test('D8 panel: epic box, Depends on buttons, outside-epic rows, chains and the 
  assert.equal(epic.querySelector('.dv-live-epic-progress').textContent,'0 of 7 stories done · 5 of 7 on diagram');assert.equal(epic.querySelector('.dv-live-epic-counts').textContent,'1 blocked · 3 waiting · 2 outside epic');
  assert.ok(epic.querySelector('.dv-live-completion'),'carrier completion ring lives in the box');assert.equal(h.view.querySelector('.dv-live-head').querySelectorAll('.dv-live-epic').length,0,'never in the header or title bar');
  const table=body.querySelector('table.dv-live-tickets');assert.deepEqual(table.querySelectorAll('th').map(el=>textOf(el).trim()),['Key','Title','State','Owner','Depends on','PRs']);
- const rows=table.querySelectorAll('tr[data-live-ticket]'),row=key=>rows.find(el=>el.getAttribute('data-live-ticket')===key),coverage=key=>table.querySelector('tr[data-live-coverage-for="'+key+'"]');
+ const rows=table.querySelectorAll('tr[data-live-ticket]'),row=key=>rows.find(el=>el.getAttribute('data-live-ticket')===key),coverage=key=>row(key).querySelector('.dv-live-ticket-key').querySelector('.dv-live-coverage-tag');
  assert.deepEqual(rows.map(el=>el.getAttribute('data-live-ticket')),['HW-2','GONE-1','HW-1','OUT-9','BE-1','FW-1','UX-1']);
- assert.equal(coverage('FW-1'),null,'tickets without an informational tag have no companion row');
+ assert.equal(coverage('FW-1'),null,'tickets without an informational tag have no chip');assert.equal(table.querySelectorAll('tr.dv-live-coverage-row').length,0,'#1497: no companion rows');
  const deps=row('FW-1').querySelectorAll('.dv-live-dep');assert.equal(deps.length,2);
  assert.equal(deps[0].tagName,'button');assert.equal(deps[0].getAttribute('data-live-dep-for'),'HW-2');assert.equal(deps[0].getAttribute('data-tone'),'red');assert.ok(deps[0].classList.contains('dv-live-dep-red'));
  assert.equal(deps[0].querySelector('.dv-live-dep-key').textContent,'HW-2');assert.equal(deps[0].querySelector('.dv-live-state-pill').textContent,'blocked');assert.equal(deps[0].querySelector('.dv-live-dep-icon').getAttribute('data-icon'),'alarm');assert.match(deps[0].querySelector('.dv-live-dep-icon').innerHTML,/<svg[^>]*data-icon="alarm"/);
@@ -349,8 +349,8 @@ test('D8 panel: epic box, Depends on buttons, outside-epic rows, chains and the 
  const done=depMap();done['HW-2'].state='done';api.apply(done);const doneDep=row('FW-1').querySelectorAll('.dv-live-dep')[0];assert.equal(doneDep.getAttribute('data-tone'),'done');assert.ok(doneDep.classList.contains('dv-live-dep-done'));assert.ok(!doneDep.classList.contains('dv-live-dep-red'));
  assert.equal(doneDep.querySelector('.dv-live-dep-icon').hidden,false);assert.equal(doneDep.querySelector('.dv-live-dep-icon').getAttribute('data-icon'),'check');assert.doesNotMatch(doneDep.querySelector('.dv-live-dep-icon').innerHTML,/data-icon="(hand|alarm)"/);assert.equal(doneDep.querySelector('.dv-live-state-pill').textContent,'done');assert.match(doneDep.getAttribute('aria-label'),/upstream done/);
  assert.match(h.C.PanelRegistry.get('live-status').styles,/\.dv-live-dep\.dv-live-dep-done \.dv-live-dep-icon\{color:var\(--dv-live-done\)/,'check takes the done preset colour');api.apply(Object.assign(depMap(),{'EP-1':{state:'active',title:'Connected doorbell'}}));
- assert.equal(coverage('OUT-9').querySelector('.dv-live-coverage-tag').textContent,'DEPENDENCY ONLY');assert.equal(row('OUT-9').querySelector('.dv-live-ticket-epic').textContent,'epic OTHER-1');
- assert.equal(coverage('GONE-1').querySelector('.dv-live-coverage-tag').textContent,'DEPENDENCY ONLY');assert.ok(row('GONE-1').querySelector('.dv-live-ticket-epic')===null);assert.equal(row('GONE-1').querySelector('.dv-live-state-pill').textContent,'No status');
+ assert.equal(coverage('OUT-9').textContent,'DEPENDENCY ONLY');assert.equal(row('OUT-9').querySelector('.dv-live-ticket-epic').textContent,'epic OTHER-1');
+ assert.equal(coverage('GONE-1').textContent,'DEPENDENCY ONLY');assert.ok(row('GONE-1').querySelector('.dv-live-ticket-epic')===null);assert.equal(row('GONE-1').querySelector('.dv-live-state-pill').textContent,'No status');
  assert.ok(row('FW-1').querySelector('.dv-live-ticket-epic')===null);assert.equal(table.querySelectorAll('th').map(el=>el.textContent).indexOf('Epic'),-1,'no Epic column');
  assert.equal(table.querySelectorAll('.dv-live-chip').length,0,'diagram links are absent from the panel');
  const suggest=body.querySelector('.dv-live-suggest');assert.equal(suggest.textContent,'1 authored dependency (UX-1 → BE-1) has no Jira link. Suggest link in Jira');assert.equal(suggest.querySelectorAll('button,a').length,0,'a hint only; the page never writes to Jira');
@@ -999,16 +999,40 @@ test('E6 Tickets table orders states and keeps PRs, lane stripes and information
  api.apply({'AA-1':{state:'done',epic:'EP-1',title:'Client work',assignee:'Alex',prs:{count:2,state:'declined'}},'BB-1':{state:'todo'},'CC-1':{state:'active',epic:'EP-1'},'DD-1':{state:'missing',epic:'EP-1'},'EE-1':{state:'blocked',epic:'EP-1'},'FF-1':{state:'blocked',epic:'EP-1'},'EX-1':{state:'active',epic:'EP-1',title:'Extra',lane:'APP'},'NO-1':{state:'blocked',epic:'OTHER-1'}});
  assert.ok(h.view.querySelector('.dv-live-panel-body'));const table=h.view.querySelector('table.dv-live-tickets');assert.ok(table);
  assert.deepEqual(table.querySelectorAll('th').map(el=>textOf(el).trim()),['Key','Title','State','Owner','Depends on','PRs']);
- const all=table.querySelectorAll('tbody')[0].children,rows=all.filter(el=>el.getAttribute('data-live-ticket')),coverageOf=key=>all.find(el=>el.getAttribute('data-live-coverage-for')===key);assert.deepEqual(rows.map(el=>el.getAttribute('data-live-ticket')),['EE-1','FF-1','DD-1','CC-1','EX-1','BB-1','AA-1']);
- assert.equal(all.length,9);assert.equal(all[1].getAttribute('data-live-ticket'),'FF-1');
+ const all=table.querySelectorAll('tbody')[0].children,rows=all.filter(el=>el.getAttribute('data-live-ticket')),coverageOf=key=>rows.find(el=>el.getAttribute('data-live-ticket')===key).querySelector('.dv-live-ticket-key').querySelector('.dv-live-coverage-tag');assert.deepEqual(rows.map(el=>el.getAttribute('data-live-ticket')),['EE-1','FF-1','DD-1','CC-1','EX-1','BB-1','AA-1']);
+ assert.equal(all.length,7,'#1497: no companion coverage rows');assert.equal(all[1].getAttribute('data-live-ticket'),'FF-1');
  const aa=rows.at(-1),extra=coverageOf('EX-1');assert.equal(aa.querySelector('.dv-live-state-pill').textContent,'done');assert.match(textOf(aa),/Client work.*Alex/);assert.doesNotMatch(textOf(aa),/time unavailable|ago/);assert.match(textOf(aa),/2 declined/);
  assert.deepEqual(aa.querySelectorAll('a').map(el=>el.getAttribute('href')),['https://jira.test/browse/AA-1','https://code.test/pull/1','https://code.test/pull/2']);
- assert.equal(extra.querySelector('.dv-live-coverage-tag').textContent,'NOT ON DIAGRAM');assert.equal(coverageOf('BB-1').querySelector('.dv-live-coverage-tag').textContent,'NOT IN PARENT EPIC');
- assert.equal(rows.find(el=>el.getAttribute('data-live-ticket')==='EX-1').props['--dv-live-lane-color'],'#34d399');assert.equal(coverageOf('AA-1'),undefined);assert.equal(table.querySelectorAll('.dv-live-chip').length,0);
+ assert.equal(extra.textContent,'NOT ON DIAGRAM');
+ // #1497: BB-1 has no epic at all, so it has no epic line to carry the information and keeps its parent chip.
+ assert.equal(coverageOf('BB-1').textContent,'NOT IN PARENT EPIC');assert.equal(rows.find(el=>el.getAttribute('data-live-ticket')==='BB-1').querySelector('.dv-live-ticket-epic'),null);
+ const exKey=rows.find(el=>el.getAttribute('data-live-ticket')==='EX-1').querySelector('.dv-live-ticket-key');assert.deepEqual(exKey.children.map(el=>el.className),['nbacklink','dv-live-coverage'],'the chip sits in the Key cell, under the link');
+ assert.equal(rows.find(el=>el.getAttribute('data-live-ticket')==='EX-1').props['--dv-live-lane-color'],'#34d399');assert.equal(coverageOf('AA-1'),null);assert.equal(table.querySelectorAll('.dv-live-chip').length,0);
  let focused=false;h.view.querySelector('g.node[data-dv-node="a"]').querySelector('.card').focus=()=>focused=true;api.focusCarrier(api.snapshot().tickets.find(item=>item.key==='AA-1').carriers[0]);assert.equal(focused,true,'controller navigation remains available');
  assert.match(h.view.querySelector('.dv-live-epic-progress').textContent,/6 of 7 on diagram/);assert.match(api.snapshot().verdict,/6 of 7 stories on diagram/);
  const exRow=rows.find(el=>el.getAttribute('data-live-ticket')==='EX-1'),exTag=extra;api.apply({'EX-1':{state:'blocked',epic:'EP-1'},'BB-1':{state:'done',epic:'EP-1'}});
- const reordered=table.querySelector('tbody').children;assert.ok(reordered[0]===exRow,'tagged ticket reorders with its keyed row');assert.ok(reordered[1]===exTag,'tag stays directly after its ticket');assert.equal(table.querySelector('tr[data-live-coverage-for="BB-1"]'),null,'tag row disappears when membership is supplied');api.destroy();
+ const reordered=table.querySelector('tbody').children;assert.ok(reordered[0]===exRow,'tagged ticket reorders with its keyed row');assert.ok(exRow.querySelector('.dv-live-coverage-tag')===exTag,'the chip moves with its row');assert.equal(reordered.length,7);assert.equal(coverageOf('BB-1'),null,'the chip disappears when membership is supplied');api.destroy();
+});
+test('S1 #1497 parent chips give way to the epic line; DEPENDENCY ONLY, NOT ON DIAGRAM and MISSING WORK are unchanged',()=>{
+ const raw=epicFixture(),d=raw.page.sections[0].diagram;d.nodes.gap={title:'Uncovered',missingWork:true};d.rows=[['a','b','gap']];
+ const h=harness(raw),api=h.ctl.liveStatus;
+ api.apply({'AA-1':{state:'done',epic:'EP-1',dependsOn:[{key:'UP-1',source:'jira'}]},'BB-1':{state:'todo',epic:'OTHER-1'},'CC-1':{state:'active'},'DD-1':{state:'done',epic:'EP-1'},'EE-1':{state:'done',epic:'EP-2'},'FF-1':{state:'done',epic:'EP-1'},'EX-1':{state:'todo',epic:'EP-1'},'UP-1':{state:'done',title:'Shared upstream'}});
+ const rows=plain(api.snapshot().tickets),by=key=>rows.find(row=>row.key===key);
+ // Was NOT IN PARENT EPIC: the row shows "epic OTHER-1" under its key instead.
+ assert.equal(by('BB-1').tag,'');assert.equal(by('BB-1').epicLabel,'epic OTHER-1');
+ // No epic at all: no epic line, so the parent chip stays (the one exception in #1497).
+ assert.equal(by('CC-1').tag,'NOT IN PARENT EPIC');assert.equal(by('CC-1').epicLabel,'');
+ assert.equal(by('EX-1').tag,'NOT ON DIAGRAM');assert.equal(by('UP-1').tag,'DEPENDENCY ONLY');
+ assert.deepEqual(rows.filter(row=>!row.key).map(row=>[row.title,row.tag]),[['Missing work','MISSING WORK']]);
+ for(const key of ['AA-1','DD-1','EE-1','FF-1'])assert.equal(by(key).tag,'',key);
+ api.destroy();
+ const hi=harness({page:{tracking:{jira:{site:'https://jira.test',epic:['IN-1']}},sections:[{id:'main',diagram:{nodes:{a:{title:'Delivery',tickets:['ST-1','ST-8','ST-9']}},rows:[['a']],steps:[{id:'delivery',nodes:['a']}]}}]}}),ai=hi.ctl.liveStatus;
+ ai.apply({'IN-1':{state:'active',kind:'initiative'},'EP-1':{state:'active',kind:'epic',initiatives:['IN-1']},'ST-1':{state:'done',epic:'EP-1',initiatives:['IN-1']},'ST-8':{state:'active'},'ST-9':{state:'active',epic:'EP-9'}});
+ const irows=plain(ai.snapshot().tickets),iby=key=>irows.find(row=>row.key===key);
+ // Was NOT IN PARENT INITIATIVE: the epic line carries it.
+ assert.equal(iby('ST-9').tag,'');assert.equal(iby('ST-9').epicLabel,'epic EP-9');
+ assert.equal(iby('ST-8').tag,'NOT IN PARENT INITIATIVE');assert.equal(iby('ST-8').epicLabel,'');
+ assert.equal(iby('ST-1').tag,'');assert.equal(iby('ST-1').epicLabel,'epic EP-1');ai.destroy();
 });
 test('E7 later unreferenced epic children log addition once with evidence time and cap',()=>{
  const h=harness(epicFixture()),api=h.ctl.liveStatus;mountStatus(h);api.apply({'AA-1':{state:'done',epic:'EP-1'}});assert.ok(h.view.querySelector('.dv-live-panel-body'));
@@ -1111,7 +1135,7 @@ test('E6 controller navigation opens inactive local and loaded external detail c
   mountStatus(h);api.apply({'AA-1':{state:'done'},'CH-1':{state:'active'}});
   for(let i=0;i<2;i++){
    assert.ok(h.view.querySelector('.dv-live-panel-body'));
-   assert.equal(h.view.querySelector('tr[data-live-coverage-for="CH-1"]'),null);const carrier=api.snapshot().tickets.find(item=>item.key==='CH-1').carriers[0];assert.equal(carrier.label,'Child carrier');api.focusCarrier(carrier);await settle();h.flush();
+   assert.equal(h.view.querySelector('tr[data-live-ticket="CH-1"]').querySelector('.dv-live-coverage-tag'),null);const carrier=api.snapshot().tickets.find(item=>item.key==='CH-1').carriers[0];assert.equal(carrier.label,'Child carrier');api.focusCarrier(carrier);await settle();h.flush();
    assert.equal(restores.length,i+1);assert.deepEqual(restores[i],{section:'root',frames:[{node:'parent',state:{mode:'ambient'}}]});
    assert.ok(childRec.sectionEl.contains(h.doc.activeElement),'focus is in the active detail, not its hidden original');assert.equal(h.doc.activeElement.getAttribute('data-live-carrier'),'child');
    saved=null;active=[];rootRec.sectionEl.hidden=false;childRec.sectionEl.remove();h.view.dispatchEvent({type:'detail-navigation'});h.flush();
@@ -1140,7 +1164,7 @@ test('E6 unlinked local and loaded remote carriers have no panel links or previe
   if(external)await renderOptions.loadDetail({spec:'approved',section:'entry'},new AbortController().signal);else h.ctl.sections[1].sectionEl.hidden=true;
   h.ctl.details={snapshot:()=>null,activeSections:()=>[],restore(){assert.fail('no authored route exists');}};
   const before=JSON.stringify([h.ctl.page,remote]);mountStatus(h);api.apply({'AA-1':{state:'done'},'CH-1':{state:'active'},'CH-2':{state:'missing'}});
-  for(const key of ['CH-1','CH-2']){assert.equal(h.view.querySelector('tr[data-live-coverage-for="'+key+'"]'),null);const carrier=api.snapshot().tickets.find(item=>item.key===key).carriers[0];assert.equal(carrier.disabled,true);assert.match(carrier.title,/Unlinked work/);api.focusCarrier(carrier);}
+  for(const key of ['CH-1','CH-2']){assert.equal(h.view.querySelector('tr[data-live-ticket="'+key+'"]').querySelector('.dv-live-coverage-tag'),null);const carrier=api.snapshot().tickets.find(item=>item.key===key).carriers[0];assert.equal(carrier.disabled,true);assert.match(carrier.title,/Unlinked work/);api.focusCarrier(carrier);}
   assert.equal(h.view.querySelector('.dv-live-carrier-preview'),null);assert.equal(loads,external?1:0);assert.equal(JSON.stringify([h.ctl.page,remote]),before);api.destroy();assert.equal(h.frames.size,0);assert.equal(h.timers.size,0);
  }
 });
@@ -1205,7 +1229,7 @@ test('L4 keyed Tickets rows retain a focused control through reorder and update 
  const raw=epicFixture();delete raw.page.tracking.jira.site;const h=harness(raw),api=h.ctl.liveStatus;api.apply({'AA-1':{state:'done',epic:'EP-1'},'BB-1':{state:'active'}});const {body}=mountStatus(h);
  const dataRow=body.querySelector('tr[data-live-ticket="AA-1"]'),control=dataRow.querySelector('.dv-live-pr-link');h.doc.activeElement=control;
  api.apply({'AA-1':{state:'blocked',epic:'EP-1',url:'https://jira.test/browse/AA-1'},'BB-1':{state:'done'}});
- const tbody=body.querySelector('tbody');assert.ok(tbody.children[0]===dataRow,'data row first after reorder');assert.equal(body.querySelector('tr[data-live-coverage-for="AA-1"]'),null);assert.ok(dataRow.querySelector('.dv-live-pr-link')===control);assert.ok(h.doc.activeElement===control);
+ const tbody=body.querySelector('tbody');assert.ok(tbody.children[0]===dataRow,'data row first after reorder');assert.equal(dataRow.querySelector('.dv-live-coverage-tag'),null);assert.ok(dataRow.querySelector('.dv-live-pr-link')===control);assert.ok(h.doc.activeElement===control);
  assert.equal(dataRow.querySelector('a').getAttribute('href'),'https://jira.test/browse/AA-1');api.destroy();
 });
 test('L3 First blocker has a fixed place: it uses the current path, and with nothing to reach it greys out and says why',()=>{

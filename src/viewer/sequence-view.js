@@ -547,18 +547,25 @@ function createSectionShowViews(box, opts){
     if (status.metrics) el('span', 'seq-status-metrics', 'Metrics · ' + status.metrics.window + ' window', row);
     legendHost.replaceChildren(row); sequenceLiveInk(legendHost);
   }
-  /* #1490 the new view is built off the page and swapped for the old one in one replaceChildren,
-     and the legend painted after: the views area is never empty while the browser lays out the
-     page (liveStatusInk reads computed styles), so the page never shrinks and the reader's scroll
-     (the page in Standard, .explore-alt in Explore) is kept. */
-  function render(){
-    if (wiring){ wiring.destroy(); wiring = null; }
+  /* #1490 the reader's scroll (the page in Standard, .explore-alt in Explore) is kept: build()
+     makes the new view off the page while the old one (or the diagram) is still shown, and show()
+     swaps it in with one replaceChildren and paints the legend after. The views area is never
+     empty or hidden-and-empty while the browser lays out the page (liveStatusInk reads computed
+     styles), so the page never gets shorter than the scroll position. */
+  function build(){
     var status = mode === 'diagram' ? null : liveStatusNow();
-    statusKey = JSON.stringify(status);
-    if (mode === 'diagram'){ viewHost.replaceChildren(); paintLegend(status); return; }
+    if (mode === 'diagram') return {status:null, view:null};
     var model = sequenceModel(d, {pathId:pathId});
     var view = mode === 'sequence' ? createSequenceDiagram(model, d, opts.protos, opts.skin, opts.linkOptions, status, detail)
       : createStepsList(model, d, opts.protos, opts.skin, opts.linkOptions, status);
+    return {status:status, view:view};
+  }
+  function render(){ show(build()); }
+  function show(built){
+    if (wiring){ wiring.destroy(); wiring = null; }
+    var status = built.status, view = built.view;
+    statusKey = JSON.stringify(status);
+    if (!view){ viewHost.replaceChildren(); paintLegend(status); return; }
     viewHost.replaceChildren(view); sequenceLiveInk(view); paintLegend(status);
     wiring = wireNodeReferences(viewHost, view, d, opts.prefix + '-' + mode, opts.linkOptions);
     zoomRow.hidden = mode !== 'sequence'; lastRoom = 0;
@@ -588,7 +595,9 @@ function createSectionShowViews(box, opts){
         if (exploreAlt.parentNode !== st) st.appendChild(exploreAlt);
         exploreAlt.hidden = false;
       } else {
-        float.appendChild(group); if (float.parentNode !== st) st.appendChild(float);
+        float.appendChild(group);
+        /* #1491 Explore keeps its first view (and Fit) below this card. */
+        if (float.parentNode !== st){ st.appendChild(float); if (opts.viewport.showCardChanged) opts.viewport.showCardChanged(); }
         exploreAlt.hidden = true; alt.appendChild(body);
       }
     } else {
@@ -610,8 +619,11 @@ function createSectionShowViews(box, opts){
   function setMode(next){
     if (destroyed || next === mode) return;
     var was = mode; mode = next; remember();
+    /* #1490 the view is built while the diagram (or the old view) is still shown, and swapped in
+       right after place() hides it, with no layout read in between. */
+    var built = build();
     if (was === 'diagram') leaveDiagram();
-    paintButtons(); place(); render();
+    paintButtons(); place(); show(built);
     if (next === 'diagram') enterDiagram();
   }
   function changed(){ place(); }

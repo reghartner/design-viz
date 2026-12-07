@@ -3272,11 +3272,14 @@ function createBoardNavigation(board, group, legend, changed){
     var cx=board.clientWidth/2,cy=legend.offsetHeight+(board.clientHeight-legend.offsetHeight)/2;
     var from={x:origin.x+(cx-(rect.left-b.left)/display)/r,y:origin.y+(cy-(rect.top-b.top)/display)/r,zoom:r};
     var target={x:extent.x+extent.w/2,y:extent.y+extent.h/2,zoom:Math.max(.001,Math.min((board.clientWidth-72)/extent.w,(board.clientHeight-legend.offsetHeight-72)/extent.h,1.35))};
-    // A short board leaves the 72px camera padding almost no room, and the zoom above then goes to
-    // nearly zero. Follow never zooms out below the board's fit zoom (the last Auto/Fit, else the
-    // whole drawing in the board), or below the current zoom when the reader zoomed out further.
-    var fitZoom=fittedZoom || Math.min(Math.max(1,board.clientWidth-1)/ink.w,Math.max(1,board.clientHeight-toolbar-1)/ink.h);
-    target.zoom=Math.max(target.zoom,Math.min(fitZoom,r));
+    // A short board can leave the 72px camera padding almost no room (a 164px board with its 90px
+    // toolbar leaves 2px), and the zoom above then goes to nearly zero. Only then, Follow keeps the
+    // board's fit zoom (the last Auto/Fit, else the whole drawing in the board), or the current zoom
+    // when the reader zoomed out further. Boards with room frame the step as before.
+    if(Math.min(board.clientWidth,board.clientHeight-legend.offsetHeight)-72<48){
+      var fitZoom=fittedZoom || Math.min(Math.max(1,board.clientWidth-1)/ink.w,Math.max(1,board.clientHeight-toolbar-1)/ink.h);
+      target.zoom=Math.max(target.zoom,Math.min(fitZoom,r));
+    }
     motion.move(from,target,function(c){
       // Follow may fit a very large graph below the manual zoom floor.
       board.style.setProperty('--board-viewport-height',b.height/display+'px');

@@ -9,11 +9,12 @@
      pills To do, In progress, Testing, Done, Blocked, Missing (.dv-live-state-pill.dv-live-<state>).
      While Metrics is on it also shows .seq-status-metrics.
    - Sequence column header g.seq-column[data-seq-node] carries the node's live state as the
-     diagram node does (class dv-live-<state>, data-live-appearance) and its ticket keys
-     (.seq-column-keys). Its box stroke is the diagram node card's stroke.
+     diagram node does (class dv-live-<state>, data-live-appearance) and its tickets behind a Jira
+     cue (g.seq-jira-cue, aria-label "Tickets for <title>: <keys>"; #1499 replaced the keys line).
+     Its box stroke is the diagram node card's stroke.
    - Sequence entry g.seq-entry carries the connection's state; its .seq-arrow stroke is the
-     diagram edge's stroke and keeps the protocol dash; its .seq-label holds the keys
-     (.seq-label-keys). A note entry takes its node's state.
+     diagram edge's stroke and keeps the protocol dash; its tickets sit behind a Jira cue after its
+     .seq-label (#1499 replaced the keys after the label). A note entry takes its node's state.
    - Steps: each node name has a .steps-status-dot with the node's state; a connection line
      (.steps-connection) carries the connection's state. A .steps-tickets row (role=group
      "Tickets") lists the connection's tickets and both end nodes' tickets, each once, as
@@ -32,9 +33,9 @@
    | rule                                                                     | test |
    |--------------------------------------------------------------------------|------|
    | Status legend above the views on a live board                            | 1    |
-   | Sequence column: node state class and keys; box stroke = diagram node    | 1    |
+   | Sequence column: node state class and Jira cue keys; box stroke = node   | 1    |
    | Sequence arrow: connection state, stroke = diagram edge, protocol dash   | 1    |
-   | Sequence arrow label holds the connection's ticket keys                  | 1    |
+   | Sequence arrow's Jira cue names the connection's ticket keys             | 1    |
    | Sequence note box takes its node's state                                 | 1    |
    | Steps: node status dots and connection line state                        | 2    |
    | Steps: Tickets row = connection + both end nodes, each once; key, title, | 2    |
@@ -50,7 +51,7 @@
    | missing-work markers alone (no ticket keys) make a live board: Missing   | 7    |
    |   state on the Sequence column and arrow and the Steps dot and line      |      |
    | imported node and connection (topology import nodeTracking/edgeTracking):| 8    |
-   |   Sequence column/arrow state and keys, Steps Tickets row with tracker   |      |
+   |   Sequence column/arrow state and cue keys, Steps Tickets row, tracker   |      |
    |   links, arrow metric, node verdict mark, Steps Metrics row              |      | */
 import {readFile,writeFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
@@ -128,6 +129,8 @@ async function diagramShown(sec){
 const column=(sec,id,pathId='happy')=>sec.locator('.sequence-view .seq-diagram[data-seq-path="'+pathId+'"] g.seq-column[data-seq-node="'+id+'"]');
 const entry=(sec,key,pathId='happy')=>sec.locator('.sequence-view .seq-entry[data-seq-path="'+pathId+'"][data-seq-key="'+key+'"]');
 const step=(sec,number,pathId='happy')=>sec.locator('.steps-view .steps-group[data-seq-path="'+pathId+'"] li.steps-step[data-seq-number="'+number+'"]');
+/* #1499: a carrier's tickets as its Jira cue names them ("Tickets for <name>: KEY, KEY"). */
+const cueKeys=(scope,name,keys)=>expect(scope.locator('g.seq-jira-cue'),name+' Jira cue').toHaveAttribute('aria-label','Tickets for '+name+': '+keys.join(', '));
 const keysOf=scope=>scope.locator('.steps-ticket').evaluateAll(items=>items.map(n=>n.getAttribute('data-ticket')));
 const strokeOf=locator=>locator.evaluate(n=>{const s=getComputedStyle(n);return {stroke:s.stroke,dash:s.strokeDasharray};});
 const METRIC_NODES='.seq-metric,.seq-verdict-mark,.steps-metrics,.steps-metric,.seq-verdict,.seq-status-metrics';
@@ -154,21 +157,21 @@ test('1 Sequence: the Status legend, column headers and arrows in the diagram\'s
   await expect(legend).toBeVisible();
   await expect(legend.locator('.dv-live-state-pill')).toHaveText(['To do','In progress','Testing','Done','Blocked','Missing']);
   for(const [i,state] of ['todo','active','testing','done','blocked','missing'].entries())await expect(legend.locator('.dv-live-state-pill').nth(i)).toHaveClass(new RegExp('dv-live-'+state));
-  // Column headers: the node's live state and its ticket keys.
-  for(const [id,state,keys] of [['button','done','HW-123'],['mcu','active','FW-45 · FW-46'],['chime','done','HW-124'],['ingest','done','BE-67']]){
+  // Column headers: the node's live state and its tickets behind its Jira cue.
+  for(const [id,state,title,keys] of [['button','done','Doorbell button',['HW-123']],['mcu','active','Doorbell controller',['FW-45','FW-46']],['chime','done','Indoor chime',['HW-124']],['ingest','done','Event ingest',['BE-67']]]){
     await expect(column(sec,id),id+' column state').toHaveAttribute('data-live-appearance',state);
     await expect(column(sec,id)).toHaveClass(new RegExp('dv-live-'+state));
-    await expect(column(sec,id).locator('.seq-column-keys'),id+' column keys').toContainText(keys);
+    await cueKeys(column(sec,id),title,keys);
   }
   expect((await strokeOf(column(sec,'mcu').locator('.seq-column-box'))).stroke,'column box stroke = diagram node card stroke').toBe(activeLine);
-  // Arrows: the connection's state and colour, the protocol dash kept, keys in the label.
+  // Arrows: the connection's state and colour, the protocol dash kept, tickets behind the cue after the label.
   const event=entry(sec,'mcu->ingest');
   await expect(event).toHaveAttribute('data-live-appearance','done');await expect(event).toHaveClass(/dv-live-done/);
   const arrow=await strokeOf(event.locator('.seq-arrow'));
   expect(arrow.stroke,'arrow stroke = diagram edge stroke').toBe(done);
   expect(arrow.dash,'arrow keeps the HTTPS dash').toBe(https.dash);
-  await expect(event.locator('.seq-label .seq-label-keys')).toHaveText('FW-45');
-  await expect(entry(sec,'notify->app').locator('.seq-label .seq-label-keys')).toHaveText('BE-68 · UX-89');
+  await cueKeys(event,'event',['FW-45']);
+  await cueKeys(entry(sec,'notify->app'),'push',['BE-68','UX-89']);
   // The note on the Resident app takes the node's state.
   const note=sec.locator('.sequence-view .seq-entry[data-seq-path="happy"][data-seq-type="note"]');
   await expect(note).toHaveAttribute('data-live-appearance','done');
@@ -255,7 +258,6 @@ test('4 a status change redraws Sequence and Steps; a BLOCKED verdict is in the 
   await apply(page,MAP_B);
   await expect(column(sec,'ingest')).toHaveAttribute('data-live-appearance','blocked');
   await expect(entry(sec,'ingest->notify')).toHaveAttribute('data-live-appearance','blocked');
-  await expect(column(sec,'ingest').locator('.seq-column-keys')).toContainText('Blocked');
   await choose(sec,'Steps');await expect(sec.locator('.steps-view')).toBeVisible();
   const be67=step(sec,4).locator('.steps-ticket[data-ticket="BE-67"] .dv-live-state-pill');
   await expect(be67).toHaveText('Blocked');await expect(be67).toHaveClass(/dv-live-blocked/);
@@ -277,7 +279,7 @@ test('5 a board with no tracking data: Sequence and Steps show no legend, status
     await choose(sec,view);await expect(sec.locator(view==='Sequence'?'.sequence-view':'.steps-view')).toBeVisible();
     await expect(sec.getByRole('group',{name:'Status',exact:true})).toHaveCount(0);
     await expect(sec.locator('.section-alt [data-live-appearance],.section-alt [class*="dv-live-"]')).toHaveCount(0);
-    await expect(sec.locator('.seq-column-keys,.seq-label-keys,.steps-status-dot,.steps-tickets,'+METRIC_NODES)).toHaveCount(0);
+    await expect(sec.locator('.seq-jira-cue,.steps-status-dot,.steps-tickets,'+METRIC_NODES)).toHaveCount(0);
   }
   // The same board as #1477 in Steps: one row per step and nothing between its connection and its text.
   await expect(sec.locator('.steps-view li.steps-step').first().locator('.steps-body > :first-child')).not.toHaveClass(/steps-tickets/);
@@ -327,12 +329,12 @@ test('8 an imported node and connection: their status and keys in Sequence, thei
   await choose(sec,'Sequence');await expect(sec.locator('.sequence-view')).toBeVisible();
   for(const [id,state,keys] of [['client','done','LOC-1'],['platform::api','active','IMP-1']]){
     await expect(column(sec,id,'success'),id+' column state').toHaveAttribute('data-live-appearance',state);
-    await expect(column(sec,id,'success').locator('.seq-column-keys')).toContainText(keys);
+    await expect(column(sec,id,'success').locator('g.seq-jira-cue'),id+' Jira cue').toHaveAttribute('aria-label',new RegExp(': '+keys+'$'));
   }
   const persist=entry(sec,'platform::api->platform::store','success');
   await expect(persist).toHaveAttribute('data-live-appearance','blocked');
-  await expect(persist.locator('.seq-label .seq-label-keys')).toHaveText('IMP-2');
-  await expect(entry(sec,'client->platform::api','success').locator('.seq-label .seq-label-keys')).toHaveText('LOC-2');
+  await expect(persist.locator('g.seq-jira-cue')).toHaveAttribute('aria-label',/: IMP-2$/);
+  await expect(entry(sec,'client->platform::api','success').locator('g.seq-jira-cue')).toHaveAttribute('aria-label',/: LOC-2$/);
   await choose(sec,'Steps');await expect(sec.locator('.steps-view')).toBeVisible();
   const tickets=step(sec,2,'success').getByRole('group',{name:'Tickets',exact:true});
   await expect(tickets).toBeVisible();

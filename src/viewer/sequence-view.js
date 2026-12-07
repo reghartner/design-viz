@@ -15,7 +15,13 @@
    paints with, no provider call) and redraw when it changes (its onChange: the status refresh,
    a telemetry refresh, the Live and Metrics switches). The dv-live-<state> classes and
    --dv-live-* colours are the diagram's; liveStatusInk picks the ink once the view is attached.
-   Without status (a Jira-free board, Metrics off) nothing below adds anything. */
+   Without status (a Jira-free board, Metrics off) nothing below adds anything.
+
+   #1499 Sequence: a carrier's tickets sit behind the diagram's Jira cue (g.seq-jira-cue, after an
+   arrow's label and at a column header's bottom-left corner), which opens the diagram's own ticket
+   popover (the live-status controller's openTickets). A note shows its node titles and the start of
+   its step's text, with an (i) button for the note pop-up (step text and, on a status board, the
+   nodes' tickets as the popover's rows: ticketList). */
 
 var sequenceViewHosts = typeof WeakMap === 'function' ? new WeakMap() : null;
 /* [mode, label, icon]. #1491: the icon is decorative (aria-hidden), so each button's accessible
@@ -87,7 +93,123 @@ function createSequenceDiagram(model, diagram, protos, skin, linkOptions, status
     if (details) box.appendChild(sequenceDetailColumn(details[gi], multi));
     wrap.appendChild(box);
   });
+  sequenceWirePopups(wrap, diagram, status && status.live ? status : null);
+  /* The cues sit after their labels, measured in the label font: measured again once the web fonts arrive. */
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.status === 'loading' && document.fonts.ready)
+    document.fonts.ready.then(function(){ sequencePlaceCues(wrap); });
   return wrap;
+}
+
+/* #1499 the Jira cues and the notes' (i) buttons: a click, or Enter or Space, opens a pop-up.
+   A cue opens the diagram's own ticket popover through the page's live-status controller
+   (openTickets); an (i) opens the note pop-up (sequenceOpenNote). */
+function sequenceWirePopups(wrap, diagram, live){
+  function target(ev){
+    var t = ev.target && ev.target.closest ? ev.target.closest('.seq-jira-cue,.seq-note-info') : null;
+    return t && wrap.contains(t) ? t : null;
+  }
+  function open(t){
+    if (t.classList.contains('seq-note-info')){ sequenceOpenNote(t, wrap, diagram, live); return; }
+    var api = typeof liveStatusControllerFor === 'function' ? liveStatusControllerFor(wrap) : null, cue = t._seqCue;
+    if (api && typeof api.openTickets === 'function' && cue)
+      api.openTickets(t, {element:wrap, diagram:diagram, kind:cue.kind, id:cue.id, label:cue.label});
+  }
+  wrap.addEventListener('click', function(ev){
+    var t = target(ev); if (!t || ev.button > 0) return;
+    ev.preventDefault(); ev.stopPropagation(); open(t);
+  });
+  wrap.addEventListener('keydown', function(ev){
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var t = target(ev); if (!t || t !== ev.target) return;
+    ev.preventDefault(); ev.stopPropagation(); open(t);
+  });
+}
+
+/* #1499 a cue right after its label: x from the label's start and its width in the label font. */
+var sequenceMeasureContext = null;
+var SEQUENCE_LABEL_FONT = "500 11.5px 'IBM Plex Sans', sans-serif", SEQUENCE_CUE_GAP = 5;
+function sequenceTextWidth(text){
+  try {
+    if (!sequenceMeasureContext) sequenceMeasureContext = document.createElement('canvas').getContext('2d');
+    if (sequenceMeasureContext){ sequenceMeasureContext.font = SEQUENCE_LABEL_FONT; return sequenceMeasureContext.measureText(text).width; }
+  } catch (ex) {}
+  return text.length * 6.4;
+}
+function sequencePlaceCue(cue){
+  var at = cue._seqFollow; if (!at) return;
+  var width = sequenceTextWidth(at.text.textContent), start = at.centred ? at.x - (width + SEQUENCE_CUE_GAP + at.cueW) / 2 : at.x;
+  at.text.setAttribute('x', String(start));
+  cue.setAttribute('transform', 'translate(' + (start + width + SEQUENCE_CUE_GAP) + ' ' + at.y + ')');
+}
+function sequencePlaceCues(root){ Array.prototype.forEach.call(root.querySelectorAll('g.seq-jira-cue'), sequencePlaceCue); }
+
+/* #1499 the note pop-up: "Step n · <node titles>", the step's full text and, on a status board,
+   the notes' nodes' ticket rows (the diagram popover's rows, api.ticketList). One at a time; a
+   second click on its (i) closes it; Escape or a click outside closes it and focuses the (i). It
+   is placed in the window like the diagram's popover, inside the Sequence/Steps view area
+   (.section-alt-view) and never clipped by the diagram's sideways scroll (.seq-scroll). */
+var sequenceNoteOpen = null;
+function sequenceCloseNote(focus){
+  var open = sequenceNoteOpen; if (!open) return;
+  sequenceNoteOpen = null; open.off();
+  open.trigger.setAttribute('aria-expanded', 'false');
+  try { if (open.pop.hidePopover && open.pop.matches(':popover-open')) open.pop.hidePopover(); } catch (ex) {}
+  open.pop.remove();
+  if (focus && open.trigger.isConnected){ try { open.trigger.focus({preventScroll:true}); } catch (ex) { open.trigger.focus(); } }
+}
+function sequencePopupFrame(trigger){
+  var frame = {left:0, top:0, right:window.innerWidth, bottom:window.innerHeight};
+  for (var el = trigger.closest('.section-alt-view'); el && el !== document.body && el !== document.documentElement; el = el.parentElement || (el.parentNode && el.parentNode.host) || null){
+    var style = getComputedStyle(el);
+    if (el.classList.contains('section-alt-view') || style.overflowX !== 'visible' || style.overflowY !== 'visible'){
+      var b = el.getBoundingClientRect();
+      frame = {left:Math.max(frame.left, b.left), top:Math.max(frame.top, b.top), right:Math.min(frame.right, b.right), bottom:Math.min(frame.bottom, b.bottom)};
+    }
+  }
+  return frame.right - frame.left >= 80 && frame.bottom - frame.top >= 80 ? frame : {left:0, top:0, right:window.innerWidth, bottom:window.innerHeight};
+}
+function sequencePlaceNote(pop, trigger){
+  var rect = trigger.getBoundingClientRect(), frame = sequencePopupFrame(trigger), gap = 6, m = 8;
+  var inner = {left:frame.left + m, top:frame.top + m, right:frame.right - m, bottom:frame.bottom - m};
+  pop.style.maxWidth = ''; pop.style.maxHeight = '';
+  if (pop.offsetWidth > inner.right - inner.left) pop.style.maxWidth = Math.floor(inner.right - inner.left) + 'px';
+  if (pop.offsetHeight > inner.bottom - inner.top) pop.style.maxHeight = Math.floor(inner.bottom - inner.top) + 'px';
+  var w = pop.offsetWidth, h = pop.offsetHeight;
+  var top = rect.bottom + gap + h <= inner.bottom ? rect.bottom + gap : rect.top - gap - h >= inner.top ? rect.top - gap - h : inner.bottom - h;
+  var left = rect.right - w;
+  pop.style.left = Math.round(Math.max(inner.left, Math.min(inner.right - w, left))) + 'px';
+  pop.style.top = Math.round(Math.max(inner.top, Math.min(inner.bottom - h, top))) + 'px';
+}
+function sequenceOpenNote(trigger, wrap, diagram, live){
+  var again = sequenceNoteOpen && sequenceNoteOpen.trigger === trigger;
+  sequenceCloseNote(again);
+  if (again || !trigger._seqNote) return;
+  var note = trigger._seqNote, doc = trigger.ownerDocument || document;
+  function el(tag, cls, text, parent){ var n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+  var heading = 'Step ' + note.number + ' · ' + note.titles.join(', ');
+  var pop = el('div', 'nbackpop dv-live-popover seq-note-popover');
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', heading); pop.setAttribute('popover', 'manual');
+  el('strong', 'node-link-title', heading, pop);
+  var dismiss = el('button', 'node-link-close', '×', pop); dismiss.type = 'button'; dismiss.setAttribute('aria-label', 'Close step text');
+  dismiss.addEventListener('click', function(){ sequenceCloseNote(true); });
+  if (note.text){ var text = el('div', 'seq-note-popover-text', null, pop); text.innerHTML = proseMarkup(note.text); }
+  var api = live && typeof liveStatusControllerFor === 'function' ? liveStatusControllerFor(wrap) : null;
+  if (api && typeof api.ticketList === 'function'){
+    var tickets = (note.nodes || []).reduce(function(all, id){ var n = diagram && diagram.nodes && diagram.nodes[id]; return all.concat(n && Array.isArray(n.tickets) ? n.tickets : []); }, []);
+    var list = el('div', 'seq-note-popover-tickets', null, pop); list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Tickets');
+    if (!api.ticketList(list, wrap, {tickets:tickets})) list.remove();
+  }
+  wrap.appendChild(pop);
+  try { if (pop.showPopover) pop.showPopover(); } catch (ex) {}
+  trigger.setAttribute('aria-expanded', 'true');
+  sequencePlaceNote(pop, trigger);
+  function within(ev, node){ var path = ev.composedPath ? ev.composedPath() : []; return path.indexOf(node) >= 0 || node.contains(ev.target); }
+  function outside(ev){ if (!within(ev, pop) && !within(ev, trigger)) sequenceCloseNote(true); }
+  function escape(ev){ if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); sequenceCloseNote(true); } }
+  function resized(){ if (pop.isConnected && trigger.isConnected) sequencePlaceNote(pop, trigger); else sequenceCloseNote(false); }
+  doc.addEventListener('click', outside, true); doc.addEventListener('keydown', escape, true); window.addEventListener('resize', resized);
+  sequenceNoteOpen = {pop:pop, trigger:trigger, off:function(){ doc.removeEventListener('click', outside, true); doc.removeEventListener('keydown', escape, true); window.removeEventListener('resize', resized); }};
+  dismiss.focus({preventScroll:true});
 }
 /* #1487 one path's detail column: an item per step, its number and its text (proseMarkup, as
    the Steps view). Placed by layoutSequenceDetail. */
@@ -109,11 +231,10 @@ function sequenceDetailColumn(list, multi){
 function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
   var model = {columns:group.columns || [], groups:[group]};
   var live = status && status.live ? status : null, metrics = status && status.metrics ? status.metrics.carriers : null;
-  var KEYS_CHAR = 5.4;
   var colW = 176, numW = 46, headH = 58, pad = 16, base = skinBase(skin);
   var index = Object.create(null); model.columns.forEach(function(c, i){ index[c.id] = i; });
   var cx = function(id){ return numW + pad + index[id] * colW + colW / 2; };
-  var LOOP = 40, LOOP_LABEL = colW - LOOP - 24, CHAR = 6.4;
+  var LOOP = 40, LOOP_LABEL = colW - LOOP - 24, CHAR = 6.4, NOTE_W = 430;
   var width = numW + pad * 2 + Math.max(1, model.columns.length) * colW;
   /* A self-connection's loop and label sit right of its lifeline: widen for the last column. */
   var last = model.columns.length ? model.columns[model.columns.length - 1].id : null;
@@ -152,12 +273,32 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
     if (mode === 'blocked'){ sequenceSvg('circle', {r:8}, mark); sequenceSvg('path', {d:'M-5 0H5'}, mark); }
     else sequenceSvg('path', {d:'M-6 -6L6 6M-6 6L6 -6'}, mark);
   }
-  /* #1479: the connection's ticket keys after its label, in the room the label leaves. */
-  function keysOf(entry){ var e = live && entry.key && live.edges[entry.key]; return e && e.tickets.length ? e.tickets.join(' · ') : ''; }
-  function arrowLabel(g, entry, px, attrs){
-    var keys = keysOf(entry), room = keys ? px - (keys.length + 1) * KEYS_CHAR : px;
-    var t = label(g, 'seq-label', entry.arrowLabel, room, attrs);
-    if (keys) sequenceSvg('tspan', {'class':'seq-label-keys', dx:'5'}, t, keys);
+  /* #1499 (replaces #1479's key text): a carrier's tickets behind the diagram's Jira cue, the
+     Jira icon in a small bordered box with the count when there are 2 or more. A focusable button;
+     sequenceWirePopups opens the diagram's ticket popover from it. Only with live status. */
+  var CUE_H = 18;
+  function cueWidth(n){ return n > 1 ? 32 : 20; }
+  function ticketsOf(kind, id){ var own = live && id && (kind === 'node' ? live.nodes[id] : live.edges[id]); return own && own.tickets.length ? own.tickets : null; }
+  function cue(parent, kind, id, name, tickets, x, cy){
+    var n = tickets.length, w = cueWidth(n);
+    var g = sequenceSvg('g', {'class':'seq-jira-cue', role:'button', tabindex:'0', 'aria-haspopup':'dialog', 'aria-expanded':'false',
+      'aria-label':'Tickets for ' + name + ': ' + tickets.join(', '), 'data-seq-cue':kind, 'data-seq-carrier':id, 'data-ticket-count':String(n),
+      transform:'translate(' + x + ' ' + (cy - CUE_H / 2) + ')'}, parent);
+    sequenceSvg('title', {}, g, 'Jira · ' + tickets.join(', '));
+    sequenceSvg('rect', {'class':'seq-jira-box', x:0, y:0, width:w, height:CUE_H, rx:4}, g);
+    sequenceSvg('use', {'class':'seq-jira-icon', href:'#i-jira', x:4, y:3, width:12, height:12}, g);
+    if (n > 1) sequenceSvg('text', {'class':'seq-jira-count', x:w - 4, y:13, 'text-anchor':'end'}, g, String(n));
+    g._seqCue = {kind:kind, id:id, label:name};
+    return g;
+  }
+  /* An arrow's label, and its cue right after it: the pair centred on x (centred) or starting at x. */
+  function arrowLabel(g, entry, px, x, y, centred){
+    var tickets = ticketsOf('edge', entry.key);
+    if (!tickets) return label(g, 'seq-label', entry.arrowLabel, px, {x:x, y:y, 'text-anchor':centred ? 'middle' : 'start'});
+    var w = cueWidth(tickets.length), t = label(g, 'seq-label', entry.arrowLabel, px - w - SEQUENCE_CUE_GAP, {x:x, y:y, 'text-anchor':'start'});
+    var c = cue(g, 'edge', entry.key, entry.arrowLabel, tickets, x, y - 4);
+    c._seqFollow = {text:t, x:x, y:y - 4 - CUE_H / 2, centred:centred, cueW:w};
+    sequencePlaceCue(c);
     return t;
   }
   /* #1479: the connection's primary metric value with its verdict mark (Metrics on). */
@@ -180,7 +321,7 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
           /* A self-connection: a loop that leaves the lifeline to the right, goes down and
              returns to it, the label right of the loop. */
           var lx = cx(entry.from), back = rowY + 18, loop = 'M' + lx + ' ' + rowY + 'H' + (lx + LOOP) + 'V' + back + 'H' + lx;
-          arrowLabel(g, entry, LOOP_LABEL, {x:lx + LOOP + 8, y:rowY + 13, 'text-anchor':'start'});
+          arrowLabel(g, entry, LOOP_LABEL, lx + LOOP + 8, rowY + 13, false);
           metric(g, entry, lx + LOOP + 8, rowY + 28, 'start', LOOP_LABEL);
           if (entry.type === 'blocked') failure(g, 'blocked', entry, loop, [lx + 14, rowY]);
           else if (entry.failure === 'dropped'){
@@ -191,7 +332,7 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
           y += 56;
         } else if (entry.type === 'message' || entry.type === 'blocked'){
           var x1 = cx(entry.from), x2 = cx(entry.to), dir = x2 >= x1 ? 1 : -1, line = 'M' + x1 + ' ' + rowY + 'H' + x2;
-          arrowLabel(g, entry, Math.abs(x2 - x1) - 8, {x:(x1 + x2) / 2, y:rowY - 7, 'text-anchor':'middle'});
+          arrowLabel(g, entry, Math.abs(x2 - x1) - 8, (x1 + x2) / 2, rowY - 7, true);
           metric(g, entry, (x1 + x2) / 2, rowY + 15, 'middle', Math.abs(x2 - x1) - 8);
           if (entry.type === 'blocked') failure(g, 'blocked', entry, line, [x1 + dir * 14, rowY]);
           else if (entry.failure === 'dropped'){
@@ -201,10 +342,35 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
           } else arrow(g, entry, 'M' + x1 + ' ' + rowY + 'H' + (x2 - dir * 9), [x2, rowY, dir]);
           y += 46;
         } else if (entry.type === 'note'){
+          /* #1499 a note shows what it says: the node titles in bold, then the start of the step's
+             text (the Text view's: the model's step.text), cut with "…"; the full text is its tooltip.
+             With text it widens across the empty columns of its row to NOTE_W, inside the diagram.
+             The (i) button opens the note pop-up (sequenceOpenNote). */
           var xs = entry.nodes.map(cx), left = Math.min.apply(null, xs) - colW * .46, right = Math.max.apply(null, xs) + colW * .46;
-          sequenceSvg('rect', {'class':'seq-note', x:left, y:rowY - 13, width:right - left, height:24, rx:5}, g);
-          label(g, 'seq-note-text', 'Note on ' + entry.nodeTitles.join(', '), right - left - 12, {x:(left + right) / 2, y:rowY + 4, 'text-anchor':'middle'});
-          y += 40;
+          var titles = entry.nodeTitles.join(', '), full = typeof step.text === 'string' ? step.text.trim() : '', said = full.replace(/\s+/g, ' ');
+          var noteTickets = live ? entry.nodes.some(function(id){ return !!ticketsOf('node', id); }) : false, info = !!said || noteTickets;
+          if (said && right - left < NOTE_W){
+            var grow = NOTE_W - (right - left), minX = numW + 4, maxX = width - 8;
+            left -= grow / 2; right += grow / 2;
+            if (right > maxX){ left -= right - maxX; right = maxX; }
+            if (left < minX){ right = Math.min(maxX, right + minX - left); left = minX; }
+          }
+          var noteBox = sequenceSvg('g', {'class':'seq-note-box'}, g), room = right - left - 24 - (info ? 22 : 0);
+          sequenceSvg('title', {}, noteBox, full || titles);
+          sequenceSvg('rect', {'class':'seq-note', x:left, y:rowY - (said ? 19 : 13), width:right - left, height:said ? 40 : 24, rx:5}, noteBox);
+          sequenceSvg('text', {'class':'seq-note-text seq-note-title', x:left + 12, y:said ? rowY - 3 : rowY + 4}, noteBox, fit(titles, room));
+          if (said) sequenceSvg('text', {'class':'seq-note-text seq-note-preview', x:left + 12, y:rowY + 13}, noteBox, fit(said, room));
+          if (info){
+            var name = 'Step ' + step.number + ' · ' + titles;
+            var button = sequenceSvg('g', {'class':'seq-note-info', role:'button', tabindex:'0', 'aria-haspopup':'dialog', 'aria-expanded':'false',
+              'aria-label':name, transform:'translate(' + (right - 16) + ' ' + (rowY + 1) + ')'}, g);
+            sequenceSvg('title', {}, button, name);
+            sequenceSvg('circle', {'class':'seq-info-ring', r:10.5}, button);
+            sequenceSvg('circle', {'class':'seq-info-dot', r:8}, button);
+            sequenceSvg('text', {'class':'seq-info-glyph', y:4, 'text-anchor':'middle'}, button, 'i');
+            button._seqNote = {number:step.number, text:full, nodes:entry.nodes.slice(), titles:entry.nodeTitles.slice()};
+          }
+          y += said ? 56 : 40;
         } else {
           sequenceSvg('rect', {'class':'seq-empty', x:numW + 4, y:rowY - 13, width:width - numW - 12, height:24, rx:5}, g);
           sequenceSvg('text', {'class':'seq-empty-text', x:(numW + width) / 2, y:rowY + 4, 'text-anchor':'middle'}, g, 'No connection or node');
@@ -222,15 +388,11 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
     sequenceSvg('line', {'class':'seq-lifeline', x1:x, x2:x, y1:headH, y2:height - 6}, lanes);
     var head = sequenceSvg('g', {'class':'seq-column', 'data-seq-node':c.id}, heads);
     sequenceSvg('rect', {'class':'seq-column-box', x:x - colW / 2 + 8, y:10, width:colW - 16, height:headH - 18, rx:8}, head);
-    /* #1479: the node's live state (as the diagram node) and its ticket keys with that state. */
-    var own = live && live.nodes[c.id], keys = own && own.tickets.length ? own.tickets.join(' · ') + (own.state && live.labels[own.state] ? ' · ' + live.labels[own.state] : '') : '';
+    /* #1479: the node's live state (as the diagram node). #1499: its tickets behind a Jira cue at
+       the header box's bottom-left corner; the title centred vertically. */
+    var own = live && live.nodes[c.id], colTickets = ticketsOf('node', c.id);
     if (own) sequenceLiveMark(head, own.state);
-    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + (keys ? -2 : 4), 'text-anchor':'middle'});
-    if (keys){
-      var room = Math.floor((colW - 28) / KEYS_CHAR), shown = keys.length > room ? keys.slice(0, room - 1) + '…' : keys;
-      sequenceSvg('text', {'class':'seq-column-keys', x:x, y:10 + (headH - 18) / 2 + 12, 'text-anchor':'middle'}, head, shown);
-      if (shown !== keys) sequenceSvg('title', {}, head, keys);
-    }
+    label(head, 'seq-column-title', c.title, colW - 16 - 44, {x:x, y:10 + (headH - 18) / 2 + 4, 'text-anchor':'middle'});
     /* #1479: a small verdict mark for the node's own signals (Metrics on). */
     var nm = metrics && metrics[c.id];
     if (nm){
@@ -247,6 +409,7 @@ function sequenceGroupSvg(group, diagram, protos, skin, linkOptions, status){
       sequenceSvg('rect', {'class':'seq-trigger-hit', x:x + colW / 2 - 30, y:12, width:20, height:16, rx:4}, trigger);
       sequenceSvg('text', {x:x + colW / 2 - 20, y:24, 'text-anchor':'middle'}, trigger, '⋯');
     }
+    if (colTickets) cue(head, 'node', c.id, c.title, colTickets, x - colW / 2 + 16, headH - 8);
   });
   svg.appendChild(rows);
   svg.setAttribute('width', width); svg.setAttribute('height', height); svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);

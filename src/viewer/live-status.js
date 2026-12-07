@@ -1516,7 +1516,8 @@ function createLiveStatus(ctl,page,options,renderOptions){
   // snapshot().available: ticket, epic or exclusion references, or a missing-work marker.
   function referencesAvailable(coverage){var found=refs();return !!(found.tickets.length || found.epics.length || (coverage || liveStatusCoverage(page,map,found,sources())).excluded.length || missingWorkCount());}
   function connectPanels(){liveStatusPending.slice().forEach(function(pending){if(liveStatusControllerFor(pending.host)===api)pending.connect(api);});}
-  function notify(){connectPanels();var value=snapshot();listeners.slice().forEach(function(fn){fn(value);});}
+  // #1499: a listener (the Sequence view) may redraw and drop the cue whose popover is open: that popover closes.
+  function notify(){connectPanels();var value=snapshot();listeners.slice().forEach(function(fn){fn(value);});if(active && active._liveCarrier && active._liveCarrier.view && !active.isConnected)close(false);}
   function element(tag,cls,text,parent){var el=document.createElement(tag);el.className=cls;if(text!=null)el.textContent=String(text);if(parent)parent.appendChild(el);return el;}
   function link(parent,label,url){var el=element(url?'a':'span','nbacklink',label,parent);if(url){el.setAttribute('href',url);el.setAttribute('target','_blank');el.setAttribute('rel','noopener noreferrer');}return el;}
   function close(focus){
@@ -1538,7 +1539,8 @@ function createLiveStatus(ctl,page,options,renderOptions){
   function resized(){requestAnimationFrame(function(){if(!retired && active && pop && !pop.hidden && active.isConnected)place(active);});}
   function escape(ev){if(ev.key==='Escape' && active){ev.preventDefault();ev.stopPropagation();close(true);}}
   function productionRow(trigger){
-    if(authoring || !trigger || !trigger._liveCarrier)return null;
+    // #1499: a Sequence view cue opens its tickets only (the view shows metrics under its arrows).
+    if(authoring || !trigger || !trigger._liveCarrier || trigger._liveCarrier.view)return null;
     var evidence=telemetry.snapshot();if(!liveStatusProofPresentation(evidence,telemetryWindow,telemetry.enabled()))return null;
     var id=trigger.getAttribute('data-live-carrier'),scope=bindings.find(function(binding){return binding.el.contains(trigger);});
     if(!scope)return null;
@@ -1629,11 +1631,28 @@ function createLiveStatus(ctl,page,options,renderOptions){
     paintProduction(trigger);
     reveal(trigger,filled.dismiss,!!filled.asking);
   }
+  /* One ticket row of the popover (#1198): the key (a link to the tracker), the title cut to one line (full title in its
+     tooltip), PRs and staleness, then the status chip at the right. A detail (a blocked reason) takes a second line. The
+     owner is not shown. before(row) adds an Edit-mode control ahead of the key. #1499: the Sequence view's note pop-up
+     lists a note's tickets with these rows too (api.ticketList). */
+  function ticketRow(box,key,url,tracking,before){
+    var entry=map[key],row=element('div','dv-live-ticket',null,box);row.setAttribute('data-live-ticket',key);
+    if(before)before(row);
+    link(row,key,url);
+    if(entry && entry.title)element('span','dv-live-ticket-title',entry.title,row).setAttribute('title',entry.title);
+    // Staleness, the PR count and the PR links are never clipped; they wrap onto a second line when the row is full (#1213).
+    if(entry && liveStatusStale(entry,Date.now(),tracking && tracking.staleDays))element('span','dv-live-stale-detail','no activity '+Math.floor((Date.now()-Date.parse(entry.updatedAt))/86400000)+' d',row);
+    if(entry && entry.prs)element('span','dv-live-ticket-prs','PRs: '+entry.prs.count+' '+entry.prs.state,row);
+    if(entry && entry.prs && entry.prs.links){var icons=element('span','dv-live-ticket-links',null,row);entry.prs.links.forEach(function(pr){liveStatusPRDecorate(element('a',null,null,icons),pr);});}
+    var pill=element('span','dv-live-ticket-state dv-live-state-pill',entry?entry.state:'No status',row);liveStatusClass(pill,entry?entry.state:null);row.style.setProperty('--dv-live-chip-ch',String(pill.textContent.length));
+    if(entry && entry.detail)element('span','dv-live-ticket-detail',entry.detail,row);
+    return row;
+  }
   // The popover's content for a carrier, built into `box` (the popover, or a detached box for a refresh).
   function fillPopover(box,trigger,value,tracking,label,waiting,availability,ref,asking){
-    var metricsOnly=!!(trigger._liveCarrier && trigger._liveCarrier.metricsOnly);
+    var metricsOnly=!!(trigger._liveCarrier && trigger._liveCarrier.metricsOnly),heading=trigger._liveCarrier && trigger._liveCarrier.heading;
     pop.setAttribute('aria-label',metricsOnly?'Metrics for '+label:(trackingRefs(value).tickets.length?'Live tickets for ':'Work status for ')+label);
-    element('strong','node-link-title',(metricsOnly?'Metrics · ':'Work status · ')+label,box);
+    element('strong','node-link-title',(metricsOnly?'Metrics · ':heading?heading+' · ':'Work status · ')+label,box);
     var dismiss=element('button','node-link-close','×',box);dismiss.type='button';dismiss.setAttribute('aria-label',metricsOnly?'Close metrics':'Close live tickets');dismiss.addEventListener('click',function(){close(true);});
     if(metricsOnly)return {dismiss:dismiss,asking:null};
     var summary=trigger._liveCarrier && trigger._liveCarrier.summary,found=trackingRefs(summary || value);
@@ -1682,30 +1701,20 @@ function createLiveStatus(ctl,page,options,renderOptions){
     // Edit mode: Remove only for tickets authored on this carrier, never for availability causes or provider-inherited ones.
     var removable=ref && editing()?editor.removable(ref):[];
     found.tickets.forEach(function(key){
-      var entry=map[key],row=element('div','dv-live-ticket',null,box);row.setAttribute('data-live-ticket',key);
-      if(removable.indexOf(key)>=0){
+      var ticketSource=summary && summary.ticketSources[key],entry=map[key];
+      ticketRow(box,key,liveStatusTicketURL(ticketSource?ticketSource.tracking:tracking,key,entry,(ticketSource && ticketSource.authoredURL) || trackingTicketURL(value,key) || (availability || []).map(function(cause){return trackingTicketURL(cause.value,key);}).filter(Boolean)[0]),tracking,removable.indexOf(key)>=0?function(row){
         var remove=element('button','reader-button dv-live-remove','Remove',row);remove.type='button';remove.setAttribute('aria-label','Remove '+key+' from '+label);
         remove.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();editFromPopover(ref,function(){return editor.remove(ref,key);});});
-      }
-      var ticketSource=summary && summary.ticketSources[key];
-      // #1198: one line per ticket: the key, the title cut to one line (full title in its tooltip), PRs and staleness, then the
-      // status chip at the right. A detail (a blocked reason) takes a second line. The owner is not shown.
-      link(row,key,liveStatusTicketURL(ticketSource?ticketSource.tracking:tracking,key,entry,(ticketSource && ticketSource.authoredURL) || trackingTicketURL(value,key) || (availability || []).map(function(cause){return trackingTicketURL(cause.value,key);}).filter(Boolean)[0]));
-      if(entry && entry.title)element('span','dv-live-ticket-title',entry.title,row).setAttribute('title',entry.title);
-      // Staleness, the PR count and the PR links are never clipped; they wrap onto a second line when the row is full (#1213).
-      if(entry && liveStatusStale(entry,Date.now(),tracking && tracking.staleDays))element('span','dv-live-stale-detail','no activity '+Math.floor((Date.now()-Date.parse(entry.updatedAt))/86400000)+' d',row);
-      if(entry && entry.prs)element('span','dv-live-ticket-prs','PRs: '+entry.prs.count+' '+entry.prs.state,row);
-      if(entry && entry.prs && entry.prs.links){var icons=element('span','dv-live-ticket-links',null,row);entry.prs.links.forEach(function(pr){liveStatusPRDecorate(element('a',null,null,icons),pr);});}
-      var pill=element('span','dv-live-ticket-state dv-live-state-pill',entry?entry.state:'No status',row);liveStatusClass(pill,entry?entry.state:null);row.style.setProperty('--dv-live-chip-ch',String(pill.textContent.length));
-      if(entry && entry.detail)element('span','dv-live-ticket-detail',entry.detail,row);
+      }:null);
     });
     found.prs.forEach(function(url){link(box,url,url);});
     return {dismiss:dismiss,asking:asking && marker && marker.clearable?asking:null};
   }
   // #1165: the visible part of the diagram frame (the trigger's .board cut by every clipping ancestor and the
   // window), so the popover never covers the Status panel or the step controls. No board: the window.
+  // #1499: a Sequence view cue's frame is its Sequence/Steps view area (.section-alt-view), never the diagram's scroll box.
   function popoverFrame(trigger){
-    var frame={left:0,top:0,right:window.innerWidth,bottom:window.innerHeight},board=trigger.closest && trigger.closest('.board');
+    var frame={left:0,top:0,right:window.innerWidth,bottom:window.innerHeight},board=trigger.closest && (trigger.closest('.board') || trigger.closest('.section-alt-view'));
     function cut(el){var b=el.getBoundingClientRect();frame={left:Math.max(frame.left,b.left),top:Math.max(frame.top,b.top),right:Math.min(frame.right,b.right),bottom:Math.min(frame.bottom,b.bottom)};}
     for(var el=board;el && el!==document.body && el!==document.documentElement;el=el.parentElement || (el.parentNode && el.parentNode.host) || null){
       var style=getComputedStyle(el);if(el===board || style.overflowX!=='visible' || style.overflowY!=='visible')cut(el);
@@ -2483,7 +2492,9 @@ function createLiveStatus(ctl,page,options,renderOptions){
       if(peekNow && peekClosing)metricsUnpeek();
       // #1324: exactly the card shown before the repaint stays shown; a resting pointer does not reopen another.
       hoverHold=metricsStyleShown()==='outline' && pointerAt && pointerCarrier?{x:pointerAt.x,y:pointerAt.y,id:pointerCarrier}:null;
-      if(active){
+      // #1499: a Sequence view cue's popover stays open while its cue is on the page.
+      if(active && active._liveCarrier && active._liveCarrier.view){if(active.isConnected)refreshPopover();else close(false);}
+      else if(active){
         var target=openBinding && openBinding.el.isConnected && Array.from(openBinding.el.querySelectorAll('.dv-live-target')).find(function(el){return el.getAttribute('data-live-carrier')===openId && !el.classList.contains('dv-metrics-label-hidden') && !!(el._liveCarrier && el._liveCarrier.metricsOnly)===openMetrics;});
         if(target){active=target;refreshPopover();}else close(false);
       }
@@ -2525,6 +2536,29 @@ function createLiveStatus(ctl,page,options,renderOptions){
     refs:refs,
     snapshot:snapshot,
     viewStatus:viewStatus,
+    /* #1499 the Sequence view's Jira cues: open this popover (the one the diagram's Jira cues and carriers open) for
+       one carrier of the diagram the view draws. opts: {element (the view, for its page's tracking), diagram, kind
+       'node' | 'edge', id (node id or 'from->to'), label}. The title reads "Tickets · <label>". The trigger is the view's
+       own button, never a .dv-live-target: a repaint keeps the popover while the trigger is on the page; calling again
+       on the open trigger closes it; Escape or a click outside closes it and focuses the trigger. */
+    openTickets:function(trigger,opts){
+      if(retired || !trigger || !opts || !opts.diagram)return false;
+      var d=opts.diagram,value=opts.kind==='node'?(d.nodes || {})[opts.id]:(Array.isArray(d.edges)?d.edges:[]).find(function(edge){return edge && edge.from+'->'+edge.to===opts.id;});
+      if(!value || typeof value!=='object')return false;
+      var binding=opts.element?bindings.find(function(b){return b.el===opts.element || b.el.contains(opts.element);}):null,source=binding?binding.page:page;
+      var waits=on?liveStatusCarrierWaiting(d,map,ticketWaiting)[opts.id] || null:null,unavailable=on && availabilityOn?liveStatusAvailability(value,map,opts.kind==='edge'?d:undefined):null;
+      trigger._liveCarrier={value:value,state:null,tracking:source.tracking,label:opts.label || opts.id,waiting:waits,availability:unavailable,ref:null,summary:null,metricsOnly:false,heading:'Tickets',view:true};
+      openCarrier(trigger);return true;
+    },
+    /* #1499 the Sequence view's note pop-up: the popover's ticket rows for value's tickets (a node, or several nodes'
+       tickets together) into box. Returns how many rows; none while Live is off. */
+    ticketList:function(box,element,value){
+      if(retired || !on || !box || !value)return 0;
+      var binding=element?bindings.find(function(b){return b.el===element || b.el.contains(element);}):null,tracking=(binding?binding.page:page).tracking;
+      var keys=trackingRefs(value).tickets;
+      keys.forEach(function(key){ticketRow(box,key,liveStatusTicketURL(tracking,key,map[key],trackingTicketURL(value,key)),tracking,null);});
+      return keys.length;
+    },
     setStatusMode:function(mode){if(retired || ['jira','trace'].indexOf(mode)<0)return;if(mode!==statusMode)clearTraceFocus();statusMode=mode;statusAuto=false;close(false);paint();notify();},
     // #1252: typing in Trace ID, start or end keeps the shown trace and its span focus.
     setDirectTraceField:function(change){if(!retired && change){if(['input','start','end'].indexOf(change.field)<0){traceDayNote='';traceRequest++;clearTraceFocus();traceSelection=null;traceInitial=true;traceNotice='';}directTrace.set(change.field,change.value);}},

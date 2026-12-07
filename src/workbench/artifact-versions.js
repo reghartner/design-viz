@@ -5,6 +5,8 @@
    n is the version number, at the ISO save time, by the saver's user id (null when not
    known), note the optional Save note, changes {added, removed, modified} against the
    version before it (null when not known) and bytes the UTF-8 size of versions/<n>.spec.json.
+   A version generated from a merged pull request (#1495, tools/canon/history.mjs) has by null,
+   note the PR title with its number, and author the merge commit's author name (text only).
 
    A diagram also reaches its artifact when Claude publishes flowspec.json from outside the
    editor. So when there is no history yet, or the flowspec.json this view loaded differs from
@@ -108,6 +110,47 @@ function planArtifactSave(input){
   var size=Object.keys(files).reduce(function(sum,path){return sum+(files[path]?artifactUtf8Bytes(files[path].content):0);},0);
   if(size>limits.publishBytes)return {error:'This diagram is too large to save here: one save would be '+Math.ceil(size/1048576)+' MB, above the '+Math.floor(limits.publishBytes/1048576)+' MB a save accepts.'};
   return {files:files,history:history,number:last,added:added,deleted:deleted};
+}
+
+/* #1495 Republishing an artifact built from a spec in a repository: the live history.json (with
+   the versions saved inside the artifact) merged with the versions tools/canon/history.mjs
+   generates from the merged PRs on main.
+   input: {live, git, limits}. live: the parsed live history.json, or null when the artifact has
+   none. git: [{n, at, note, author, text}], oldest first (n optional).
+   Every live entry and stored copy is kept as it is, never renumbered. Only git versions newer
+   (by at) than the newest live entry are appended, numbered after the last live one. With no
+   live versions the git numbers are kept, so a generated history whose oldest versions were
+   pruned still says how many were removed. Appended versions have by
+   null (no user id) and author the merge commit's author name. Pruning follows Save: at most 100
+   copies and 20 MB of copies, oldest first, never the copies this merge adds.
+   Returns {files, history, added, deleted} or {error}. files are the paths one
+   artifact.publish(files) writes: history.json and the new copies, null for a pruned copy. */
+function mergeArtifactHistory(input){
+  var limits=Object.assign({},ARTIFACT_VERSION_LIMITS,input.limits || {});
+  var versions=artifactHistoryVersions(input.live==null?null:input.live);
+  if(!versions)return {error:'The live history.json is not a version history this editor can extend.'};
+  var newest=versions.reduce(function(max,entry){var time=Date.parse(entry.at);return time>max?time:max;},-Infinity);
+  var last=versions.length?versions[versions.length-1].n:0,keepNumbers=!versions.length,files={},added=[],deleted=[];
+  (input.git || []).forEach(function(version){
+    var time=Date.parse(version && version.at);
+    if(!(time>newest) || typeof version.text!=='string')return;
+    newest=time;
+    last=keepNumbers && Number.isInteger(version.n) && version.n>last?version.n:last+1;
+    var entry={n:last,at:version.at,by:null,note:typeof version.note==='string'?version.note:'',
+      author:typeof version.author==='string' && version.author?version.author:null,changes:null,bytes:artifactUtf8Bytes(version.text)};
+    versions.push(entry);added.push(entry.n);
+    files[artifactVersionPath(entry.n)]={content:version.text,contentType:'application/json'};
+  });
+  var total=versions.reduce(function(sum,entry){return sum+entry.bytes;},0);
+  while(versions.length>added.length && (versions.length>limits.copies || total>limits.bytes)){
+    // As in planArtifactSave: the paths one publish accepts outrank the caps.
+    if(Object.keys(files).length+1>=limits.paths)break;
+    var oldest=versions.shift();total-=oldest.bytes;
+    files[artifactVersionPath(oldest.n)]=null;deleted.push(oldest.n);
+  }
+  var history={version:1,versions:versions};
+  files['history.json']={content:JSON.stringify(history,null,2),contentType:'application/json'};
+  return {files:files,history:history,added:added,deleted:deleted};
 }
 
 /* #1450 History. Rows newest first; removed counts the pruned versions older than the oldest

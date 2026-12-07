@@ -327,6 +327,12 @@ def main() -> int:
                         help='also build workbench/artifact.html, the Workbench for a claude.ai artifact: it opens the '
                              'flowspec.json published beside it and hides the library, catalog, exports, working files and agent pairing; '
                              'also writes workbench/agent/, the agent kit published beside it')
+    parser.add_argument('--artifact-spec', type=pathlib.Path, metavar='SPEC',
+                        help='with --artifact: also write workbench/artifact-history/ (history.json and versions/) for SPEC, '
+                             'a spec in a git repository, from the merged pull requests on main that changed it (#1495); '
+                             'merge it with the live artifact history before publishing (tools/canon/history.mjs merge)')
+    parser.add_argument('--history-ref', metavar='REF',
+                        help='with --artifact-spec: the main line to read (default origin/main when it exists, else main)')
     args = parser.parse_args()
     if args.no_config:
         # Every loader subprocess (and the kit's arrangement tool) inherits this.
@@ -335,6 +341,10 @@ def main() -> int:
         parser.error('--config requires an HTML build')
     if args.artifact and (args.runtime_only or args.template_only):
         parser.error('--artifact requires the Workbench build')
+    if args.artifact_spec is not None and not args.artifact:
+        parser.error('--artifact-spec requires --artifact')
+    if args.history_ref is not None and args.artifact_spec is None:
+        parser.error('--history-ref requires --artifact-spec')
     warn_unused_brand()
     runtime = canon_runtime()
     landing = None if args.runtime_only or args.template_only else workbench_landing(args.config, no_config=args.no_config, runtime=runtime)
@@ -391,6 +401,14 @@ def main() -> int:
             except ModuleNotFoundError:
                 from tools.artifact_agent_kit import artifact_agent_kit, write_kit
             write_kit(ROOT / 'workbench/agent', artifact_agent_kit(ROOT, runtime), replace=True)
+            if args.artifact_spec is not None:
+                # #1495: the same generator as the full Workbench library, for this one spec. Its own
+                # repository is read (git), against this build's validator (the runtime just built).
+                history = ROOT / 'workbench/artifact-history'
+                command = ['node', str(ROOT / 'tools/canon/history.mjs'), 'spec', str(args.artifact_spec.resolve()), '--out', str(history)]
+                if args.history_ref:
+                    command += ['--ref', args.history_ref]
+                subprocess.run(command, check=True)
 
     if args.template_only:
         print("built template/flowview.html and tools/canon/generated-runtime.cjs")

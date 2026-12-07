@@ -92,7 +92,10 @@ body .section-show-group.section-show-group .mbtn[data-show-view][aria-pressed="
 .seq-info-dot{fill:var(--seq-info);}
 .seq-note-info:hover .seq-info-dot{fill:color-mix(in srgb,var(--seq-info) 80%,#000);}
 .seq-info-glyph{fill:var(--seq-info-ink);font:700 11px 'IBM Plex Sans',sans-serif;pointer-events:none;}
-.seq-note-popover-text{font:400 13px/1.45 'IBM Plex Sans',sans-serif;color:var(--dink,inherit);overflow-wrap:anywhere;}
+/* The heading is at least as tall as the close button's reach (it sits in the top right corner,
+   overlapping the heading line), so the step text and the first ticket row start below it. */
+:is(.seq-note-popover,.dv-live-popover.seq-tickets-popover) .node-link-title{display:block;box-sizing:border-box;min-height:24px;}
+.seq-note-popover-text{font:400 13px/1.45 'IBM Plex Sans',sans-serif;color:var(--dink,inherit);white-space:normal;overflow-wrap:anywhere;min-width:0;}
 .seq-note-popover-text p,.seq-note-popover-text ul,.seq-note-popover-text ol,.seq-note-popover-text pre{margin:0 0 4px;}
 .seq-note-popover-text>:last-child{margin-bottom:0;}
 .seq-note-popover-text ul,.seq-note-popover-text ol{padding-left:18px;}

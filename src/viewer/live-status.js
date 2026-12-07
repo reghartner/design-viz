@@ -1653,6 +1653,8 @@ function createLiveStatus(ctl,page,options,renderOptions){
     var metricsOnly=!!(trigger._liveCarrier && trigger._liveCarrier.metricsOnly),heading=trigger._liveCarrier && trigger._liveCarrier.heading;
     pop.setAttribute('aria-label',metricsOnly?'Metrics for '+label:(trackingRefs(value).tickets.length?'Live tickets for ':'Work status for ')+label);
     element('strong','node-link-title',(metricsOnly?'Metrics · ':heading?heading+' · ':'Work status · ')+label,box);
+    // #1499: a Sequence view cue's popover keeps its first ticket row clear of the close button (sequence-view.css).
+    pop.classList.toggle('seq-tickets-popover',!!(trigger._liveCarrier && trigger._liveCarrier.view));
     var dismiss=element('button','node-link-close','×',box);dismiss.type='button';dismiss.setAttribute('aria-label',metricsOnly?'Close metrics':'Close live tickets');dismiss.addEventListener('click',function(){close(true);});
     if(metricsOnly)return {dismiss:dismiss,asking:null};
     var summary=trigger._liveCarrier && trigger._liveCarrier.summary,found=trackingRefs(summary || value);

@@ -38,7 +38,8 @@
    | cue = #i-jira icon in a bordered box; arrow cue right after its label; column cue at   | 1    |
    |   the header's bottom-left corner; column title centred vertically                    |      |
    | live state colour stays on the column box and the arrow                               | 1    |
-   | click on the "event" cue: pop-up "Tickets · event", FW-45 row: link, title, status    | 2    |
+   | click on the "event" cue: pop-up "Tickets · event", FW-45 row: link, title, status;   | 2    |
+   |   the close button stays clear of the first row and its status chip                   |      |
    | Escape closes the ticket pop-up, focus back on the cue                                | 2    |
    | click outside closes the ticket pop-up, focus back on the cue                         | 2    |
    | keyboard: Enter and Space on a column cue open its pop-up (both of its tickets)        | 2    |
@@ -48,7 +49,9 @@
    | note (i) keyboard: Tab from the push cue reaches (i), Enter and Space open, Escape     | 4    |
    |   closes and focus returns to (i); a click outside closes                             |      |
    | board without live status: no Jira cues; the note shows its preview; (i) opens the    | 5    |
-   |   text with no ticket rows; a long text is cut with "…" and the box stays inside      |      |
+   |   text with no ticket rows; a long text is cut with "…" and the box stays inside;     |      |
+   |   in the pop-up the long text wraps (scrollWidth <= clientWidth) and the close button |      |
+   |   covers neither it nor the heading text                                              |      |
    | Explore: both pop-ups lie inside the .explore-alt page and are not covered or clipped  | 6    |
    | Standard, diagram scrolled sideways: both pop-ups lie inside the window, not clipped   | 7    |
    |   by .seq-scroll                                                                      |      |
@@ -103,6 +106,7 @@ async function onTop(pop){
     return pts.map(([x,y])=>{const hit=(root.elementFromPoint?root:document).elementFromPoint(x,y);return !!hit && (hit===el || el.contains(hit));});
   });
 }
+const overlap=(a,b)=>a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom;
 const inside=(inner,outer,slack=1)=>inner.left>=outer.left-slack && inner.right<=outer.right+slack && inner.top>=outer.top-slack && inner.bottom<=outer.bottom+slack;
 
 test('1 tickets behind Jira cues: no key text; one cue per arrow and column with tickets, with the count at 2 or more, placed after the label and at the header\'s bottom-left corner',async({page,server})=>{
@@ -160,6 +164,8 @@ test('2 the "event" cue opens the diagram\'s ticket pop-up; Escape or a click ou
   await expect(link).toContainText('FW-45');await expect(link).toHaveAttribute('href',SITE+'FW-45');await expect(link).toHaveAttribute('target','_blank');
   await expect(row).toContainText('Deliver firmware events');
   await expect(row.locator('.dv-live-state-pill')).toHaveAttribute('data-live-appearance','todo');
+  expect(overlap(await box(pop.locator('.node-link-close')),await box(row.locator('.dv-live-state-pill'))),'the close button stays clear of the status chip').toBe(false);
+  expect(overlap(await box(pop.locator('.node-link-close')),await box(row)),'the close button stays clear of the first ticket row').toBe(false);
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(cue,'Escape returns focus to the cue').toBeFocused();
@@ -267,6 +273,18 @@ test('5 a board without live status: no Jira cues; the note shows its preview an
   const svg=await box(sec2.locator('.sequence-view svg.sequence-svg').first()),rect=await box(note2.locator('rect.seq-note'));
   expect(inside(rect,svg),'the note box stays inside the diagram').toBe(true);
   expect(inside(await box(note2.locator('text.seq-note-preview')),rect),'the cut preview fits its box').toBe(true);
+  // The pop-up shows the whole long text: it wraps (never wider than its box) and the close button stays clear of it.
+  await infoOf(note2).click();
+  const pop2=dialog(page,/Step 1 · Hallway chime/i);await expect(pop2).toBeVisible();
+  const said=pop2.locator('.seq-note-popover-text');
+  await expect(said).toContainText('keeps its last tune');
+  const fits=await said.evaluate(n=>({scroll:n.scrollWidth,client:n.clientWidth,height:n.getBoundingClientRect().height}));
+  expect(fits.scroll,'the step text wraps: scrollWidth '+fits.scroll+' <= clientWidth '+fits.client).toBeLessThanOrEqual(fits.client);
+  expect(fits.height,'the long text takes several lines').toBeGreaterThan(30);
+  expect(overlap(await box(pop2.locator('.node-link-close')),await box(said)),'the close button does not cover the step text').toBe(false);
+  // The heading's words (not its padded box, whose right padding holds the button) stay clear of the close button.
+  expect(await pop2.locator('.node-link-title').evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);const t=r.getBoundingClientRect(),c=n.parentNode.querySelector('.node-link-close').getBoundingClientRect();
+    return t.right>c.left && t.left<c.right && t.bottom>c.top && t.top<c.bottom;}),'the close button does not cover the heading text').toBe(false);
 });
 
 async function enterExplore(root){

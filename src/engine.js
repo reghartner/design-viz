@@ -3000,7 +3000,7 @@ function createProseController(proseEl, toggleButton, defaultCollapsed, onChange
 function createBoardNavigation(board, group, legend, changed){
   var canvas=board.querySelector('.boardcanvas');if(!canvas)return null;
   var retired=false,gesture=null,suppressClick=false,paused=null,followFrame=false,fitFrame=null,publishedScale=null;
-  var fitting=false,autoFit=false,fitRequest=null,fitGeometry='';
+  var fitting=false,autoFit=false,fitRequest=null,fitGeometry='',fittedZoom=null;
   // #1255: the viewport height before Preview metrics layout grew it (null when not grown).
   var grownFrom=null;
   var motion=createCameraMotion();
@@ -3047,7 +3047,7 @@ function createBoardNavigation(board, group, legend, changed){
       changed();
       if(before===geometry())break;
     }
-    board.scrollLeft=board.scrollTop=0;
+    board.scrollLeft=board.scrollTop=0;fittedZoom=scale;
     fitGeometry=geometry();fitting=false;refresh();
   }
   function zoom(next,external){
@@ -3272,6 +3272,11 @@ function createBoardNavigation(board, group, legend, changed){
     var cx=board.clientWidth/2,cy=legend.offsetHeight+(board.clientHeight-legend.offsetHeight)/2;
     var from={x:origin.x+(cx-(rect.left-b.left)/display)/r,y:origin.y+(cy-(rect.top-b.top)/display)/r,zoom:r};
     var target={x:extent.x+extent.w/2,y:extent.y+extent.h/2,zoom:Math.max(.001,Math.min((board.clientWidth-72)/extent.w,(board.clientHeight-legend.offsetHeight-72)/extent.h,1.35))};
+    // A short board leaves the 72px camera padding almost no room, and the zoom above then goes to
+    // nearly zero. Follow never zooms out below the board's fit zoom (the last Auto/Fit, else the
+    // whole drawing in the board), or below the current zoom when the reader zoomed out further.
+    var fitZoom=fittedZoom || Math.min(Math.max(1,board.clientWidth-1)/ink.w,Math.max(1,board.clientHeight-toolbar-1)/ink.h);
+    target.zoom=Math.max(target.zoom,Math.min(fitZoom,r));
     motion.move(from,target,function(c){
       // Follow may fit a very large graph below the manual zoom floor.
       board.style.setProperty('--board-viewport-height',b.height/display+'px');

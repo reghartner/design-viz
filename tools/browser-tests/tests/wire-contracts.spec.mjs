@@ -10,7 +10,7 @@ function fixture(canvas=false){
  if(canvas){sec.diagram.layouts=[{id:'canvas',name:'Canvas',presentation:'explore',sectionLayout:{default:[{x:0,y:0,w:12,h:12},{controls:'steps',x:0,y:12,w:12,h:4}]}}];sec.diagram.defaultLayout='canvas';}
  return {page:{title:'Step wire contracts',skin:'pastel',blocks:[{tabs:[{label:'Flow',sections:[sec]},{label:'Other',sections:[{heading:'Other section',text:'Nothing on this wire.'}]}]}]}};
 }
-async function open(page,server,raw,native=false,monoShow=false){
+async function open(page,server,raw,native=false){
  if(native){
   await writeFile(path.join(server.root,'wire-native.js'),await readFile(path.join(repo,'apps/backstage/src/generated/nativeViewer.js')));
   await writeFile(path.join(server.root,'wire-native.html'),'<style>body{margin:0}#host{width:100%;height:100vh}</style><div id="host"></div><script type="module">import {mountNativeViewer} from "./wire-native.js";window.mount=mountNativeViewer;</script>');
@@ -19,9 +19,6 @@ async function open(page,server,raw,native=false,monoShow=false){
  }
  const input=path.join(server.root,'wire.json');await writeFile(input,JSON.stringify(raw));
  execFileSync('python3',[path.join(repo,'tools/inject.py'),input,path.join(repo,'template/flowview.html'),path.join(server.root,'wire.html')]);
- // DIAGNOSTIC (#1491, remove): the Show buttons in the page's .mbtn font, to test the late-font idea.
- if(monoShow){const file=path.join(server.root,'wire.html'),html=await readFile(file,'utf8'),at=html.indexOf('</head>');
-  await writeFile(file,html.slice(0,at)+'<style>body .section-show-group.section-show-group .mbtn[data-show-view]{font:600 11px \'IBM Plex Mono\',monospace !important}</style>'+html.slice(at));}
  await page.goto(server.origin+'/wire.html');return page.locator('.docview');
 }
 const marker=root=>root.locator('.wire-contract-marker');
@@ -166,22 +163,10 @@ function jsonFixture(canvas=false){
  sec.diagram.steps[1].contracts={'a->b':{json:'done'}};
  return raw;
 }
-// DIAGNOSTIC (#1491, remove): board camera inputs and web-font loads.
-async function diag(page,label){
- const out=await page.evaluate(()=>{
-  const b=document.querySelector('.docview .board'),size=b && b.querySelector('.board-size'),legend=size && size.parentElement,pan=b && b.querySelector('.board-pan');
-  return {zoomWidth:b && b.style.getPropertyValue('--board-zoom-width'),viewport:b && b.style.getPropertyValue('--board-viewport-height'),clientHeight:b && b.clientHeight,clientWidth:b && b.clientWidth,
-   legend:legend && legend.offsetHeight,legendClass:legend && legend.className,scrollRow:pan?!pan.hidden:null,boardClass:b && b.className,fonts:window.__diagFonts || [],now:Math.round(performance.now()),
-   show:[...document.querySelectorAll('.section-show-group .mbtn')].map(x=>getComputedStyle(x).fontFamily+' '+getComputedStyle(x).fontSize).slice(0,1)};
- });
- console.log('DIAG '+label+' '+JSON.stringify(out));
-}
-for(const [native,monoShow] of [[false,false],[true,false],[false,true]])test('edge JSON hover, exact clipboard, defaults and step replacement in '+(native?'native':'standalone')+(monoShow?' DIAGNOSTIC mono Show':''),async({page,server},testInfo)=>{
+for(const native of [false,true])test('edge JSON hover, exact clipboard, defaults and step replacement in '+(native?'native':'standalone'),async({page,server},testInfo)=>{
  await page.setViewportSize({width:1400,height:1000});await page.emulateMedia({reducedMotion:'no-preference'});
  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
- await page.addInitScript(()=>{window.__diagFonts=[];if(document.fonts)document.fonts.addEventListener('loadingdone',e=>window.__diagFonts.push(Math.round(performance.now())+':'+e.fontfaces.map(f=>f.family+' '+f.weight).join(',')));});
- const root=await open(page,server,jsonFixture(),native,monoShow),marks=marker(root),pop=preview(root);
- if(!native)await diag(page,(monoShow?'mono ':'')+'loaded');
+ const root=await open(page,server,jsonFixture(),native),marks=marker(root),pop=preview(root);
  await expect(root.locator('.contract-grid')).toHaveCount(0);await expect(marks).toHaveCount(2);
  await page.screenshot({path:testInfo.outputPath('before-hover.png')});
  await marks.first().hover();await pop.getByRole('button',{name:'Copy JSON',exact:true}).hover();await expect(pop).toBeVisible();
@@ -190,11 +175,8 @@ for(const [native,monoShow] of [[false,false],[true,false],[false,true]])test('e
  await page.screenshot({path:testInfo.outputPath('after-hover.png')});
  await pop.getByRole('button',{name:'Copy JSON',exact:true}).click();await expect(pop.getByRole('status')).toHaveText('JSON copied.');
  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(expected);
- await root.getByRole('button',{name:'Play',exact:true}).click();await marks.first().click();await expect(root.locator('.playback-status')).toContainText('Paused');await root.getByRole('button',{name:'Next step',exact:true}).click();
- if(!native){await diag(page,(monoShow?'mono ':'')+'after-next');await page.waitForTimeout(600);await diag(page,(monoShow?'mono ':'')+'after-next+600');}
- await expect(pop).toBeHidden();await expect(marks).toHaveCount(1);
- await marks.first().focus();await marks.first().press('Space');
- if(!native){await diag(page,(monoShow?'mono ':'')+'after-space');await page.waitForTimeout(600);await diag(page,(monoShow?'mono ':'')+'after-space+600');}await expect(pop.getByRole('button',{name:'Copy JSON',exact:true})).toBeFocused();await expect(pop.locator('pre')).toHaveText('"done"');
+ await root.getByRole('button',{name:'Play',exact:true}).click();await marks.first().click();await expect(root.locator('.playback-status')).toContainText('Paused');await root.getByRole('button',{name:'Next step',exact:true}).click();await expect(pop).toBeHidden();await expect(marks).toHaveCount(1);
+ await marks.first().focus();await marks.first().press('Space');await expect(pop.getByRole('button',{name:'Copy JSON',exact:true})).toBeFocused();await expect(pop.locator('pre')).toHaveText('"done"');
  await pop.getByRole('button',{name:'Copy JSON',exact:true}).click();expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('"done"');
  await pop.getByRole('button',{name:'Close wire contract'}).click();await expect(pop).toBeHidden();await expect(marks.first()).toBeFocused();
  await root.getByRole('button',{name:'Ambient',exact:true}).click();await expect(marks).toHaveCount(2);
@@ -206,6 +188,27 @@ for(const [native,monoShow] of [[false,false],[true,false],[false,true]])test('e
   await pop.getByRole('button',{name:'Copy JSON',exact:true}).click();await expect(pop.getByRole('status')).toHaveText('Copying…');
   await page.evaluate(()=>viewer.destroy());await expect(root).toBeEmpty();await page.evaluate(()=>finishDestroyedCopy());expect(await page.evaluate(()=>oldCopyStatus.textContent)).toBe('Copying…');
  }
+});
+
+/* Follow active on a short board (found in PR #1492; the bug is on main): this board's Auto view is 164px
+   tall, and the Scroll row takes 90px of it, so Follow's 72px camera padding left about 2px of room and
+   the diagram shrank to a few pixels. Follow must never zoom out below the board's fit zoom. */
+test('Follow active never zooms a short board below its fit zoom',async({page,server})=>{
+ await page.setViewportSize({width:1400,height:1000});await page.emulateMedia({reducedMotion:'no-preference'});
+ const root=await open(page,server,jsonFixture()),board=root.locator('.board').first();
+ const width=()=>board.evaluate(b=>parseFloat(b.style.getPropertyValue('--board-zoom-width')) || 0);
+ await expect(root.getByRole('button',{name:'Follow active',exact:true})).toHaveAttribute('aria-pressed','true');
+ // The Auto view's fit: the zoom width once it stops changing.
+ let fit=0;await expect.poll(async()=>{const now=await width();const same=now>0 && Math.abs(now-fit)<.5;fit=now;return same;},{message:'guard: the Auto fit settles'}).toBe(true);
+ expect(await board.evaluate(b=>b.clientHeight),'guard: a short board').toBeLessThan(200);
+ // Sample the zoom width every frame while Follow moves to the next step.
+ await board.evaluate(b=>{window.__zoomMin=Infinity;const tick=()=>{const w=parseFloat(b.style.getPropertyValue('--board-zoom-width'));if(w)window.__zoomMin=Math.min(window.__zoomMin,w);window.__zoomFrame=requestAnimationFrame(tick);};tick();});
+ await root.getByRole('button',{name:'Next step',exact:true}).click();
+ await expect(root.locator('.schip[aria-current="true"]:visible').first(),'guard: the step moved').toHaveText('2');
+ await page.waitForTimeout(1500);
+ const smallest=await page.evaluate(()=>{cancelAnimationFrame(window.__zoomFrame);return window.__zoomMin;});
+ expect(smallest,'Follow keeps the diagram at least at its fit width ('+Math.round(fit)+'px)').toBeGreaterThanOrEqual(fit-1);
+ expect(await width(),'and ends there or larger').toBeGreaterThanOrEqual(fit-1);
 });
 
 test('clipboard failure, unavailability and late completion cannot mutate a retired JSON preview',async({page,server})=>{

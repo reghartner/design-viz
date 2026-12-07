@@ -577,8 +577,15 @@ function createSectionShowViews(box, opts){
      in place of the section viewport) or Explore (a card on the stage, the views on a page
      covering the stage). Explore content is hidden with visibility, so its camera, windows
      and scroll positions are kept exactly. */
+  /* #1490 move a node only when its host changes. Re-appending the Show group removed the
+     focused Show button for a moment, and the browser laid out the page right then, with the
+     diagram already hidden and the new view not yet in: the page was short and the scroll went
+     to the top. When the group must move (Explore card ↔ page switch), place() returns focus to
+     the button the reader pressed, without scrolling. */
+  function moveTo(node, host){ if (node.parentNode !== host) host.appendChild(node); }
   function place(){
     if (destroyed) return;
+    var active = document.activeElement, focused = active && group.contains(active) ? active : null;
     var on = mode !== 'diagram', ex = explore(), st = ex ? stage() : null;
     box.classList.toggle('section-showing-alt', on && !ex);
     if (shell) shell.classList.toggle('explore-showing-alt', on && ex);
@@ -588,27 +595,27 @@ function createSectionShowViews(box, opts){
     if (ex && st){
       row.hidden = true; alt.hidden = true;
       if (on){
-        exploreSwitch.appendChild(group); exploreAlt.appendChild(body); float.remove();
+        moveTo(group, exploreSwitch); moveTo(body, exploreAlt); float.remove();
         notes.replaceChildren(); var prose = opts.prose && opts.prose.proseEl;
         if (prose){ var copy = prose.cloneNode(true); copy.removeAttribute('id'); copy.hidden = false; Array.prototype.forEach.call(copy.querySelectorAll('[id]'), function(n){ n.removeAttribute('id'); }); notes.appendChild(copy); }
         notes.hidden = !prose;
         if (exploreAlt.parentNode !== st) st.appendChild(exploreAlt);
         exploreAlt.hidden = false;
       } else {
-        float.appendChild(group);
+        moveTo(group, float);
         /* #1491 Explore keeps its first view (and Fit) below this card. */
         if (float.parentNode !== st){ st.appendChild(float); if (opts.viewport.showCardChanged) opts.viewport.showCardChanged(); }
-        exploreAlt.hidden = true; alt.appendChild(body);
+        exploreAlt.hidden = true; moveTo(body, alt);
       }
     } else {
-      row.hidden = false; row.appendChild(group); alt.appendChild(body); float.remove(); exploreAlt.remove(); exploreAlt.hidden = true;
+      row.hidden = false; moveTo(group, row); moveTo(body, alt); float.remove(); exploreAlt.remove(); exploreAlt.hidden = true;
       alt.hidden = !on;
     }
+    if (focused && focused.isConnected && document.activeElement !== focused){ try { focused.focus({preventScroll:true}); } catch (ex) {} }
   }
   /* Leaving Diagram, in two parts (#1490): the board's camera is saved while the diagram is
      still shown (suspendBoard), and the step player and panels stop after the new view is in the
-     page (quietDiagram). Unmounting the panels first made the page shorter, and the camera
-     snapshot's layout read then cut the reader's scroll to the top. */
+     page (quietDiagram), so nothing lays out the page while it is short. */
   function suspendBoard(){ if (!explore() && opts.boardSize && opts.boardSize.suspend) opts.boardSize.suspend(); }
   function quietDiagram(){
     if (opts.stepper){ opts.stepper.pause(); opts.stepper.onHide(); }

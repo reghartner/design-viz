@@ -9,7 +9,8 @@
    | rule                                                                                       | test |
    |--------------------------------------------------------------------------------------------|------|
    | Standard: Diagram→Sequence, Sequence→Steps, Steps→Diagram, Diagram→Steps each keep scrollY  | 1    |
-   |   and the Show row's top on screen (within 2px)                                             |      |
+   |   and the Show row's top on screen (within 2px); a real click leaves focus on the pressed    |      |
+   |   Show button                                                                               |      |
    | Explore: a day change from the Status controls window while Sequence is shown keeps the     | 2    |
    |   .explore-alt scrollTop (within 2px)                                                       |      |
    | Standard: a live status change while Sequence or Steps is shown keeps scrollY and the Show  | 3    |
@@ -69,6 +70,7 @@ test('1 Standard: switching Diagram, Sequence and Steps keeps the page scroll an
   await show(root,to).click();await expect(show(root,to)).toHaveAttribute('aria-pressed','true');
   await expect(VIEWS[to](root)).toBeVisible();await frames(page);
   const after=await where(row);
+  await expect.soft(show(root,to),from+'→'+to+': focus stays on the pressed Show button').toBeFocused({timeout:1000});
   expect.soft(Math.abs(after.y-before.y),from+'→'+to+': scrollY stays (before '+before.y+', after '+after.y+')').toBeLessThanOrEqual(2);
   expect.soft(Math.abs(after.top-before.top),from+'→'+to+': the Show row stays on screen (before '+before.top+', after '+after.top+')').toBeLessThanOrEqual(2);
   await info.attach(from+'-to-'+to,{body:await page.screenshot(),contentType:'image/png'});

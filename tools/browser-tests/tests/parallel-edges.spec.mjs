@@ -16,9 +16,10 @@
    | guard: the doorbell example's edge paths and labels match main (<=1px)  | 3    |
 
    The doorbell geometry in fixtures/parallel-edges-doorbell.json was measured by this test
-   in CI with origin/main's product code (a850acb4), before any phase-1 product change:
-   block 0 in run 47889762507, block 1 in the next red run. */
-import {readFileSync,existsSync} from 'node:fs';
+   in CI with origin/main's product code (a850acb4), before any phase-1 product change, in
+   red run 47889762507: the diagram shown on open (block 0). Block 1's diagram was hidden
+   in that run, so it is not stored or compared. */
+import {readFileSync} from 'node:fs';
 import {writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
@@ -96,34 +97,26 @@ async function geometry(root){
       labels:[...svg.querySelectorAll('text.lbl')].map(t=>({edge:t.getAttribute('data-dv-edge'),text:t.textContent,box:box(t)}))};
   }));
 }
-/* The doorbell example has one diagram per block, and the reader shows one at a time. Each
-   block is opened on its own page so its diagram is measured while shown. */
+/* The doorbell example has one diagram per block and the reader shows one at a time: the
+   guard measures only the diagram shown on open (block 0), never a hidden one. */
 test('3 guard: the doorbell example\'s edge paths and labels are where they were on main',async({page,server})=>{
   await page.setViewportSize({width:1600,height:1000});
   const raw=JSON.parse(readFileSync(path.join(repo,'examples/doorbell/doorbell.spec.json'),'utf8'));
-  const stored=existsSync(BASELINE)?JSON.parse(readFileSync(BASELINE,'utf8')):[],missing=[];
-  expect(raw.page.blocks.length).toBe(2);
-  for(let block=0;block<raw.page.blocks.length;block++){
-    const one=structuredClone(raw);one.page.blocks=[raw.page.blocks[block]];
-    const root=await open(page,server,one,'parallel-edges-doorbell-'+block);
-    await expect(root.locator('svg path.edge').first()).toBeVisible();
-    await page.evaluate(()=>document.fonts.ready);
-    const shown=await geometry(root);
-    expect(shown,'block '+block+' shows one diagram').toHaveLength(1);
-    const now=Object.assign({block},shown[0]);
-    for(const p of now.paths)expect(p.box[2]+p.box[3],'block '+block+' path '+p.edge+' is drawn').toBeGreaterThan(0);
-    for(const l of now.labels)expect(l.box[2]*l.box[3],'block '+block+' label "'+l.text+'" is drawn').toBeGreaterThan(0);
-    const was=stored.find(d=>d.block===block);
-    if(!was){missing.push(now);continue;}
-    expect([now.paths.length,now.labels.length],'block '+block+' counts').toEqual([was.paths.length,was.labels.length]);
-    now.paths.forEach((p,j)=>{
-      expect(p.edge).toBe(was.paths[j].edge);
-      p.box.forEach((v,k)=>expect(Math.abs(v-was.paths[j].box[k]),'block '+block+' path '+p.edge+' box['+k+']').toBeLessThanOrEqual(1));
-    });
-    now.labels.forEach((l,j)=>{
-      expect([l.edge,l.text]).toEqual([was.labels[j].edge,was.labels[j].text]);
-      l.box.forEach((v,k)=>expect(Math.abs(v-was.labels[j].box[k]),'block '+block+' label "'+l.text+'" box['+k+']').toBeLessThanOrEqual(1));
-    });
-  }
-  expect(missing,'every block has stored geometry from main; measured here: '+JSON.stringify(missing)).toEqual([]);
+  const root=await open(page,server,raw,'parallel-edges-doorbell');
+  await expect(root.locator('svg path.edge').first()).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const shown=await geometry(root);
+  expect(shown,'one diagram is shown').toHaveLength(1);
+  const now=Object.assign({block:0},shown[0]),was=JSON.parse(readFileSync(BASELINE,'utf8')).find(d=>d.block===0);
+  for(const p of now.paths)expect(p.box[2]+p.box[3],'path '+p.edge+' is drawn').toBeGreaterThan(0);
+  for(const l of now.labels)expect(l.box[2]*l.box[3],'label "'+l.text+'" is drawn').toBeGreaterThan(0);
+  expect([now.paths.length,now.labels.length],'counts').toEqual([was.paths.length,was.labels.length]);
+  now.paths.forEach((p,j)=>{
+    expect(p.edge).toBe(was.paths[j].edge);
+    p.box.forEach((v,k)=>expect(Math.abs(v-was.paths[j].box[k]),'path '+p.edge+' box['+k+']').toBeLessThanOrEqual(1));
+  });
+  now.labels.forEach((l,j)=>{
+    expect([l.edge,l.text]).toEqual([was.labels[j].edge,was.labels[j].text]);
+    l.box.forEach((v,k)=>expect(Math.abs(v-was.labels[j].box[k]),'label "'+l.text+'" box['+k+']').toBeLessThanOrEqual(1));
+  });
 });

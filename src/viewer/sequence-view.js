@@ -501,8 +501,9 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
       dot.title = (own.tickets.length ? own.tickets.join(', ') : 'No tickets') + (own.state && live.labels[own.state] ? ' · ' + live.labels[own.state] : '');
     }
     if (linked[id] === undefined) linked[id] = nodeReferenceLinks(diagram, id, linkOptions).length > 0;
-    if (!linked[id]) return el('span', 'steps-node', title, parent);
-    var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button';
+    /* #1493 data-seq-node / data-seq-key: what the compare view looks for when a change is chosen. */
+    if (!linked[id]){ var plain = el('span', 'steps-node', title, parent); plain.setAttribute('data-seq-node', id); return plain; }
+    var b = el('button', 'steps-node nrefs-trigger', title, parent); b.type = 'button'; b.setAttribute('data-seq-node', id);
     b.setAttribute('data-dv-node-id', id); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
     b.title = 'Links for ' + title;
     return b;
@@ -528,6 +529,7 @@ function createStepsList(model, diagram, protos, skin, linkOptions, status){
           return;
         }
         if (entry.type === 'empty'){ line.textContent = 'No connection or node'; return; }
+        if (entry.key) line.setAttribute('data-seq-key', entry.key);
         var edgeLive = live && entry.key && live.edges[entry.key];
         if (edgeLive && edgeLive.state){ line.classList.add('steps-connection-live'); sequenceLiveMark(line, edgeLive.state); }
         nodeName(entry.from, entry.fromTitle, line);
@@ -663,7 +665,7 @@ function createSectionShowViews(box, opts){
   var notes = el('div', 'section-alt-notes', null, exploreAlt);
   function explore(){ return !!(opts.viewport && opts.viewport.isExplore && opts.viewport.isExplore()); }
   function stage(){ return opts.viewport && opts.viewport.stage ? opts.viewport.stage() : null; }
-  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; memory.detail = detail; }
+  function remember(){ memory.mode = mode; memory.pathId = pathId; memory.zoom = zoom; memory.detail = detail; announce(); }
   var zoom = typeof memory.zoom === 'number' ? memory.zoom : null;
   function applyZoom(){
     var view = mode === 'sequence' ? viewHost.querySelector('.sequence-view') : null;
@@ -806,9 +808,46 @@ function createSectionShowViews(box, opts){
   if (shell) shell.addEventListener('dv:explorechange', changed);
   paintButtons(); paintPaths(); place();
   if (mode !== 'diagram'){ leaveDiagram(); render(); }
+  /* #1493 The reader state from outside, for the compare view that keeps its two sides
+     together: state() reads it; setState() sets it without announcing it (no copy back). A
+     path this diagram lacks gives All paths. Every reader change (remember) is announced
+     once, after it is drawn, as a bubbling section-show-change on the section. */
+  var quiet = false, announcing = false;
+  function state(){ return {mode:mode, pathId:pathId, detail:detail, zoom:zoom}; }
+  function announce(){
+    if (quiet || announcing || destroyed || typeof CustomEvent !== 'function') return;
+    announcing = true;
+    Promise.resolve().then(function(){
+      announcing = false;
+      if (!destroyed) box.dispatchEvent(new CustomEvent('section-show-change', {bubbles:true, detail:state()}));
+    });
+  }
+  function setState(next){
+    if (destroyed || !next) return;
+    quiet = true;
+    try {
+      var redraw = false, rezoom = false;
+      if ('pathId' in next){
+        var id = next.pathId != null && paths.some(function(p){ return p.id === next.pathId; }) ? next.pathId : null;
+        if (id !== pathId){ pathId = id; paintPaths(); redraw = true; }
+      }
+      if ('detail' in next && (next.detail === true) !== detail){ detail = next.detail === true; paintDetail(); redraw = true; }
+      if ('zoom' in next){
+        var z = typeof next.zoom === 'number' && next.zoom > 0 ? next.zoom : null;
+        if (z !== zoom){ zoom = z; rezoom = true; }
+      }
+      remember();
+      var nextMode = SEQUENCE_VIEW_CHOICES.some(function(c){ return c[0] === next.mode; }) ? next.mode : mode;
+      if (nextMode !== mode) setMode(nextMode);
+      else if (redraw && mode !== 'diagram') render();
+      else if (rezoom) applyZoom();
+    } finally { quiet = false; }
+  }
   return {
     active:function(){ return mode !== 'diagram'; },
     mode:function(){ return mode; },
+    state:state,
+    setState:setState,
     destroy:function(){
       destroyed = true; if (wiring) wiring.destroy(); if (resize) resize.disconnect();
       if (offPending) offPending(); if (offLive) offLive();

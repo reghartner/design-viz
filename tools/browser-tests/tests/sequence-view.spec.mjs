@@ -51,7 +51,8 @@
    | claude.ai artifact read-only page                                      | 11   |
    | artifact History: an older version's steps; banner above the switch    | 12   |
    | changing the version keeps Sequence/Steps and redraws; back to Latest  | 13   |
-   | artifact compare view: each pane has its own switch and version        | 14   |
+   | artifact compare view: each pane has its own switch and version; a     | 14   |
+   |   choice in one pane is mirrored in the other (#1493, Chuck 2026-12-07)|      |
    | Copy as text in an older version copies that version's Markdown        | 15   |
    | the views ignore named views: every path and step is listed            | 16   |
    | #1480 each path's diagram has only the nodes that path uses            | 17   |
@@ -439,7 +440,7 @@ test('13 changing the version with Sequence or Steps on keeps that view and redr
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 
-test('14 artifact compare view: each pane has its own switch and shows its own version; switching one pane leaves the other',async({page,server,audit})=>{
+test('14 artifact compare view: each pane has its own switch and shows its own version; a choice in one pane is mirrored in the other',async({page,server,audit})=>{
   await page.setViewportSize({width:1800,height:1100});
   const state=stored();await serveVersions(page,server,state);
   const {editor,frame}=await openArtifact(page,server,audit,{claude:{canEdit:false}});
@@ -454,12 +455,14 @@ test('14 artifact compare view: each pane has its own switch and shows its own v
   await expect(showGroup(before)).toBeVisible();await expect(showGroup(after)).toBeVisible();
   await choose(before,'Sequence');await expect(sequence(before)).toBeVisible();
   expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
-  await expect(show(after,'Diagram')).toHaveAttribute('aria-pressed','true');await expect(after.locator('.boardcanvas')).toBeVisible();
-  await expect(sequence(after)).toHaveCount(0);
+  /* #1493 (Chuck 2026-12-07) replaces "switching one pane leaves the other": the paired section
+     on the other side shows the same choice, each from its own version. */
+  await expect(show(after,'Sequence')).toHaveAttribute('aria-pressed','true');await expect(sequence(after)).toBeVisible();
+  expect(await successKeys(after)).toEqual(['client->platform::api','platform::api->platform::store','platform::api->client']);
   await choose(after,'Steps');await expect(stepsView(after)).toBeVisible();
   await expect(successSteps(after)).toHaveCount(3);
-  await expect(show(before,'Sequence')).toHaveAttribute('aria-pressed','true');
-  expect(await successKeys(before)).toEqual(['client->platform::api','platform::api->platform::store']);
+  await expect(show(before,'Steps')).toHaveAttribute('aria-pressed','true');await expect(stepsView(before)).toBeVisible();
+  await expect(successSteps(before)).toHaveCount(2);
   expect(await probe(frame)).toEqual({calls:[],errors:[]});
 });
 

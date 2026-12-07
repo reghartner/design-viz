@@ -51,7 +51,9 @@
    |   text with no ticket rows; a long text is cut with "…" and the box stays inside      |      |
    | Explore: both pop-ups lie inside the .explore-alt page and are not covered or clipped  | 6    |
    | Standard, diagram scrolled sideways: both pop-ups lie inside the window, not clipped   | 7    |
-   |   by .seq-scroll                                                                      |      | */
+   |   by .seq-scroll                                                                      |      |
+   | a live status redraw while the note pop-up is open closes it (none remains); the next  | 8    |
+   |   click on the new (i) opens it and Escape returns focus to the new (i)               |      | */
 import {readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
@@ -312,4 +314,29 @@ test('7 Standard, diagram scrolled sideways: the pop-ups lie inside the window a
   const tickets=dialog(page,/Tickets · push/i);await expect(tickets).toBeVisible();
   expect(inside(await box(tickets),view),'the ticket pop-up lies inside the window').toBe(true);
   expect(await onTop(tickets),'the ticket pop-up is not clipped').toEqual([true,true,true,true,true]);
+});
+
+test('8 a live status redraw while the note pop-up is open closes it; the next click on the redrawn (i) opens it',async({page,server})=>{
+  const root=await open(page,server,example(),'seq-cues-8'),sec=root.locator('#section-epic');
+  await sequenceShown(sec);
+  const info=infoOf(noteOf(sec,6));
+  await info.click();
+  const pop=dialog(page,/Step 6 · Resident app/i);await expect(pop).toBeVisible();
+  // A status change (the next day's map, as the demo's day buttons apply it) redraws the view.
+  const TITLES={'HW-123':'Debounce the doorbell button','HW-124':'Stabilize the hardware event signal','FW-45':'Deliver firmware events',
+    'FW-46':'Integrate hardware interrupts','BE-67':'Build the notification service','BE-68':'Accept firmware events over HTTPS','UX-89':'Show resident notifications'};
+  const map=Object.fromEntries(Object.entries(TITLES).map(([key,title])=>[key,{state:key==='UX-89'?'active':'todo',title}]));
+  await page.evaluate(map=>window.ctl.liveStatus.apply(map),map);
+  await expect(column(sec,'app'),'guard: the redraw happened').toHaveAttribute('data-live-appearance','active');
+  await expect(page.locator('[role="dialog"]').filter({visible:true}),'no pop-up remains after the redraw').toHaveCount(0);
+  await expect(page.locator('.seq-note-popover'),'the note pop-up is gone from the page').toHaveCount(0);
+  const again=infoOf(noteOf(sec,6));
+  await expect(again).toHaveAttribute('aria-expanded','false');
+  await again.click();
+  await expect(pop,'the first click on the redrawn (i) opens the pop-up').toBeVisible();
+  await expect(pop).toContainText(STEP6);
+  await expect(again).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(again,'Escape returns focus to the redrawn (i)').toBeFocused();
 });

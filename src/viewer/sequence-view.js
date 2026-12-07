@@ -207,8 +207,12 @@ function sequenceOpenNote(trigger, wrap, diagram, live){
   function outside(ev){ if (!within(ev, pop) && !within(ev, trigger)) sequenceCloseNote(true); }
   function escape(ev){ if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); sequenceCloseNote(true); } }
   function resized(){ if (pop.isConnected && trigger.isConnected) sequencePlaceNote(pop, trigger); else sequenceCloseNote(false); }
+  /* A redraw (a live status change, a Show or path switch) or the views' destroy drops the (i):
+     the pop-up then closes at once, its listeners with it. */
+  var gone = typeof MutationObserver === 'function' ? new MutationObserver(function(){ if (!trigger.isConnected) sequenceCloseNote(false); }) : null;
+  if (gone) gone.observe(trigger.getRootNode(), {childList:true, subtree:true});
   doc.addEventListener('click', outside, true); doc.addEventListener('keydown', escape, true); window.addEventListener('resize', resized);
-  sequenceNoteOpen = {pop:pop, trigger:trigger, off:function(){ doc.removeEventListener('click', outside, true); doc.removeEventListener('keydown', escape, true); window.removeEventListener('resize', resized); }};
+  sequenceNoteOpen = {pop:pop, trigger:trigger, off:function(){ if (gone) gone.disconnect(); doc.removeEventListener('click', outside, true); doc.removeEventListener('keydown', escape, true); window.removeEventListener('resize', resized); }};
   dismiss.focus({preventScroll:true});
 }
 /* #1487 one path's detail column: an item per step, its number and its text (proseMarkup, as

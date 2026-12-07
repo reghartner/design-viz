@@ -146,6 +146,13 @@ flattened source files are written. The final image needs no Node process,
 API, browser GitHub token or live Backstage connection. The read-only library,
 direct links, Back/Forward and explicit **Edit in Workbench** behavior are unchanged.
 
+**Version history (#1495).** Before `docker build`, `node tools/canon/history.mjs library`
+writes `workbench/library-history/` from the merged pull requests on main that
+changed each listed spec; the library build then points each such diagram at its
+`history.json`, and the reader offers **History** (view and compare only). It needs
+the git history of main, which the image build does not have. See
+[the image README](../deploy/workbench/README.md#version-history-of-library-diagrams-1495).
+
 Service summaries are calculated from the resolved diagrams, including imported
 topology. They deduplicate by `binding.entityRef`; the label uses `binding.label`,
 then node title, then the reference. When repeated nodes use different labels,

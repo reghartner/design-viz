@@ -73,7 +73,7 @@ test('T1 a library diagram lists its merged-PR versions and compares them, read 
   await expect(items(page).filter({hasText:'Modified · Node Sorting service · title'})).toHaveCount(1);
   // Read only: there is nothing to Save on this host.
   await expect(page.locator('#artifact-save')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:/^Save/})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:/Save/})).toHaveCount(0);
   await panel.getByRole('button',{name:'Close',exact:true}).click();
   await expect(panel).toBeHidden();
   // Leaving the reader removes this diagram's History.

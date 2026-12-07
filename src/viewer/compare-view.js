@@ -43,6 +43,57 @@ function compareViewAt(page, path){
   return v;
 }
 function compareViewLastIndex(path){ var m = /\[(\d+)\]$/.exec(path || ''); return m ? Number(m[1]) : null; }
+/* #1493 Scroll a Sequence or Steps item into view in every scrolling box from the item up to
+   its pane's scroll (limit): a wide diagram's .seq-scroll sideways, the pane (or Explore's page)
+   down. Centred, or the item's start when it is larger than the box; nearest: only when it is not
+   already inside. Nothing outside the pane scrolls. */
+function compareRevealItem(item, limit, nearest){
+  var win = item && item.ownerDocument && item.ownerDocument.defaultView;
+  if (!win || !item.getClientRects().length) return;
+  function move(start, end, boxStart, boxEnd){
+    if (nearest && start >= boxStart && end <= boxEnd) return 0;
+    return end - start > boxEnd - boxStart - 16 ? start - boxStart - 8 : (start + end - boxStart - boxEnd) / 2;
+  }
+  for (var a = item.parentElement; a; a = a.parentElement){
+    var cs = win.getComputedStyle(a), r = item.getBoundingClientRect(), b = a.getBoundingClientRect();
+    if (/(auto|scroll)/.test(cs.overflowX) && a.scrollWidth > a.clientWidth) a.scrollLeft += move(r.left, r.right, b.left, b.left + a.clientWidth);
+    r = item.getBoundingClientRect();
+    if (/(auto|scroll)/.test(cs.overflowY) && a.scrollHeight > a.clientHeight) a.scrollTop += move(r.top, r.bottom, b.top, b.top + a.clientHeight);
+    if (a === limit) break;
+  }
+}
+/* #1493 The items that stand for a change in a section's Sequence or Steps view (empty while it
+   shows Diagram, or for a change with no place there: a panel, section text, layout or View):
+   a step's rows or items; a connection's arrows, or the steps that use it; a node's columns, or
+   the first step that involves it; a path's diagram or group. t is the entry's target on this side. */
+function compareAltItems(rec, t, entry, page, side){
+  var sv = rec && rec.showViews;
+  if (!t || !sv || !sv.active() || typeof sv.state !== 'function') return [];
+  var seq = sv.state().mode === 'sequence', root = rec.sectionEl;
+  var all = function(sel){ return Array.prototype.slice.call(root.querySelectorAll(sel)); };
+  var q = function(v){ return '"' + String(v).replace(/["\\]/g, '\\$&') + '"'; };
+  var step = function(n){ return n.closest('li.steps-step'); };
+  if (t.kind === 'step' && t.key != null) return all((seq ? 'g.seq-entry' : 'li.steps-step') + '[data-seq-step=' + q(t.key) + ']');
+  if (t.kind === 'path' && t.id) return all((seq ? '.seq-diagram' : '.steps-group') + '[data-seq-path=' + q(t.id) + ']');
+  if (t.kind === 'node' && t.key != null){
+    if (seq) return all('g.seq-column[data-seq-node=' + q(t.key) + ']');
+    var first = all('.steps-view [data-seq-node=' + q(t.key) + ']').map(step).filter(Boolean)[0];
+    return first ? [first] : [];
+  }
+  if (t.kind === 'edge' && t.key != null){
+    var key = null;
+    if (entry.cause === 'provider') key = String(t.key);
+    else {
+      var path = side === 'before' ? entry.beforePath : entry.afterPath;
+      var d = compareViewAt(page, String(path || '').replace(/\.edges\[\d+\]$/, '')), e = d && Array.isArray(d.edges) ? d.edges[t.key] : null;
+      key = e && e.from != null && e.to != null ? e.from + '->' + e.to : null;
+    }
+    if (!key) return [];
+    if (seq) return all('g.seq-entry[data-seq-key=' + q(key) + ']');
+    return all('.steps-view .steps-connection[data-seq-key=' + q(key) + ']').map(step).filter(function(n, i, list){ return n && list.indexOf(n) === i; });
+  }
+  return [];
+}
 function compareEntryName(entry, record){
   var k = entry.kind, key = entry.key ? (entry.key.after != null ? entry.key.after : entry.key.before) : null;
   if (k === 'document' || k === 'ledger') return '';
@@ -343,12 +394,18 @@ function mountCompareView(host, opts){
     if(p.scroll.classList.contains('viewer-exploring'))return p.canvas.current();
     var box=p.scroll.getBoundingClientRect(),best=null,distance=Infinity;
     (p.ctl.sections || []).forEach(function(rec){
-      var board=rec.sectionEl.querySelector('.board'),anchor=board || rec.sectionEl,r=anchor.getBoundingClientRect();
+      var anchor=sectionAnchor(rec),r=anchor.getBoundingClientRect();
       if(!r.width || !r.height)return;
       var d=Math.max(r.top-box.top,box.top-r.bottom,0);
       if(d<distance){best=rec;distance=d;}
     });
     return best || p.canvas.current();
+  }
+  /* A section's board, or the section itself while its board is not drawn (#1493: Sequence or
+     Steps chosen in its Show switch replace the board). */
+  function sectionAnchor(rec){
+    var board=rec.sectionEl.querySelector('.board');
+    return board && board.getClientRects().length?board:rec.sectionEl;
   }
   function graphPosition(p,rec){
     var svg=rec && rec.sectionEl.querySelector('.boardcanvas>svg');
@@ -361,7 +418,8 @@ function mountCompareView(host, opts){
   // side would otherwise clamp the shared position at its beginning or end.
   function alignScroll(from,to,rec,paired){
     if(from.scroll.classList.contains('viewer-exploring'))return;
-    var a=rec.sectionEl.querySelector('.board') || rec.sectionEl,b=paired.sectionEl.querySelector('.board') || paired.sectionEl;
+    var a=sectionAnchor(rec),b=sectionAnchor(paired);
+    if(a===rec.sectionEl || b===paired.sectionEl){a=rec.sectionEl;b=paired.sectionEl;}
     var source=a.getBoundingClientRect(),dest=b.getBoundingClientRect(),fb=from.scroll.getBoundingClientRect(),tb=to.scroll.getBoundingClientRect();
     var y=to.scroll.scrollTop+(dest.top-tb.top)-(source.top-fb.top);
     if(y<0){var pad=parseFloat(to.view.style.paddingTop)||0;to.view.style.paddingTop=(pad-y)+'px';y=0;}
@@ -376,6 +434,13 @@ function mountCompareView(host, opts){
     var rec=sourceRecord || visibleRecord(from),paired=pairedRecord(side,rec);
     if(!paired)return; // A section present on just one side has no counterpart.
     if(!rec.sectionEl.getBoundingClientRect().width)return;
+    // #1493 Sequence or Steps on: no diagram camera to copy, only the scroll lines up.
+    if(rec.showViews && rec.showViews.active()){
+      alignScroll(from,to,rec,paired);
+      // A chosen change's item stays in view on the side that follows.
+      if(!manualSide && to.altTarget && to.altTarget.isConnected && paired.sectionEl.contains(to.altTarget))compareRevealItem(to.altTarget,to.scroll,true);
+      return;
+    }
     var view=from.ctl.views && from.ctl.views.current(rec);
     if(!to.canvas.select(paired,view && view.id,view && view.legacyLayout))return;
     var c=from.canvas.camera(null,rec);if(!c)return;
@@ -398,6 +463,19 @@ function mountCompareView(host, opts){
       var final=graphPosition(to,paired),board=paired.sectionEl.querySelector('.board'),display=final && final.display;
       if(final && board && display){board.scrollLeft+=(final.x-a.x)/display;board.scrollTop+=(final.y-a.y)/display;}
     }
+  }
+  /* #1493 A reader's Show, Paths, detail text or Zoom choice in one section is set in the
+     paired section on the other side (setState does not announce it, so nothing is copied
+     back), then the two scrolls line up at that section. A section on one side only has no
+     counterpart. Reader state only: neither document changes. */
+  function mirrorShow(side,rec){
+    if(destroyed || !rec || !rec.showViews)return;
+    var paired=pairedRecord(side,rec);
+    if(!paired || !paired.showViews)return;
+    paired.showViews.setState(rec.showViews.state());
+    afterLayout(function(){
+      if(rec.sectionEl.isConnected && paired.sectionEl.isConnected)mirrorNavigation(side,rec);
+    });
   }
   function linkCamera(side,record){
     if(destroyed || manualSide!==side)return;
@@ -485,11 +563,18 @@ function mountCompareView(host, opts){
       var rec=ev.target===scroll?null:(p.ctl.sections || []).find(function(r){return r.sectionEl.contains(ev.target);});
       linkCamera(side,rec);
     };
+    var showChanged=function(ev){
+      if(!p.ctl)return;
+      mirrorShow(side,(p.ctl.sections || []).find(function(r){return r.sectionEl===ev.target || r.sectionEl.contains(ev.target);}));
+      decorate(); // the views were redrawn: mark their change items again
+    };
     ['pointerdown','pointerup','pointercancel','wheel','keydown','click','change'].forEach(function(type){scroll.addEventListener(type,intent,true);});
     ['reader-zoom-change','board-scale-change','scroll','diagram-view-change','tab-view-change','detail-navigation'].forEach(function(type){scroll.addEventListener(type,changed,true);});
+    scroll.addEventListener('section-show-change',showChanged,true);
     panes[side].unlisten=function(){
       ['pointerdown','pointerup','pointercancel','wheel','keydown','click','change'].forEach(function(type){scroll.removeEventListener(type,intent,true);});
       ['reader-zoom-change','board-scale-change','scroll','diagram-view-change','tab-view-change','detail-navigation'].forEach(function(type){scroll.removeEventListener(type,changed,true);});
+      scroll.removeEventListener('section-show-change',showChanged,true);
     };
   }); });
   decorate();
@@ -566,14 +651,19 @@ function mountCompareView(host, opts){
     ['before', 'after'].forEach(function(side){
       var p = panes[side]; if (!p.ctl) return;
       Array.prototype.forEach.call(p.view.querySelectorAll('[data-agent-change]'), function(n){ n.removeAttribute('data-agent-change'); });
-      entries.forEach(function(entry){
-        var t = target(entry, side); if (!t || !t.attr) return;
+      function mark(entry, altOnly){
+        var t = target(entry, side); if (!t) return;
         var rec = recordFor(p, t.section);
         if (!rec || !rec.sectionEl) return;
-        Array.prototype.forEach.call(rec.sectionEl.querySelectorAll('[' + t.attr + ']'), function(n){
+        if (t.attr && !altOnly) Array.prototype.forEach.call(rec.sectionEl.querySelectorAll('[' + t.attr + ']'), function(n){
           if (n.getAttribute(t.attr) === String(t.key)) n.setAttribute('data-agent-change', entry.status);
         });
-      });
+        /* #1493 the same mark on the change's items in Sequence and Steps. */
+        compareAltItems(rec, t, entry, pages[side], side).forEach(function(n){ n.setAttribute('data-agent-change', entry.status); });
+      }
+      entries.forEach(function(entry){ mark(entry, false); });
+      /* The chosen change's own status wins on items it shares with other changes. */
+      if (entries[selected]) mark(entries[selected], true);
     });
   }
   /* Rendered target of an entry on one side, or null when that side lacks it. */
@@ -652,12 +742,28 @@ function mountCompareView(host, opts){
       var r = n.getBoundingClientRect(), area = r.width * r.height;
       if (!object || area > bestArea){ object = n; bestArea = area; }
     });
-    if (object && !cropSelection) frame(p, object, t);
+    /* #1493 Sequence or Steps shown: go to the change's item there. A change on a path this side
+       is not showing first switches its Paths choice to All paths. */
+    var alt = rec.showViews && rec.showViews.active(), item = null;
+    if (alt){
+      var items = compareAltItems(rec, t, entry, pages[side], side);
+      if (!items.length && /^(step|edge|node|path)$/.test(t.kind) && rec.showViews.state().pathId != null){
+        rec.showViews.setState({pathId:null}); items = compareAltItems(rec, t, entry, pages[side], side);
+      }
+      item = items[0] || null; p.altTarget = item;
+    }
+    if (alt){
+      /* Again after layout: a section shown by this navigation (another reader page) has no
+         size until then. */
+      if (item){ compareRevealItem(item, p.scroll); afterLayout(function(){ if (item.isConnected) compareRevealItem(item, p.scroll, true); }); }
+      else if (rec.sectionEl && rec.sectionEl.scrollIntoView) rec.sectionEl.scrollIntoView({block:'start'});
+    }
+    else if (object && !cropSelection) frame(p, object, t);
     else if(!cropSelection && rec.viewport && rec.viewport.isExplore())rec.viewport.fitCanvas({left:24,right:24,top:20,bottom:24},null,null,false,true);
     else if (rec.sectionEl && rec.sectionEl.scrollIntoView && (!rec.viewport || !rec.viewport.isExplore())) rec.sectionEl.scrollIntoView({block:'start'});
     var shownView = p.ctl.views && p.ctl.views.current ? p.ctl.views.current(rec) : null;
     var shownLayout = shownView && (shownView.legacyLayout || shownView.members && shownView.members[0] && shownView.members[0].layout);
-    return {side:side, shown:true, object:!!object, visible:visible, view:shownView ? {id:shownView.id, layout:shownLayout || null} : null};
+    return {side:side, shown:true, object:!!(object || item), visible:visible, view:shownView ? {id:shownView.id, layout:shownLayout || null} : null};
   }
   /* ---------- Focused mode (#848 PR 2) ----------
      Step and panel changes show each side's step controls at the change's step, a caption word
@@ -1213,7 +1319,7 @@ function mountCompareView(host, opts){
   function select(index, initial){
     if (destroyed || !entries.length) return null;
     cancelCamera(); manualSide=null;
-    Object.keys(panes).forEach(function(side){panes[side].view.style.paddingTop=panes[side].view.style.paddingBottom='';});
+    Object.keys(panes).forEach(function(side){panes[side].view.style.paddingTop=panes[side].view.style.paddingBottom='';panes[side].altTarget=null;});
     selected = ((index % entries.length) + entries.length) % entries.length;
     buttons.forEach(function(b, i){ if (b) b.setAttribute('aria-current', String(i === selected)); });
     if (buttons[selected] && buttons[selected].scrollIntoView) buttons[selected].scrollIntoView({block:'nearest'});

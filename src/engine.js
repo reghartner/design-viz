@@ -3800,7 +3800,9 @@ function renderPage(view, page, skin, backlinks, options){
     var rec = {number:number, reference:reference, aliases:record.aliases, hasDiagram:!!sec.diagram, detailOnly:!!sec.detailOnly, tabBlock:record.tabBlock, tab:record.tab,
                sectionEl:built.sectionEl, stepper:built.stepper, boardSize:built.boardSize, follow:built.follow, prose:built.prose,
                presentation:built.presentation, viewport:built.viewport, panels:built.panels, setVisible:built.setVisible,
-               contractCards:built.contractCards, contractCard:built.contractCard, contractRows:built.contractRows, destroy:built.destroy};
+               contractCards:built.contractCards, contractCard:built.contractCard, contractRows:built.contractRows, destroy:built.destroy,
+               /* #1493 the section's Show switch (createSectionShowViews), when it has one. */
+               showViews:built.showViews || null};
     ctl.sections.push(rec);
     if (built.stepper) ctl.steppers.push(rec);
     return built;

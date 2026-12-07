@@ -826,12 +826,13 @@ test('B5 changing evidence keeps text and geometry steady while only active bord
 test('E6 E10 E11 built epic Tickets table lists all children without diagram links',async({page,server})=>{
  const root=await openStory(page,server),next=root.getByRole('button',{name:'Next day',exact:true});
  for(let day=2;day<=12;day++)await next.click();const panel=root.locator('.pt-live-status'),table=panel.getByRole('table',{name:'Tickets',exact:true});await expect(panel.getByRole('table',{name:'Proof',exact:true})).toBeVisible();
- await expect(table.locator('tbody tr[data-live-ticket]')).toHaveCount(8);await expect(table.locator('tbody tr.dv-live-coverage-row')).toHaveCount(1);await expect(table.locator('th')).toHaveText(['Key','Title','State','Owner','Depends on','PRs']);
- await expect(table.locator('tr[data-live-coverage-for="UX-90"] .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(table.locator('tr[data-live-ticket="HW-124"] td').nth(3)).toHaveText('Alex');
+ await expect(table.locator('tbody tr[data-live-ticket]')).toHaveCount(8);await expect(table.locator('tbody tr.dv-live-coverage-row')).toHaveCount(0);await expect(table.locator('th')).toHaveText(['Key','Title','State','Owner','Depends on','PRs']);
+ await expect(table.locator('tr[data-live-ticket="UX-90"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(table.locator('tr[data-live-ticket="HW-124"] td').nth(3)).toHaveText('Alex');
  await table.getByRole('button',{name:'Title'}).click();
  await expect(table.locator('th').nth(1)).toHaveAttribute('aria-sort','ascending');
- expect(await table.locator('tbody tr').evaluateAll(rows=>rows.findIndex(row=>row.dataset.liveCoverageFor==='UX-90')===rows.findIndex(row=>row.dataset.liveTicket==='UX-90')+1)).toBe(true);
- await expect(table.locator('tr[data-live-coverage-for="HW-124"],.dv-live-chip')).toHaveCount(0);await expect(panel.locator('.dv-live-epic-counts')).toHaveText(/^Ready to demo · /);await expect(panel.locator('.dv-live-epic-progress')).toHaveText('8 of 8 stories done · 7 of 8 on diagram');
+ // #1497: the chip moves with its own row; every body row is a ticket row.
+ await expect(table.locator('tr[data-live-ticket="UX-90"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(table.locator('tbody tr')).toHaveCount(8);
+ await expect(table.locator('tr[data-live-ticket="HW-124"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);await expect(panel.locator('.dv-live-epic-counts')).toHaveText(/^Ready to demo · /);await expect(panel.locator('.dv-live-epic-progress')).toHaveText('8 of 8 stories done · 7 of 8 on diagram');
  // #864: the Epic status body takes its content height in Standard layouts, so a narrow page clips no Ticket rows behind an inner scroll.
  await page.setViewportSize({width:390,height:844});await expect(table).toBeVisible();await expect.poll(()=>panel.locator('.pbody').evaluate(el=>el.scrollHeight<=el.clientHeight+1),{message:'Epic status body shows every row without an inner scroll'}).toBe(true);
 });
@@ -943,7 +944,7 @@ test('E6 detail carrier has no panel link while authored detail navigation still
  await expect(root.locator('#section-delivery [data-dv-node="hardware"] .card.dv-live-target')).toBeVisible();
  for(let visit=0;visit<2;visit++){
   await expect(panel).toBeVisible();
-  await expect(panel.locator('tr[data-live-coverage-for="HW-123"],.dv-live-chip')).toHaveCount(0);await root.locator('#section-delivery [data-dv-detail="hardware"]').click();
+  await expect(panel.locator('tr[data-live-ticket="HW-123"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);await root.locator('#section-delivery [data-dv-detail="hardware"]').click();
   const child=root.locator('[data-dv-detail-preview] [data-dv-node="child"] .card');
   await expect(child).toBeVisible();await expect(panel).toBeHidden();
   // The rendered back button includes the arrow in its accessible name.
@@ -957,7 +958,7 @@ test('L4 unlinked detail carriers have no panel links',async({page,server})=>{
  const spec=fixture();delete spec.page.sections[0].diagram.nodes.hardware.detail;
  const child=spec.page.sections[1].diagram;child.nodes.end={title:'End'};child.rows=[['child','end']];child.edges=[{from:'child',to:'end',label:'Unlinked call',tickets:['BE-68']}];
  const root=await open(page,server,spec),panel=root.locator('.pt-live-status');
- for(const key of ['HW-123','BE-68'])await expect(panel.locator('tr[data-live-coverage-for="'+key+'"]')).toHaveCount(0);await expect(panel.locator('.dv-live-chip')).toHaveCount(0);
+ for(const key of ['HW-123','BE-68'])await expect(panel.locator('tr[data-live-ticket="'+key+'"] .dv-live-coverage-tag')).toHaveCount(0);await expect(panel.locator('.dv-live-chip')).toHaveCount(0);
  await expect(root.locator('.dv-live-carrier-preview')).toHaveCount(0);await expect(root.locator('#section-detail')).toBeHidden();expect(await page.locator('#flowspec').evaluate(el=>JSON.parse(el.textContent))).toEqual(spec);
 });
 
@@ -972,8 +973,8 @@ test('L3 L4 L5 L10 live-status panel is beside the diagram without a click and k
  await body.locator('.dv-live-toggle').click();await expect(root.locator('.dv-live-comm-failure')).toHaveCount(0);await expect(root.locator('.dv-jira-cue').first()).toBeVisible();await body.locator('.dv-live-toggle').click();await expect(root.locator('.dv-live-target').first()).toBeVisible();
  await body.getByRole('button',{name:'Next day',exact:true}).click();await expect(head.locator('.dv-live-note')).toContainText('Day 2');
  for(let day=3;day<=12;day++)await body.getByRole('button',{name:'Next day',exact:true}).click();
- await expect(body.locator('tr[data-live-coverage-for="UX-90"]')).toContainText('NOT ON DIAGRAM');await expect(body.locator('.dv-live-epic-progress')).toContainText('7 of 8 on diagram');
- await expect(body.locator('tr[data-live-coverage-for="HW-124"],.dv-live-chip')).toHaveCount(0);
+ await expect(body.locator('tr[data-live-ticket="UX-90"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(body.locator('.dv-live-epic-progress')).toContainText('7 of 8 on diagram');
+ await expect(body.locator('tr[data-live-ticket="HW-124"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);
  await page.emulateMedia({media:'print'});await expect(body).not.toBeEmpty();await expect(body.getByRole('table',{name:'Tickets',exact:true})).toBeVisible();await expect(body.getByRole('table',{name:'Proof',exact:true})).toBeVisible();
 });
 
@@ -992,7 +993,7 @@ test('L4 loaded external carriers have no panel links without another load',asyn
   },detailOnly);
   const root=page.locator('#host');await root.locator('[data-dv-detail="parent"]').click();await expect(root.locator('[data-dv-detail-preview]')).toBeVisible();
   const panel=root.locator('[data-dv-detail-preview] .pt-live-status');
-  for(const key of ['CH-1','CH-2'])await expect(panel.locator('tr[data-live-coverage-for="'+key+'"]')).toHaveCount(0);await expect(panel.locator('.dv-live-chip')).toHaveCount(0);
+  for(const key of ['CH-1','CH-2'])await expect(panel.locator('tr[data-live-ticket="'+key+'"] .dv-live-coverage-tag')).toHaveCount(0);await expect(panel.locator('.dv-live-chip')).toHaveCount(0);
   expect(await page.evaluate(()=>window.__coverageLoads)).toBe(1);await expect(root.locator('.dv-live-carrier-preview')).toHaveCount(0);
   expect(await page.evaluate(()=>JSON.stringify(window.__coverageRaw))).toBe(await page.evaluate(()=>window.__coverageSource));await page.evaluate(()=>window.viewer.destroy());await expect(root).toBeEmpty();
  }
@@ -1068,7 +1069,7 @@ test('R2 keyboard reaches ticketed carriers without panel diagram links',async({
  await page.keyboard.press('Escape');await expect(pop).toBeHidden();await expect(card).toBeFocused();
  await label.focus();await page.keyboard.press(' ');await expect(pop).toHaveAttribute('aria-label','Live tickets for ring');await page.keyboard.press('Escape');await expect(label).toBeFocused();
  await expect(node('mcu').locator('.card')).toHaveAttribute('aria-label',/waiting on HW-124/);
- const panel=root.locator('.pt-live-status');await expect(panel.locator('tr[data-live-coverage-for="HW-124"],.dv-live-chip')).toHaveCount(0);
+ const panel=root.locator('.pt-live-status');await expect(panel.locator('tr[data-live-ticket="HW-124"] .dv-live-coverage-tag,.dv-live-chip')).toHaveCount(0);
 });
 test('R3 Workbench demo paint has no badges and a card click selects without the ticket popover',async({page,server})=>{
  await page.setViewportSize({width:1440,height:1000});await page.goto(server.origin+'/workbench.html');await paste(page,JSON.stringify(raw));await prepareEditorSurface(page);
@@ -1346,7 +1347,7 @@ test('I1 desktop initiative parent auto-detection renders story totals epic cont
  const spec={page:{title:'Connected resident experience',tracking:{jira:{site:'https://acme.atlassian.net',epic:['INIT-100','EP-101']}},sections:[{id:'delivery',heading:'Implementation progress',diagram:{nodes:{resident:{title:'Resident notification',tickets:['ST-1']},service:{title:'Notification service',tickets:['ST-2']}},rows:[['service','resident']],edges:[{from:'service',to:'resident',label:'Notify'}],steps:[{edge:'service->resident',text:'The device event reaches the resident'}],sectionLayout:{columns:24,default:[{x:0,y:0,w:10,h:18},{controls:'steps',x:0,y:18,w:10,h:5},{panel:'status',x:10,y:0,w:14,h:22}]},panels:[{id:'status',type:'live-status',title:'Delivery status'}]}}]}};
  const file=path.join(server.root,'initiative.spec.json'),out=path.join(server.root,'initiative.html');await writeFile(file,JSON.stringify(spec));execFileSync('python3',[path.join(repo,'tools/inject.py'),file,path.join(repo,'template/flowview.html'),out]);await page.goto(server.origin+'/initiative.html');
  const panel=page.locator('#docview .pt-live-status');await expect(panel.locator('.dv-live-scope')).toHaveText('Initiative · 2 epics');await expect(panel.locator('.dv-live-epic-key')).toHaveText('INIT-100');await expect(panel.locator('.dv-live-epic-title')).toHaveText('Connected resident experience');await expect(panel.locator('.dv-live-epic-progress')).toHaveText('1 of 3 stories done · 2 of 3 on diagram');
- await expect(panel.locator('tr[data-live-ticket]')).toHaveCount(3);await expect(panel.locator('tr[data-live-ticket="ST-3"] .dv-live-ticket-epic')).toHaveText('epic EP-102');await expect(panel.locator('tr[data-live-ticket="ST-1"] .dv-live-ticket-epic')).toHaveText('epic EP-101');await expect(panel.locator('tr[data-live-coverage-for="ST-3"]')).toContainText('NOT ON DIAGRAM');await expect(panel.locator('tr[data-live-coverage-for="ST-1"]')).toHaveCount(0);
+ await expect(panel.locator('tr[data-live-ticket]')).toHaveCount(3);await expect(panel.locator('tr[data-live-ticket="ST-3"] .dv-live-ticket-epic')).toHaveText('epic EP-102');await expect(panel.locator('tr[data-live-ticket="ST-1"] .dv-live-ticket-epic')).toHaveText('epic EP-101');await expect(panel.locator('tr[data-live-ticket="ST-3"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('NOT ON DIAGRAM');await expect(panel.locator('tr[data-live-ticket="ST-1"] .dv-live-coverage-tag')).toHaveCount(0);
  await expect(panel.locator('tr[data-live-ticket="ST-2"] .dv-live-dep')).toHaveAttribute('data-tone','red');await expect(panel.locator('.dv-live-blocker')).toContainText('ST-3');expect(await page.evaluate(()=>window.__initiativeWatches.filter(w=>w.input.jql==='parent = EP-101').length)).toBe(1);
  await panel.screenshot({path:testInfo.outputPath('initiative-board.png')});
 });
@@ -1364,7 +1365,7 @@ test('X desktop exclusions and displayed dependencies use one deduplicated story
  const panel=page.locator('#docview .pt-live-status');await expect(panel.locator('.dv-live-epic-progress')).toHaveText('4 of 8 stories done · 4 of 8 on diagram');
  await expect(panel.locator('[data-live-count="done"]')).toHaveText('done 4');await expect(panel.locator('[data-live-count="blocked"]')).toHaveText('blocked 1');await expect(panel.locator('.dv-live-epic-counts')).toHaveText('1 blocked · 1 waiting · 5 outside scope');
  const table=panel.getByRole('table',{name:'Tickets',exact:true});await expect(table.locator('tr[data-live-ticket]')).toHaveCount(8);await expect(table.locator('tr[data-live-ticket="ST-2"],tr[data-live-ticket="ST-4"],tr[data-live-ticket="UNRELATED-1"]')).toHaveCount(0);
- await expect(table.locator('tr[data-live-ticket="UNKNOWN-2"]')).toContainText('No status');await expect(table.locator('tr[data-live-coverage-for="DEP-2"]')).toContainText('DEPENDENCY ONLY');
+ await expect(table.locator('tr[data-live-ticket="UNKNOWN-2"]')).toContainText('No status');await expect(table.locator('tr[data-live-ticket="DEP-2"] td.dv-live-ticket-key .dv-live-coverage-tag')).toHaveText('DEPENDENCY ONLY');
  const exclusions=panel.getByRole('list',{name:'Excluded stories',exact:true});await expect(exclusions.locator('li')).toHaveCount(4);await expect(exclusions.getByRole('link',{name:'ST-2',exact:true})).toHaveAttribute('href','https://acme.atlassian.net/browse/ST-2');
  await expect(exclusions.locator('[data-live-excluded="ST-2"]')).toContainText('Separate project');await expect(exclusions.locator('[data-live-excluded="ST-3"]')).toContainText('Included by manual attachment');await expect(exclusions.locator('[data-live-excluded="DEP-2"]')).toContainText('Included as dependency');
  await expect(exclusions.locator('button,input')).toHaveCount(0);await page.setViewportSize({width:1600,height:1800});expect((await panel.boundingBox()).width).toBeGreaterThan(700);await panel.screenshot({path:testInfo.outputPath('status-exclusions.png')});

@@ -5,11 +5,17 @@
    Relative URLs serve the version this view loaded, also after its own Saves; the version store
    keeps what this view saved. Names come from user.profiles(ids) at render (ids only are stored;
    "Someone" when a name does not resolve). Each browser remembers the newest version it has
-   looked at (localStorage, best effort) and later offers "N changes since you last looked". */
-function createArtifactVersionStore(win){
+   looked at (localStorage, best effort) and later offers "N changes since you last looked".
+
+   #1495: the hosted Workbench's library diagrams use the same History, read only, for the
+   versions tools/canon/history.mjs generates from merged PRs on main. base (optional) is the URL
+   of that diagram's history.json: the store reads history.json and versions/<n>.spec.json beside
+   it instead of beside the page. */
+function createArtifactVersionStore(win,base){
   var loading=null,history=null,copies=new Map();
   function fetchText(path){
-    return win.fetch(path,{cache:'no-store'}).then(function(response){
+    var url=base?new URL(path,base).href:path;
+    return win.fetch(url,{cache:'no-store'}).then(function(response){
       if(response.status===404)return null;
       if(!response.ok)throw Error(path+' could not be read (HTTP '+response.status+')');
       return response.text();
@@ -50,12 +56,13 @@ function createArtifactVersionStore(win){
   };
 }
 
-/* opts: {document, window, store, skin() (the current preview skin)}. History's button and
-   its "since you last looked" offer form one group; mount(host) places it in the read-only view
-   or the editor toolbar (#1456). */
+/* opts: {document, window, store, skin() (the current preview skin), seenKey (optional)}.
+   History's button and its "since you last looked" offer form one group; mount(host) places it
+   in the read-only view or the editor toolbar (#1456). seenKey names where this browser remembers
+   the newest version it has looked at (default: one per artifact page). */
 function initWorkbenchArtifactHistory(opts){
-  var doc=opts.document,win=opts.window,store=opts.store,user=null,view=null,listRun=0,compareRun=0,versions=[];
-  var seenKey='flowview-artifact-seen:'+String(win.location && win.location.pathname || '');
+  var doc=opts.document,win=opts.window,store=opts.store,user=null,view=null,listRun=0,compareRun=0,versions=[],destroyed=false;
+  var seenKey=typeof opts.seenKey==='string'?opts.seenKey:'flowview-artifact-seen:'+String(win.location && win.location.pathname || '');
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   function remembered(){try{var raw=win.localStorage.getItem(seenKey);return raw==null?null:Number(raw);}catch(ex){return null;}}
   function write(n){try{win.localStorage.setItem(seenKey,String(n));}catch(ex){}}
@@ -103,8 +110,12 @@ function initWorkbenchArtifactHistory(opts){
     });
   }
   function savers(rows){return rows.map(function(entry){return entry.by;}).filter(function(id,i,all){return typeof id==='string' && id && all.indexOf(id)===i;});}
-  // Who saved a version: a name, "Someone" when it does not resolve, or an outside publish.
-  function who(entry,profiles){return entry.by?(profiles[entry.by] && profiles[entry.by].name || 'Someone'):ARTIFACT_OUTSIDE_NOTE;}
+  /* Who saved a version: a name, "Someone" when it does not resolve, the merge commit's author
+     name for a version from a merged PR (#1495), or an outside publish. */
+  function who(entry,profiles){
+    if(entry.by)return profiles[entry.by] && profiles[entry.by].name || 'Someone';
+    return typeof entry.author==='string' && entry.author?entry.author:ARTIFACT_OUTSIDE_NOTE;
+  }
   function counts(changes){
     if(!changes || typeof changes!=='object')return '';
     return [['added','added'],['removed','removed'],['modified','changed']].filter(function(pair){return changes[pair[0]]>0;})
@@ -215,6 +226,7 @@ function initWorkbenchArtifactHistory(opts){
   }
   // On load: a first visit remembers the newest version (never backwards); later visits offer the newer ones.
   store.load().then(function(){
+    if(destroyed)return;
     var since=artifactSinceLastLooked(stored(),remembered());
     if(since.remember)remember(since.remember);else if(since.banner)offerSince(since.banner);
   },function(){});
@@ -223,6 +235,13 @@ function initWorkbenchArtifactHistory(opts){
        the "since you last looked" offer; without it the offer opens below the button (#1458:
        in the read-only view it must never cover the not-latest banner). */
     mount:function(host,notices){host.insertBefore(group,host.firstChild);(notices || group).appendChild(pop);},
+    /* #1495 The library reader opens another diagram: remove this History, its panel and any
+       compare view. */
+    destroy:function(){
+      destroyed=true;listRun++;compareRun++;
+      if(view){view.destroy();view=null;}
+      group.remove();pop.remove();panel.remove();
+    },
     /* #1458 read-only view: the stored versions (oldest first) with saver names, a version's copy,
        how to describe it, and the callback History rows use to view a version (null: none). */
     versions:function(){

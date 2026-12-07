@@ -6,6 +6,8 @@ WORKDIR /build
 COPY tools/canon/ tools/canon/
 COPY canon.json canon.json
 COPY diagrams/ diagrams/
+# library-history/ (#1495), when generated before the build, gets its diagrams.json pointers.
+COPY workbench/ workbench/
 RUN node tools/canon/library.mjs --out /build/workbench/diagrams.json
 
 FROM nginx:1.31.7-alpine

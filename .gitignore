@@ -39,6 +39,10 @@ node_modules/
 # Generated static library screenshots.
 /workbench/library-thumbnails/
 
+# #1495 Version history generated from merged PRs (tools/canon/history.mjs), never committed.
+/workbench/library-history/
+/workbench/artifact-history/
+
 # Cloudflare static deploy (deploy/cloudflare/deploy.sh): only the three files
 # below are tracked. Local settings, generated config, upload output and
 # Wrangler state stay out of git. tests/cloudflare-deploy.test.js enforces it.

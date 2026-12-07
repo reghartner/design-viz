@@ -14,6 +14,16 @@ export async function loadCanonDiagrams(file='canon.json',{authorize=()=>true,..
   return prepareCanonSnapshot(library.specs,{...options,authorize:spec=>specs.some(s=>s.page.canon.id===spec.page.canon.id)});
 }
 
+/* #1495 tools/canon/history.mjs writes library-history/<id>/history.json beside the output from
+   the merged PRs on main. The entry points at it only when it exists, so a build without the
+   generator offers no History. */
+const HISTORY_ID=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+async function libraryHistory(id,output){
+  if(!HISTORY_ID.test(id))return undefined;
+  const relative='library-history/'+id+'/history.json';
+  try{return (await stat(path.join(path.dirname(path.resolve(output)),...relative.split('/')))).isFile()?relative:undefined;}
+  catch(error){if(error.code==='ENOENT' || error.code==='ENOTDIR')return undefined;throw error;}
+}
 async function libraryFromEntries(entries,output){
   const ids=new Map();
   for(const entry of entries){
@@ -41,9 +51,10 @@ async function libraryFromEntries(entries,output){
     if(Buffer.byteLength(JSON.stringify(rendered))>30*1024*1024)throw new Error(label+': resolved diagram exceeds 30 MB.');
     // Optional author-owned discovery metadata; validated above with the spec.
     const {description,tags}=entry.spec.page;
+    const history=await libraryHistory(entry.id,output);
     return {id:entry.id,title:entry.title || entry.spec.page.title || entry.id,
       ...(entry.folder?{folder:entry.folder}:{}),...(description!=null?{description}:{}),...(tags!=null?{tags}:{}),
-      contentText:C.contentSearchText(rendered),canon:entry.spec.page.canon,counts,services,boundServices:C.serviceSummaries(rendered),exports:Array.from(exports).sort(),specUrl,revision:digest(entry.spec)};
+      contentText:C.contentSearchText(rendered),canon:entry.spec.page.canon,counts,services,boundServices:C.serviceSummaries(rendered),exports:Array.from(exports).sort(),specUrl,revision:digest(entry.spec),...(history?{history}:{})};
   }))};
 }
 export async function buildLibrary(registryPath,output='workbench/diagrams.json'){return libraryFromEntries((await registry(registryPath)).entries,await physicalPath(output));}

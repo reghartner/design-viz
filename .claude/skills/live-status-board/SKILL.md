@@ -71,8 +71,9 @@ artifact and republishes it after every later accepted change; without it, it
 delivers the spec (and built HTML only when standalone output was explicitly
 requested). Stories the agent cannot place stay
 off the diagram on purpose: the panel's Tickets table lists included children of the
-linked epic and tags the unplaced ones NOT ON DIAGRAM, so the author can decide
-later. Mention them in the hand-over message as well.
+linked epic and tags the unplaced ones NOT ON DIAGRAM (a small chip under the
+key; the table's **Not on diagram first** toggle lists them at the top), so the
+author can decide later. Mention them in the hand-over message as well.
 
 Where the author sees real colors: only in the published artifact. The
 Workbench never calls Jira; its **Demo live status** shows sample colors so
@@ -342,6 +343,18 @@ same steps are in the page's embedded agent guide, so an editor's agent that
 has only the artifact URL can run this loop too. Do this after every accepted
 spec change the author has authorized publishing for; the author is working in
 the Workbench and sees no live state there.
+
+Version history of a repo-built Workbench artifact (#1495): when the board is
+published as a Workbench artifact (`workbench/artifact.html` with
+`flowspec.json`, `history.json` and `versions/`) and its spec lives in a git
+repository, never replace its `history.json`: it holds the versions saved
+inside the artifact. Build with `--artifact --artifact-spec <spec.json>`, read
+the live `history.json` with the Artifact tool's read action (`path:
+"history.json"`; none on a first publish), then run
+`node tools/canon/history.mjs merge --git workbench/artifact-history --live <that file> --out <empty folder>`
+and publish what its `publish.json` lists (`delete` paths as `null`) with the
+page and `flowspec.json`. Steps and rules:
+[repo-built artifact history](../../../docs/build-entrypoints.md).
 
 ## 4b. Board edits: fold them in, ask only on a conflict, log your change
 

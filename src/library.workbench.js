@@ -11,6 +11,14 @@ function canonLibrarySpec(raw,entry){
   if(errors.length)throw new Error('Invalid diagram '+entry.id+': '+errors.join('; '));
   return spec;
 }
+/* #1495 A library entry's history (tools/canon/history.mjs writes library-history/<id>/ beside
+   diagrams.json; tools/canon/library.mjs points at its history.json). null when the entry has
+   none or the value is not a same-origin relative history.json. */
+function canonLibraryHistoryURL(value,base){
+  if(typeof value!=='string')return null;
+  try{var url=canonLibrarySpecURL(value,base);}catch(ex){return null;}
+  return /\/history\.json$/.test(new URL(url).pathname)?url:null;
+}
 function canonLibrarySpecURL(value,base){
   if(typeof value!=='string' || !value || /^[a-z][a-z0-9+.-]*:|^[\/]|[\\?#\x00-\x20]/i.test(value))throw new Error('Diagram spec URL must be a relative JSON file.');
   var url=new URL(value,base);
@@ -92,7 +100,7 @@ function parseCanonLibrary(raw){
     if(raw.version===3 && !/^[a-f0-9]{64}$/.test(entry.revision || ''))throw new Error('Invalid source revision: '+entry.id);
     var services=Array.isArray(entry.services)?entry.services.filter(function(name){return typeof name==='string';}):[];
     var exports=Array.isArray(entry.exports)?entry.exports.filter(function(name){return typeof name==='string';}):undefined;
-    return {id:entry.id,namespace:libraryNamespace(entry.folder),title:title,preview:libraryPreviewData(entry.preview,entry.revision),description:libraryDescription(entry.description),contentText:libraryDescription(entry.contentText),tags:libraryTags(entry.tags),canon:entry.canon,counts:entry.counts,services:services,boundServices:Array.isArray(entry.boundServices)?libraryBoundServices(entry.boundServices):undefined,exports:exports,specUrl:entry.specUrl,version:raw.version,revision:entry.revision};
+    return {id:entry.id,namespace:libraryNamespace(entry.folder),title:title,preview:libraryPreviewData(entry.preview,entry.revision),description:libraryDescription(entry.description),contentText:libraryDescription(entry.contentText),tags:libraryTags(entry.tags),canon:entry.canon,counts:entry.counts,services:services,boundServices:Array.isArray(entry.boundServices)?libraryBoundServices(entry.boundServices):undefined,exports:exports,specUrl:entry.specUrl,history:typeof entry.history==='string'?entry.history:undefined,version:raw.version,revision:entry.revision};
   });
 }
 
@@ -331,6 +339,18 @@ function initWorkbenchLibrary(opts){
   var folders=document.getElementById('welcome-library-folders'),folderPath=document.getElementById('welcome-library-folder-path'),folderTree=document.getElementById('welcome-library-folder-tree');
   var folderShell=document.getElementById('welcome-library-shell'),folderToggle=document.getElementById('welcome-library-folders-toggle'),folderToolbar=document.getElementById('welcome-library-folder-toolbar');
   var pending=null,entries=[],origin='',published=false,ctl=null,tour=null,shortcuts=null,exploreCanvas=null,deepLinks=null,positionChange=null,active=null,sequence=0,current=null,openedBuild=false,backendContext=null;
+  var historyView=null,historySlot=null;
+  // #1495 History of a library diagram: read only (no Save on this host).
+  function retireHistory(){if(historyView)historyView.destroy();historyView=null;if(historySlot)historySlot.remove();historySlot=null;}
+  function mountHistory(entry,page){
+    var url=published && typeof initWorkbenchArtifactHistory==='function'?canonLibraryHistoryURL(entry.history,new URL('diagrams.json',location.href).href):null;
+    if(!url)return;
+    historySlot=document.createElement('span');historySlot.className='canon-reader-history';
+    toolbar.insertBefore(historySlot,copy.parentNode===toolbar?copy:null);
+    historyView=initWorkbenchArtifactHistory({document:document,window:window,store:createArtifactVersionStore(window,url),
+      skin:function(){return selectedSkin(page);},seenKey:'flowview-library-seen:'+url});
+    historyView.mount(historySlot);
+  }
   function retireHeader(){
     if(title.parentElement!==intro){intro.prepend(toolbar);toolbar.after(title);}
     headerTitle.hidden=true;title.removeAttribute('title');
@@ -343,6 +363,7 @@ function initWorkbenchLibrary(opts){
     if(positionChange && ctl && ctl.onChange===positionChange.wrapped)ctl.onChange=positionChange.prior;
     positionChange=null;
     if(exploreCanvas)exploreCanvas.destroy();exploreCanvas=null;
+    retireHistory();
     if(shortcuts)shortcuts.destroy();shortcuts=null;
     if(tour)tour.destroy();tour=null;
     if(deepLinks)deepLinks.destroy();deepLinks=null;
@@ -722,7 +743,8 @@ function initWorkbenchLibrary(opts){
       var header=document.querySelector('.workbench-header');
       function headerSize(){var height=header?Math.ceil(header.getBoundingClientRect().height):0;reader.style.setProperty('--flowview-navigation-top',height+'px');var nav=reader.querySelector('.explore-navigation');if(nav)reader.style.setProperty('--flowview-navigation-bottom',Math.ceil(height+nav.getBoundingClientRect().height+8)+'px');}
       headerSize();if(header){headerObserver=new ResizeObserver(headerSize);headerObserver.observe(header);}
-      exploreCanvas=initViewerExploreCanvas(ctl,reader,{action:[edit,copy],singleShareAction:true,allowEmbedShare:true});
+      mountHistory(current,page);
+      exploreCanvas=initViewerExploreCanvas(ctl,reader,{action:historySlot?[historySlot,edit,copy]:[edit,copy],singleShareAction:true,allowEmbedShare:true});
       tour=wireTour(ctl,reader,window,tourUsableConfig(page.tour)?page.tour:TOUR_DEFAULT_CONFIG);
       shortcuts=wireReaderShortcuts(ctl,reader,window);
       if(opts.savePosition){

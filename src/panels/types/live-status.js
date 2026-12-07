@@ -33,8 +33,8 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
   function sampleHTML(sample){
     return '<div class="dv-live-head"><span class="dv-live-note">Day 12 — delivery complete</span></div>'+
       '<div class="dv-live-panel-body"><div class="dv-live-epic"><div class="dv-live-completion">11/11 carriers done</div><div class="dv-live-epic-main"><span class="dv-live-epic-key">DOOR-100</span> <span class="dv-live-epic-title">Connected doorbell delivery</span> <span class="dv-live-state-pill dv-live-epic-state">done</span><div class="dv-live-epic-progress">8 of 8 stories done · 7 of 8 epic stories on diagram</div><div class="dv-live-epic-counts">Ready to demo</div></div></div>'+
-      '<h3>Tickets</h3><div class="dv-live-tickets-scroll"><table class="dv-live-tickets"><thead><tr><th>Key</th><th>Title</th><th>State</th><th>Owner</th><th>Depends on</th><th>PRs</th></tr></thead><tbody>'+
-      sample.map(function(row){return '<tr class="dv-live-ticket-row'+(row.key==='UX-90'?' dv-live-ticket-with-tag':'')+'"><td class="dv-live-ticket-key">'+esc(row.key)+'</td><td class="dv-live-ticket-title">'+esc(row.title)+'</td><td>done</td><td class="dv-live-ticket-owner">'+esc(row.owner)+'</td><td class="dv-live-ticket-depends">'+(row.key==='FW-46'?'<span class="dv-live-dep dv-live-dep-done" data-tone="done"><span class="dv-live-dep-icon" data-icon="check"></span><span class="dv-live-dep-key">HW-124</span> <span class="dv-live-state-pill">done</span></span>':'')+'</td><td class="dv-live-ticket-prs">1 merged</td></tr>'+(row.key==='UX-90'?'<tr class="dv-live-coverage-row"><td colspan="6"><div class="dv-live-coverage"><span class="dv-live-coverage-tag">NOT ON DIAGRAM</span></div></td></tr>':'');}).join('')+'</tbody></table></div><h3>Blockers and dependency chains</h3><p>None</p><h3>Activity</h3></div>';
+      '<h3>Tickets</h3><div class="dv-live-tickets-tools"><button type="button" class="tbtn dv-live-not-on-diagram-first" aria-pressed="false">Not on diagram first (1)</button></div><div class="dv-live-tickets-scroll"><table class="dv-live-tickets"><thead><tr><th>Key</th><th>Title</th><th>State</th><th>Owner</th><th>Depends on</th><th>PRs</th></tr></thead><tbody>'+
+      sample.map(function(row){return '<tr class="dv-live-ticket-row"><td class="dv-live-ticket-key">'+esc(row.key)+(row.key==='UX-90'?'<div class="dv-live-coverage"><span class="dv-live-coverage-tag">NOT ON DIAGRAM</span></div>':'')+'</td><td class="dv-live-ticket-title">'+esc(row.title)+'</td><td>done</td><td class="dv-live-ticket-owner">'+esc(row.owner)+'</td><td class="dv-live-ticket-depends">'+(row.key==='FW-46'?'<span class="dv-live-dep dv-live-dep-done" data-tone="done"><span class="dv-live-dep-icon" data-icon="check"></span><span class="dv-live-dep-key">HW-124</span> <span class="dv-live-state-pill">done</span></span>':'')+'</td><td class="dv-live-ticket-prs">1 merged</td></tr>';}).join('')+'</tbody></table></div><h3>Blockers and dependency chains</h3><p>None</p><h3>Activity</h3></div>';
   }
   /* #1371: `role` 'controls' mounts the Status controls panel: the shared header's view controls (mode, Env, Metrics,
      Refresh now, Live | Over time and the day row) and the connection lines. The Status panel (role 'status') leaves
@@ -224,6 +224,8 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
       host._liveTicketSort={field:field,direction:current && current.field===field && current.direction==='ascending'?'descending':'ascending'};
       if(api)paint(api.snapshot());
     };
+    // #1497: "Not on diagram first" is reader state beside the column sort; nothing is written to the spec.
+    host._liveFirstHandler=function(){host._liveNotOnDiagramFirst=!host._liveNotOnDiagramFirst;if(api)paint(api.snapshot());};
     // #1099: find a trace from a Loki log line. A chosen line loads through the
     // form above it (connection, environment, lookback) and focuses its span.
     // #1349: one Log search dropdown lists the authored searches in order, then Type a LogQL query; only the
@@ -954,6 +956,11 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
         el(body,'h3','tickets-heading','','Tickets');
         // #1241: the desktop Workbench says how a row attaches its ticket, and the keyboard way.
         if(value.ticketDrag)el(body,'p','tickets-drag-hint','dv-live-tickets-hint','Drag a row onto a node or connection to attach its ticket; Undo removes it. Keyboard: select the node or connection, then Inspect → Tracking → Add ticket.');
+        // #1497: the NOT ON DIAGRAM tickets can go first, so the work still to place on the diagram is easy to find.
+        var notOnDiagram=function(item){return item.tag==='NOT ON DIAGRAM';},offDiagram=value.tickets.filter(notOnDiagram).length,firstOn=!!host._liveNotOnDiagramFirst && offDiagram>0;
+        if(offDiagram){var ticketTools=el(body,'div','tickets-tools','dv-live-tickets-tools'),first=el(ticketTools,'button','not-on-diagram-first','tbtn dv-live-not-on-diagram-first','Not on diagram first ('+offDiagram+')');
+          first.type='button';first.setAttribute('aria-pressed',firstOn?'true':'false');
+          if(!first._liveFirstClick){first._liveFirstClick=function(){if(host._liveFirstHandler)host._liveFirstHandler();};first.addEventListener('click',first._liveFirstClick);}}
         var scroll=el(body,'div','scroll','dv-live-tickets-scroll'),table=el(scroll,'table','table','dv-live-tickets');table.setAttribute('aria-label','Tickets');
         var tr=el(el(table,'thead','thead',''),'tr','tr',''),sort=host._liveTicketSort;
         ['Key','Title','State','Owner','Depends on','PRs'].forEach(function(label){
@@ -967,23 +974,25 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
             var cue=el(control,'span','cue','dv-live-sort-cue',sort && sort.field===field?(sort.direction==='ascending'?'▲':'▼'):'');cue.setAttribute('aria-hidden','true');
           }else th.textContent=label;
         });
-        var tbody=el(table,'tbody','tbody','');sortedTickets(value.tickets,sort).forEach(function(item){
+        var ordered=sortedTickets(value.tickets,sort);if(firstOn)ordered=ordered.filter(notOnDiagram).concat(ordered.filter(function(item){return !notOnDiagram(item);}));
+        var tbody=el(table,'tbody','tbody','');ordered.forEach(function(item){
           var dragging=!!item.key && (editing || !!value.ticketDrag),rowId=item.rowId || item.key;
-          var row=el(tbody,'tr',rowId,'dv-live-ticket-row'+(item.tag?' dv-live-ticket-with-tag':'')+(dragging?' dv-live-draggable':''));if(item.key)row.setAttribute('data-live-ticket',item.key);else{row.removeAttribute('data-live-ticket');row.setAttribute('data-missing-work',item.placeholderId || 'unnamed');}
+          var row=el(tbody,'tr',rowId,'dv-live-ticket-row'+(dragging?' dv-live-draggable':''));if(item.key)row.setAttribute('data-live-ticket',item.key);else{row.removeAttribute('data-live-ticket');row.setAttribute('data-missing-work',item.placeholderId || 'unnamed');}
           // Edit mode and the desktop Workbench (#1241): a row drags its key onto a node or an edge (the board adds it there; drag only, #825).
           if(dragging){row.setAttribute('draggable','true');if(value.ticketDrag)row.setAttribute('title','Drag onto a node or connection to attach '+item.key+'. Undo removes it.');else row.removeAttribute('title');}
           else{row.removeAttribute('draggable');row.removeAttribute('title');}
           if(!row._liveDrag){row._liveDrag=function(ev){if(row.getAttribute('draggable')!=='true' || !ev.dataTransfer)return;var key=row.getAttribute('data-live-ticket');ev.dataTransfer.setData('application/x-flowview-ticket',key);ev.dataTransfer.setData('text/plain',key);ev.dataTransfer.effectAllowed='copy';};row.addEventListener('dragstart',row._liveDrag);}if(item.laneColor)row.style.setProperty('--dv-live-lane-color',item.laneColor);else row.style.removeProperty('--dv-live-lane-color');
-          // The keyed renderer keeps data rows and controls in order, with a companion row only for an informational tag.
-          var keyCell=el(row,'td','key','dv-live-ticket-key');keyCell.setAttribute('tabindex','-1');if(item.key)link(keyCell,'link',item.key,item.url);else el(keyCell,'span','blank','','—');if(item.epicLabel)el(keyCell,'div','epic','dv-live-ticket-epic',item.epicLabel);el(row,'td','title','dv-live-ticket-title',item.title);
+          // The keyed renderer keeps data rows and controls in order. #1497: an informational tag is a small chip in the
+          // Key cell, under the link and the epic line; it never widens the column (see .dv-live-coverage).
+          var keyCell=el(row,'td','key','dv-live-ticket-key');keyCell.setAttribute('tabindex','-1');if(item.key)link(keyCell,'link',item.key,item.url);else el(keyCell,'span','blank','','—');if(item.epicLabel)el(keyCell,'div','epic','dv-live-ticket-epic',item.epicLabel);
+          if(item.tag)el(el(keyCell,'div','coverage','dv-live-coverage'),'span','tag','dv-live-coverage-tag',item.tag);
+          el(row,'td','title','dv-live-ticket-title',item.title);
           el(el(row,'td','state',''),'span','pill','dv-live-state-pill'+(value.enabled && states.indexOf(item.state)>=0?' dv-live-'+item.state:''),item.state);
           var ownerCell=el(row,'td','owner','dv-live-ticket-owner');if(item.ownerUrl)link(ownerCell,'link',item.owner,item.ownerUrl);else el(ownerCell,'span','text','',item.owner);var depends=el(row,'td','depends','dv-live-ticket-depends');(item.dependsOn || []).forEach(function(dep){depButton(depends,dep.key,dep);});
           var prs=el(row,'td','prs','dv-live-ticket-prs'),links=item.prs && item.prs.links || [],covered=links.map(function(pr){return pr.url;});
           links.forEach(function(pr){prLink(prs,pr);});item.urls.forEach(function(url){if(covered.indexOf(url)<0)prLink(prs,url);});
           // Jira's Development count stays informational; it is shown only when it says more than the icons do.
           if(item.prs && item.prs.count>links.length){var summary=el(prs,'span','summary','dv-live-pr-summary',item.prs.count+' '+item.prs.state);summary.setAttribute('title','Jira Development field: '+item.prs.count+' '+item.prs.state+' pull request'+(item.prs.count===1?'':'s')+'. Jira does not expose the link.');}
-          if(item.tag){var coverageRow=el(tbody,'tr',rowId+'/coverage','dv-live-coverage-row');coverageRow.setAttribute('data-live-coverage-for',rowId);if(item.laneColor)coverageRow.style.setProperty('--dv-live-lane-color',item.laneColor);else coverageRow.style.removeProperty('--dv-live-lane-color');
-            var coverageCell=el(coverageRow,'td','cell','dv-live-coverage-cell');coverageCell.setAttribute('colspan','6');var coverage=el(coverageCell,'div','coverage','dv-live-coverage');el(coverage,'span','tag','dv-live-coverage-tag',item.tag);}
         });
         }
         if(proof)proofTable(body,proof);
@@ -1032,7 +1041,7 @@ var liveStatusPanelMount=null,liveStatusPanelVisibility=null;
     if(role==='controls' && typeof ResizeObserver!=='undefined'){watch=new ResizeObserver(controlsChanged);watch.observe(host);}
     function cleanup(){if(!live)return;live=false;stopFocusWatch();pageCap(false);
       var list=role==='controls'?controlPanels:statusPanels,at=list.indexOf(entry);if(at>=0)list.splice(at,1);if(watch)watch.disconnect();
-      var owner=api;host._livePanelApi=null;host._liveSortHandler=null;if(offChange)offChange();if(offDestroy)offDestroy();if(offReady)offReady();
+      var owner=api;host._livePanelApi=null;host._liveSortHandler=null;host._liveFirstHandler=null;if(offChange)offChange();if(offDestroy)offDestroy();if(offReady)offReady();
       if(role==='controls' && owner && !ending)repaintStatus(owner,[entry]);}
     host._panelMotionCleanup=cleanup;
     function connect(controller){if(!live || api)return;api=controller;host._livePanelApi=api;if(offReady)offReady();paint(api.snapshot());offChange=api.onChange(paint);offDestroy=api.onDestroy(function(){var value=api.snapshot();value.metrics=Object.assign({},value.metrics,{proof:null,available:false,enabled:false});value.trace=Object.assign({},value.trace,{entries:[],selected:null,available:false,enabled:false});paint(value);ending=true;cleanup();});
@@ -1230,10 +1239,13 @@ body.sk-aurora:not(.sk-editorial):not(.sk-pastel) .dv-trace-overlay[data-trace-l
 .dv-live-ticket-title,.dv-live-ticket-owner{overflow-wrap:anywhere;}
 .dv-live-ticket-owner .nbacklink{display:inline-block;box-sizing:border-box;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;vertical-align:top;}
 .dv-live-tickets .dv-live-ticket-prs{white-space:normal;}
-.dv-live-tickets .dv-live-ticket-with-tag td{border-bottom:0;padding-bottom:4px;}
-.dv-live-coverage-cell{padding-top:0!important;}
-.dv-live-coverage{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:6px;}
-.dv-live-coverage-tag{display:inline-flex;align-items:center;min-height:22px;padding:1px 8px;border-radius:4px;font:700 10px/1.4 'IBM Plex Mono',monospace;letter-spacing:.06em;white-space:nowrap;background:color-mix(in srgb,var(--dv-live-active) 18%,transparent);color:var(--dink);}
+/* #1497: the chip line adds nothing to the Key column's width (width 0, then the cell's width plus most of its right
+   padding); a chip wider than that wraps at its spaces. */
+.dv-live-coverage{width:0;min-width:calc(100% + 6px);margin:3px -6px 0 0;line-height:0;white-space:normal;}
+.dv-live-coverage-tag{display:inline-block;box-sizing:border-box;max-width:100%;padding:1px 4px;border-radius:3px;font:700 9px/14px 'IBM Plex Mono',monospace;letter-spacing:.03em;white-space:normal;overflow-wrap:anywhere;vertical-align:top;background:color-mix(in srgb,var(--dv-live-active) 18%,transparent);color:var(--dink);}
+.dv-live-tickets-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 6px;}
+:is(.pt-live-status,.pt-status-controls) .dv-live-tickets-tools .tbtn.dv-live-not-on-diagram-first{padding:3px 9px;font-size:11px;}
+:is(.pt-live-status,.pt-status-controls) .dv-live-tickets-tools .tbtn.dv-live-not-on-diagram-first[aria-pressed="true"]{background:var(--dv-live-active);color:#fff;border-color:var(--dv-live-active);}
 .dv-live-pr-summary{color:var(--dfaint);margin-left:4px;}
 .dv-live-ticket-epic{font:10px/1.4 'IBM Plex Mono',monospace;color:var(--dfaint);letter-spacing:.04em;margin-top:2px;}
 .dv-live-ticket-depends:has(.dv-live-dep){min-width:130px;}

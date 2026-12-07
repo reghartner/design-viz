@@ -1213,10 +1213,19 @@ order, with unknown status last in either direction. Equal values use the key as
 a stable tie-break. The selection survives live updates while the panel is mounted
 and does not change ticket data. Columns show Key, Title, State,
 Owner (the assignee name, linked to their Confluence people page when the
-account is known), **Depends on** and PRs. Tickets with an informational
-coverage tag have a companion row under the ticket. The key uses the configured
+account is known), **Depends on** and PRs. The key uses the configured
 Jira site, and a colored stripe marks its team lane when known. A row from another
 epic shows `epic KEY` under its key; there is no Epic column.
+An informational coverage tag (**DEPENDENCY ONLY**, **NOT ON DIAGRAM**, **MISSING WORK**)
+is a small chip (9px text, about 16px high) in the Key cell, under the key and its
+`epic KEY` line; no tag has a row of its own. The chip never widens the Key column:
+a chip longer than the column wraps at its spaces (#1497).
+When some tickets are NOT ON DIAGRAM, a **Not on diagram first (N)** toggle
+(`aria-pressed`) sits above the table. On, those N rows come first in the current
+order (the default or the selected column sort) and the other rows follow in the
+same order; off, the order is the column sort alone. The toggle is hidden when N
+is 0. Like the column sort it is reader state for the mounted panel, in Standard and
+Explore, and is never written into the spec.
 Key, State and PRs stay compact; titles and owners use the remaining width and
 wrap when needed. An empty Depends on column can shrink, while dependency buttons
 keep enough room to read. Linked owner names wrap inside one bordered pill.
@@ -1256,8 +1265,9 @@ No icon shows a time since the pull request was updated. Jira's Development
 summary adds a muted, informational “n open/merged/declined” count only when it
 counts more pull requests than the icons show (its tooltip says Jira does not
 expose the link). The panel does not show diagram-part links beside tickets. Stories without
-carriers say **NOT ON DIAGRAM**. Carrier tickets without membership evidence in
-a configured epic say **NOT IN PARENT EPIC**. Linked upstreams that are neither carriers
+carriers say **NOT ON DIAGRAM**. A carrier ticket without membership evidence in
+a configured epic shows its own `epic KEY` line under the key; only a ticket with no
+epic at all (so no epic line) says **NOT IN PARENT EPIC**. Linked upstreams that are neither carriers
 nor included parent children say **DEPENDENCY ONLY** and still count in story totals. The epic box gives “m of N on diagram”. A child first received after the initial map adds
 “KEY · added to epic · not on diagram” to Activity using the existing time rules.
 The table scrolls for narrow read-only viewing and print retains the panel content.
@@ -1370,8 +1380,9 @@ initiative from a key prefix. Missing root records are shown as missing, not don
 parents configured, `notInEpic` is empty. With initiative metadata, coverage also
 returns `initiatives`, and `epics` contains the distinct discovered/explicit Epic
 keys. `snapshot().epic` adds these same `initiatives` and `epics` arrays; `keys`
-contains the configured roots (initiatives first). Outside carrier rows say
-**NOT IN PARENT INITIATIVE** when an initiative is configured. Extra stories do not affect carrier
+contains the configured roots (initiatives first). Outside carrier rows show their
+`epic KEY` line; one with no epic says **NOT IN PARENT INITIATIVE** when an initiative
+is configured. Extra stories do not affect carrier
 colors, completion, or readiness.
 The map may carry numeric `storedAt` metadata (epoch milliseconds), including
 as a non-enumerable property. A valid cache timestamp supplies the control and

@@ -48,7 +48,18 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
   var workbenchFocus=false;
   var moved=[], windows=[], gesture=null, selectedCanvasWindow=null, z=1, zoom=null, fitFloor=null, lastWidth=0, lastHeight=0, stableCamera=null;
   var fitFrame=0,cameraRevision=0,followMotion=createCameraMotion();
-  function manualCamera(){followMotion.cancel();board.dispatchEvent(new CustomEvent('dv:cameramanual'));}
+  function manualCamera(){cameraHome=false;followMotion.cancel();board.dispatchEvent(new CustomEvent('dv:cameramanual'));}
+  /* #1491 the section's Show card (.section-show-float, sequence-view.js) floats over the stage's
+     top-left. The first view and Fit leave a strip at the top as tall as the card, so the diagram
+     starts below it. cameraHome: the camera is still that first view, which the card can move
+     again when it mounts after enter() (showCardChanged). */
+  var cameraHome=false;
+  function showCardStrip(){
+    var card=stage.querySelector(':scope > .section-show-float');
+    if(!card || card.hidden || !card.getClientRects().length)return 0;
+    return Math.max(0,Math.ceil(card.getBoundingClientRect().bottom-board.getBoundingClientRect().top)+12);
+  }
+  function homeCamera(){board.scrollLeft=marginX;board.scrollTop=marginY-showCardStrip();cameraHome=true;rememberStableCamera();}
   var shell=document.createElement('div');shell.className='section-viewport';
   toolbar.parentNode.insertBefore(shell,toolbar);shell.appendChild(toolbar);shell.appendChild(grid);
   var stage=document.createElement('div');stage.className='explore-stage';stage.hidden=true;shell.appendChild(stage);
@@ -300,6 +311,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     if(active && graphPixels && board.clientWidth===lastWidth && board.clientHeight===lastHeight)stableCamera=camera(lastWidth,lastHeight);
   }
   function positionCamera(c){
+    cameraHome=false;
     var svg=board.querySelector('.boardcanvas>svg'),ratio=svg && svg.viewBox.baseVal.height/svg.viewBox.baseVal.width || 1;
     var x=marginX+c.x*graphPixels-board.clientWidth/2,y=marginY+c.y*graphPixels*ratio-board.clientHeight/2;
     // A keyboard pan may still own a native smooth scroll when Follow resumes.
@@ -322,7 +334,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     return {x:board.scrollLeft,y:board.scrollTop,width:lastWidth,height:lastHeight,graphWidth:graphPixels,graphHeight:graphPixels*ratio,marginX:marginX,marginY:marginY,camera:readerCanvas || workbenchCanvas?camera(lastWidth,lastHeight):undefined};
   }
   function restoreScroll(saved){
-    cancelDeferredFit();
+    cancelDeferredFit();cameraHome=false;
     var svg=board.querySelector('.boardcanvas>svg'),ratio=svg && svg.viewBox.baseVal.height/svg.viewBox.baseVal.width || 1;
     var unchanged=saved.width===board.clientWidth && saved.height===board.clientHeight && saved.graphWidth===graphPixels && saved.graphHeight===graphPixels*ratio && saved.marginX===marginX && saved.marginY===marginY;
     // Avoid a lossy normalized-camera round trip when the viewport and graph
@@ -649,7 +661,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     if(canvasWindow(playerWindow) && previousControls && Math.abs(previousControls.h-r.h)>.01)canvasGeometryChanged=true;
     focus.textContent=memory.focus?'Restore panels':'Hide panels';focus.setAttribute('aria-pressed',String(memory.focus));
     summary.textContent='Panels · '+windows.filter(visible).length;
-    if(boundsChanged){lastWidth=b.w;lastHeight=b.h;sizeGraph(false);if(priorCamera)positionCamera(priorCamera);}
+    if(boundsChanged){lastWidth=b.w;lastHeight=b.h;sizeGraph(false);if(cameraHome)homeCamera();else if(priorCamera)positionCamera(priorCamera);}
     else if(canvasGeometryChanged && graphPixels && !gesture)sizeGraph(true);
   }
   function graphWidth(){var svg=board.querySelector('.boardcanvas>svg');return svg && svg.viewBox && svg.viewBox.baseVal.width || 1180;}
@@ -678,8 +690,8 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     void board.scrollWidth;
     var percent=graphPixels/natural*100;zoomLabel.textContent=(percent<1?Math.round(percent*100)/100:Math.round(percent))+'%';
     box.dispatchEvent(new CustomEvent('reader-zoom-change',{bubbles:true}));
-    if(preserve && prior)positionCamera(prior);
-    else if(preserve){if(memory.layout.camera)positionCamera(memory.layout.camera);else{board.scrollLeft=marginX;board.scrollTop=marginY;}}
+    if(preserve && prior){if(cameraHome)homeCamera();else positionCamera(prior);}
+    else if(preserve){if(memory.layout.camera)positionCamera(memory.layout.camera);else homeCamera();}
   }
   function changeZoom(factor){
     if(!active || retired)return;manualCamera();cancelDeferredFit();clearScrollEdit();var token=beginEdit();if(token===false)return;
@@ -882,11 +894,13 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     if(graphObserver)graphObserver.observe(board.querySelector('.boardcanvas'),{childList:true});
     if(tracksObserver && bar)tracksObserver.observe(bar,{childList:true,subtree:true,characterData:true});
     fitHeight();if(memory.controls===undefined)memory.controls=memory.layout.controls?absolute(memory.layout.controls):null;
-    stableCamera=null;lastWidth=lastHeight=graphPixels=0;paint();sizeGraph(false);settleFonts();
+    stableCamera=null;lastWidth=lastHeight=graphPixels=0;cameraHome=false;paint();sizeGraph(false);settleFonts();
     if(memory.scroll)restoreScroll(memory.scroll);
     else if(memory.layout.camera)positionCamera(memory.layout.camera);
-    else{board.scrollLeft=marginX;board.scrollTop=marginY;}
+    else homeCamera();
     shell.dispatchEvent(new CustomEvent('dv:explorechange'));
+    // The Show card mounts on this event: place the first view below it.
+    if(active && cameraHome)homeCamera();
   }
   function leave(holdNavigation){
     // Composition temporarily reparents the board through hidden grids. Keep
@@ -972,8 +986,10 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     return {x:x,y:y,w:right-x,h:bottom-y};
   }
   function fitCanvas(insets,selection,extraObstacles,follow,automatic){
-      if(!active)return;if(!follow && !automatic)manualCamera();cancelDeferredFit();var revision=cameraRevision;insets=insets || (workbenchCanvas?{left:84,right:24,top:145,bottom:canvasWindow(playerWindow)?24:180}:{left:24,right:24,top:24,bottom:24});
+      if(!active)return;if(!follow && !automatic)manualCamera();cancelDeferredFit();var revision=cameraRevision,reader=!insets && !workbenchCanvas;insets=insets || (workbenchCanvas?{left:84,right:24,top:145,bottom:canvasWindow(playerWindow)?24:180}:{left:24,right:24,top:24,bottom:24});
       insets=Object.assign({},insets);
+      // #1491 the reader's Fit keeps the diagram below the Show card.
+      if(reader)insets.top=Math.max(insets.top,showCardStrip());
       if(onCanvas() && !selection)insets.right=24;
       // Subtract fixed overlays into free rectangles, then choose the rectangle
       // that fits the entire graph/object extent at the largest scale.
@@ -1012,7 +1028,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
       // authored nodes expands its viewBox origin, while canvas overlays keep
       // the ordinary zero-based graph coordinates.
       var fitLeft=marginX+(extent.x-origin.x+extent.w/2)*graphScale()-(insets.left+w/2),fitTop=marginY+(extent.y-origin.y+extent.h/2)*graphScale()-(insets.top+h/2);
-      function placeFit(){if(!active || retired || revision!==cameraRevision)return;board.scrollLeft=fitLeft;board.scrollTop=fitTop;rememberStableCamera();}
+      function placeFit(){if(!active || retired || revision!==cameraRevision)return;cameraHome=false;board.scrollLeft=fitLeft;board.scrollTop=fitTop;rememberStableCamera();}
       placeFit();
       // A zoom-out shrinks the scroll extent through CSS custom properties.
       // Reapply once layout has committed so the browser cannot clamp against
@@ -1033,6 +1049,7 @@ function createSectionViewport(box, toolbar, grid, board, bar, d, boardSize, pro
     isExplore:function(){return active;},
     /* #1477 The Show switch floats on the stage, and Sequence/Steps cover it, in Explore. */
     stage:function(){return stage;},
+    showCardChanged:function(){if(active && !retired && cameraHome)homeCamera();},
     revealProse:function(){
       if(!active)return false;var w=windows.find(function(item){return item.prose;});
       if(!w || !available(w))return false;

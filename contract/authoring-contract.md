@@ -937,6 +937,9 @@ Directed arrows between placed nodes:
 - `label` — optional short text on the edge. Protocol verbs and topics read
   best: `POST /commands`, `PUBLISH cmd/site-4/pump-7`, `verify JWT`. Keep
   under ~28 characters.
+- `id` — only on a later connection with the same `from`/`to` (`[A-Za-z0-9_-]+`,
+  unique on the pair); steps name it `from->to#id`. See
+  [parallel connections](../docs/parallel-connections.md).
 - `curvePoints` — optional ordered array of up to 32 `{t,dx,dy}` through-points
   for a manually shaped smooth arrow. `t` is 0–1; the point is the interpolation
   between source and destination node centers at `t`, plus diagram-unit `dx/dy`
@@ -947,10 +950,7 @@ Directed arrows between placed nodes:
   curve. Explicit entry/exit ports stay attached. Nonempty points override
   `bend` and automatic avoidance for that edge; they do not guarantee
   obstacle clearance. Omitting the field or `[]` restores ordinary routing.
-  In the editor, drag an arrow to add a point; drag its handles to reshape;
-  double-click or Delete a focused handle to remove it. Reset curve also removes
-  the legacy bend value. Each gesture is one Undo action. Requires the
-  `layout.edge-curves` capability.
+  Requires the `layout.edge-curves` capability.
 - `curveControls` — optional native cubic route, used by workbench **Auto arrange**.
   It is an ordered array of 2..95 endpoint-relative `{t,dx,dy}` points, with
   length `3n-1`: control, control, join, control, control, join, …, control,

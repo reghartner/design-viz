@@ -124,7 +124,7 @@ function diagramContentBounds(d){
     var n=(edge.path.match(/-?\d*\.?\d+(?:e[+-]?\d+)?/gi)||[]).map(Number),xs=n.filter(function(_,j){return j%2===0;}),ys=n.filter(function(_,j){return j%2===1;});
     if(!xs.length)return;
     var x=Math.min.apply(null,xs),y=Math.min.apply(null,ys),w=Math.max.apply(null,xs)-x,h=Math.max.apply(null,ys)-y;add(x,y,w,h);
-    var e=d.edges[i],count=(d.steps||[]).filter(function(s){return (s.edges||[s.edge]).indexOf(e.from+'->'+e.to)>=0;}).length;
+    var e=d.edges[i],count=(d.steps||[]).filter(function(s){return (s.edges||[s.edge]).indexOf(edgeKey(e))>=0;}).length;
     var pad=Math.max(16,Math.min(180,count*12)),label=containerText(e.label).length*3.6;
     add(x+Math.min(0,e.labelDx||0)-label-pad,y+Math.min(0,e.labelDy||0)-30,w+Math.abs(e.labelDx||0)+2*(label+pad),h+Math.abs(e.labelDy||0)+60);
   });

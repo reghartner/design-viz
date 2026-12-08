@@ -14,6 +14,23 @@ function stepCircleInk(color){
   return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000000':'#ffffff';
 }
 
+/* #1502 Parallel connections (epic #1501). The first connection between two nodes is
+   `from->to`; a later one on the same pair carries an `id` ([A-Za-z0-9_-]+, unique in the
+   pair) and is `from->to#id`. Every core lookup keys connections with edgeKey, so a pair
+   without ids keys exactly as before (where the last or first declaration wins as it did). */
+var EDGE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+function edgeHasId(edge){ return !!edge && typeof edge.id === 'string' && edge.id !== ''; }
+function edgeKey(edge){
+  if (!edge) return '';
+  return edge.from + '->' + edge.to + (edgeHasId(edge) ? '#' + edge.id : '');
+}
+/* The index of the connection a reference names (the first declared on a tie), or -1. */
+function edgeIndexByKey(edges, key){
+  if (!Array.isArray(edges) || typeof key !== 'string') return -1;
+  for (var i = 0; i < edges.length; i++) if (edges[i] && edgeKey(edges[i]) === key) return i;
+  return -1;
+}
+
 function stepKeys(st){
   if (!st) return [];
   if (Array.isArray(st.edges)) return st.edges;

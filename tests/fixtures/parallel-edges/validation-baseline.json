@@ -1,0 +1,1991 @@
+[
+ {
+  "file": "examples/app-screens/app-screens.spec.json",
+  "sha256": "a10d7cb067f8b8012c8585420a5489899b1cf398c8102ba6bd6fec89a9defac5",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.arranged",
+   "panel.appscreens"
+  ],
+  "textView": "748e2e97d5ebc5c7a8aa3243657ff0c7ea4c3c3ac9b7363475ec45b5fc970c26",
+  "sequence": "e556d6b0fceca7dd6dff6c7e48df499028e448af9645f486ea480bb7840eb7a5"
+ },
+ {
+  "file": "examples/app-screens/phone-dates.spec.json",
+  "sha256": "2c2c1b5c4d0b54d669f20c81306b3db1d79ee466fd210a5281f94ce290061f84",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "content.deviceapp-navigation",
+   "layout.arranged",
+   "panel.appscreens",
+   "panel.deviceapp",
+   "panel.phone"
+  ],
+  "textView": "115a6cfb706910528010c4a78ca4d7cb0e95247cbb564cdfd7656e4351f2eff6",
+  "sequence": "532b9350f6b09ba3007f1f4cbfc7019d5b71853e64772c4ba385b48b9fc7a41d"
+ },
+ {
+  "file": "examples/auralis-presence/presence.spec.json",
+  "sha256": "74ba1c32d3d970a75c3b805f5e88234e80e8a65269ba48129f0db3e1d0a56ecc",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.buffer",
+   "panel.leds",
+   "panel.log",
+   "panel.radar",
+   "panel.signal",
+   "panel.state"
+  ],
+  "textView": "ae0fa49a8514a161c5e3a6bb69cd783378ebb3cd65cb28565b5d2cf8c028a68e",
+  "sequence": "64f08b12681f4574529440d316bfb6ef8403b68457eb0d9e92de8fdfa0566e3c"
+ },
+ {
+  "file": "examples/auto-arrange-baselines/auto-arranged.spec.json",
+  "sha256": "6fd8e52995bd131ebb58d7369324d2d42e9d78c6006966a83ed963d4f47c3d58",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "8c7e953b6c5ffa7056aacc1aa5c42cc045bc271dbb93084da4e14968975d10b3",
+  "sequence": "4a526f4ac1ad901b70f22f6238ce3b13b975d9314751d4ba3f09b2fb1e6a0d01"
+ },
+ {
+  "file": "examples/auto-arrange-baselines/graph-input.spec.json",
+  "sha256": "b6e1d3080cf73ccd1a242cada05b5cee43b365d89f7dff8226a730bb3bd4cfa9",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "8c7e953b6c5ffa7056aacc1aa5c42cc045bc271dbb93084da4e14968975d10b3",
+  "sequence": "4a526f4ac1ad901b70f22f6238ce3b13b975d9314751d4ba3f09b2fb1e6a0d01"
+ },
+ {
+  "file": "examples/auto-arrange-large-baselines/auto-arranged.spec.json",
+  "sha256": "5bf8734cdfa5c434903b1ea6f76bb2524d7748dddc0837fa5c68660e4d71f956",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.cubic-curves",
+   "layout.free-nodes"
+  ],
+  "textView": "99b937ea51a2a482ca8776f0023ea89ded7108fb1a70a655dd06a42f88c47e11",
+  "sequence": "863f6f62f0ef956063096d99bd0b2e0b0e90739e5d228192b895c77989b19195"
+ },
+ {
+  "file": "examples/auto-arrange-large-baselines/graph-input.spec.json",
+  "sha256": "dd4d2d88e31c51822d812713d283e5ddbc40f3176bb68792d666d99d664684af",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "99b937ea51a2a482ca8776f0023ea89ded7108fb1a70a655dd06a42f88c47e11",
+  "sequence": "863f6f62f0ef956063096d99bd0b2e0b0e90739e5d228192b895c77989b19195"
+ },
+ {
+  "file": "examples/basecraft-keep/keep.spec.json",
+  "sha256": "9f5088ba7db7914fd8ee707770504ec547dceac55da6ce158d7cb89a6aa018a3",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.gauge",
+   "panel.log",
+   "panel.orbit",
+   "panel.screen",
+   "panel.state",
+   "panel.tiles",
+   "panel.xray"
+  ],
+  "textView": "ab01b8c8506b94b77a4caa11bf77e5e965fe268b4f8dd91f25de16b66d04bc39",
+  "sequence": "c93b9547380184b4a2dec2113d8bc8c22cc4a2cd33c99b4be6338af83291e45f"
+ },
+ {
+  "file": "examples/canon/github/doorbell.json",
+  "sha256": "198430c98ec550cb31a2fc0d68e35b8b9430a38a2ddfd0a3cf0c5da9dd439e20",
+  "errors": [],
+  "warnings": [
+   "sections[0].diagram.edges[0].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it",
+   "sections[0].diagram.edges[1].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it",
+   "sections[0].diagram.edges[2].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it"
+  ],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [],
+  "textView": "efb4ab321da8f7dd6ea235be685936fa5aeb3b86398d5cf17f0f41ab544a1cc2",
+  "sequence": "221dbd4f405567ac262380780be5c2a0cc1e17eaca09a06596dd4e408395588d"
+ },
+ {
+  "file": "examples/canon/specs/doorbell.json",
+  "sha256": "555098599dc36aaf12fa93b15ed06fe7b08c078f370e95a973a4d3a3eb5c3b14",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.drilldown",
+   "layout.grid-24",
+   "layout.named",
+   "panel.homemap",
+   "panel.phone",
+   "panel.queue",
+   "panel.state"
+  ],
+  "textView": "1861eb6eb5d596c2a322b5a51a4d1f739ddd28abfe4e7a25b773570012b6122e",
+  "sequence": "e168f4e55699ca278898ad2811e64253c93e370dcb556eeb627dda12aaeceb9f"
+ },
+ {
+  "file": "examples/canon/topology/checkout-nested.json",
+  "sha256": "7eeacb58df3b8406407fac3e34cfa25f904bc7b565025608d9b4e7de8a6ab623",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.nodes: required — map of node id to {title, sub, icon, tint}"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "10a86f68870eff111273f132dc67aed47777d9475c39bf4abf364c6bf97a3587",
+  "sequence": "179596b6214a7a03639461dccb60aae4220d17a4e873db9316d80fa230ed89eb"
+ },
+ {
+  "file": "examples/canon/topology/checkout-positioned.json",
+  "sha256": "6d80d60d9d600b476609242289b7fc65687f9462569df1d2fe82ff781a66dedc",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.nodes: required — map of node id to {title, sub, icon, tint}"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "3c83f8998e1189a89e1dcb789631659ebabe2fd70a8436666e64032a4ce0569c",
+  "sequence": "b7a934abebd581bd3161519dcf3e1333082f660561ec7324dfeeb0c131e54100"
+ },
+ {
+  "file": "examples/canon/topology/checkout-shared.json",
+  "sha256": "976faccd611947dfbfad193e2887d48e1f0eaf6f76655aac2ff650bc791e009c",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.nodes: required — map of node id to {title, sub, icon, tint}"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "64b770e6ed75642ec34dadd9b098de3cd32fbad9ccc9497fde3eedc1580fb625",
+  "sequence": "2de9b1a1c02b72c0300687d03396d3a9d7429d4146c73430832cb3299a931bfe"
+ },
+ {
+  "file": "examples/canon/topology/checkout-subset.json",
+  "sha256": "ff0776d938ea91944c52a9d171d76b7024db867b305efeb874128b43cb9ff79d",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.edges[0].to: \"service::api\" is not a placed node"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "7c45108cb8243541c6b1fedf15243b50947aec85be501ad4c11385aab58684ad",
+  "sequence": "249d60d9202647f401e95887ecae43623a7720aa54bf39cd28ffeb96513908ee"
+ },
+ {
+  "file": "examples/canon/topology/checkout.json",
+  "sha256": "3b95516fc2cae3fbb95c10bacbf3ffa05f7f93858c8d65102fa9fe562cfe292a",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.edges[0].to: \"platform::api\" is not a placed node",
+   "sections[0].diagram.steps[2].failures: unknown edge \"platform::api->platform::store\" (format from->to)"
+  ],
+  "warnings": [
+   "sections[0].diagram.steps[1]: \"platform::api->platform::store\" matches no edge (format \"from->to\") — skipped"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures"
+  ],
+  "textView": "89f48047e7d9197f1a24f3e8c086d59defac47529ec63a2b7fa1e75541c41dcc",
+  "sequence": "6d085677de7533e8b01d20f672b0565d9368aa06107b68d84b72f85282e6a4cb"
+ },
+ {
+  "file": "examples/canon/topology/orders-board.json",
+  "sha256": "7331b9962a1c92c72114d496d12c902c8149f5f73691007905632d3446b52f99",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.edges[0].to: \"orders::api\" is not a placed node"
+  ],
+  "warnings": [
+   "sections[0].diagram.steps[1]: \"orders::api->orders::worker\" matches no edge (format \"from->to\") — skipped"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.trace-spans"
+  ],
+  "textView": "bf35f377fae6139084f6a694310fe6edf4f7d14eb61cb8fb6952f4c07a00871a",
+  "sequence": "6626605c596406aa6e42d2a6218bbf5a9216f50df5e896a541910b7d6338e378"
+ },
+ {
+  "file": "examples/canon/topology/orders-platform.json",
+  "sha256": "61576c1b0c1e8ef0e143dd3f8299544488f621a6822a78640531cefedcb8b08e",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.trace-spans"
+  ],
+  "textView": "f41bcff1f537e67ebab71a7560845ccad3a413d936e2c9d647854b6d8132bc85",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "examples/canon/topology/orders-scoped.json",
+  "sha256": "44285cff1b2fbfd55426da4aab6a9d636afb6864be9f5423bcecacb0a5305259",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "sections[0].diagram.rows[0]: unknown node id \"orders::api\" — define it in nodes or remove it",
+   "sections[0].diagram.rows[0]: unknown node id \"orders::worker\" — define it in nodes or remove it"
+  ],
+  "warnings": [
+   "sections[0].diagram.steps[1].traceScope.skip.orders::worker: orders::worker declares no trace span with role cache; that skip is ignored",
+   "sections[0].diagram.steps[1].traceScope: step work lights no node or connection that declares trace spans, so its budget is never checked",
+   "sections[0].diagram.steps[0].nodes: \"orders::worker\" is not a placed node — skipped",
+   "sections[0].diagram.steps[1].nodes: \"orders::worker\" is not a placed node — skipped"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.trace-scope"
+  ],
+  "textView": "9c5d3df771062c85a93283d7e49615c578d93bb29dbca6ed2b6bd09791c535d8",
+  "sequence": "b40b86a1c1fab3763bb93a3d8178464f6503135362484ba6a26c95275898e3a4"
+ },
+ {
+  "file": "examples/canon/topology/platform.json",
+  "sha256": "fa127ef160c118b29f4a6383f187e9ad3069d5744f72ea91361a31c8c6222b18",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "5c7972e10b2e28717f9c9a54ec9fc1f699b15843e5df05d1fbdbaa7904a0adc9",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "examples/chime-radar/chime-radar.spec.json",
+  "sha256": "8b25a402787471cd50eccce29120251dd8a1d6f2a812dcee0cfc33c23dc73395",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.battery",
+   "panel.buffer",
+   "panel.leds",
+   "panel.log",
+   "panel.queue",
+   "panel.radar",
+   "panel.screen",
+   "panel.signal",
+   "panel.state",
+   "panel.waterfall"
+  ],
+  "textView": "2acc74f8e8a2a6177604a883836c461091d7a2f75a82b42fd86a886c44d5eed3",
+  "sequence": "e8291e42c6ea1602964bb6cb2e1cebb462ca57ab1b975375b4bbd555294e42bd"
+ },
+ {
+  "file": "examples/cloudwatch-log-signals/cloudwatch-log-signals.spec.json",
+  "sha256": "69cdb866186e89ee0036ecd4ca912f46c436062978e6a6da8cec724e9d4d13b7",
+  "errors": [],
+  "warnings": [
+   "sections[0].diagram.nodes.iot.telemetry.signals.refused: ${iotAccount} is not set on this node or in the board's variables in environments qa, so the signal is not shown there. Set it on the node or in tracking.telemetry.variables.",
+   "sections[0].diagram.nodes.queue.telemetry.signals.rate: ${queueAccount} is not set on this node or in the board's variables in environments qa, prd, so the signal is not shown there. Set it on the node or in tracking.telemetry.variables.",
+   "sections[0].diagram.edges[0].telemetry.signals.refused: ${iotAccount} is not set on this connection or in the board's variables in environments qa, so the signal is not shown there. Set it on the connection or in tracking.telemetry.variables.",
+   "sections[0].diagram.edges[1].telemetry.signals.rate: ${queueAccount} is not set on this connection or in the board's variables in environments qa, prd, so the signal is not shown there. Set it on the connection or in tracking.telemetry.variables."
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.live-status",
+   "flow.telemetry",
+   "panel.live-status"
+  ],
+  "textView": "0b7a2d50858389b1759960b1e46976d80ec912719890a26372679f20215610a0",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "examples/console-effects/story.spec.json",
+  "sha256": "5553635386032fbc1929744e36f08f1755e381ba46d7a1550b9a6f1074d5df7f",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "media.audio",
+   "media.camera-siren",
+   "media.spotlight",
+   "panel.screen",
+   "panel.security"
+  ],
+  "textView": "10ff43dbb1ac8de4bfd649f0cd3ac40325efd5beb9a12c2d07460c73fc7741aa",
+  "sequence": "18762c0916e5ac77abe51b393def6b99707059d492884b722f41b01ddd4a6c78"
+ },
+ {
+  "file": "examples/contract-blocks/contract-blocks.spec.json",
+  "sha256": "7c1b49650a268d8ff378669f24f1853721e187686b64d513b7c42ee4bb82fad0",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.contracts",
+   "content.wire-contracts",
+   "flow.drilldown"
+  ],
+  "textView": "4c15b763ab939f8da30804e1f0c32f472c3002082d74227d117de8705fb5adbf",
+  "sequence": "d1a087985f615eb0332118650442ebb2f9e808a06595389f03d6d1118dd40758"
+ },
+ {
+  "file": "examples/cumulus/cumulus-flow.spec.json",
+  "sha256": "b491da178bed9fb24b0a8cb5ee3fd00ac3b57f97f7cf1e020f33d11857d5877e",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[1].tabs[1].sections[0].diagram.edges[0].label: \"register metadata\" (~108px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[1].tabs[1].sections[1].diagram.edges[6].label: \"publish version\" (~95px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line"
+  ],
+  "features": [],
+  "textView": "e568f1a993256f615fcdf754a86639fb2bc773e4b2158d29bcdf1345be199271",
+  "sequence": "f59472b22bc8f7de65ec5caf465dcefb820d09aa52ea6bee18dec4e2439ed1ed"
+ },
+ {
+  "file": "examples/cumulus/cumulus-page.spec.json",
+  "sha256": "021b36d378f5f77c9fae777ca5efe7cb1fe90390d8e118b92e6c2518231473d7",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[1].tabs[1].sections[0].diagram.edges[0].label: \"register metadata\" (~108px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[1].tabs[1].sections[1].diagram.edges[6].label: \"publish version\" (~95px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line"
+  ],
+  "features": [],
+  "textView": "ce9c11133154c41650fd749284ff05700ad601da81f80e4a9112970e7c88c7f9",
+  "sequence": "00ca3a1c142bc4ba93c6f4f05f2fafd61d3f0231be8ce03dda3e1e78902dd9bc"
+ },
+ {
+  "file": "examples/cumulus/cumulus-page.spec.v2.json",
+  "sha256": "3c842018ae10ec76fada0c6960f0ecaa036bcfa6b9ca158bb3ffa1a52a176dda",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[1].tabs[1].sections[0].diagram.edges[0].label: \"register metadata\" (~108px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[1].tabs[1].sections[1].diagram.edges[6].label: \"publish version\" (~95px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line"
+  ],
+  "features": [],
+  "textView": "e568f1a993256f615fcdf754a86639fb2bc773e4b2158d29bcdf1345be199271",
+  "sequence": "f59472b22bc8f7de65ec5caf465dcefb820d09aa52ea6bee18dec4e2439ed1ed"
+ },
+ {
+  "file": "examples/data-contract/data-contract.spec.json",
+  "sha256": "79c75771db4c6784368d8054afd3d33f07866f92c40779a0c2c3311ec1a2b671",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.drilldown",
+   "layout.grid-24",
+   "layout.named",
+   "panel.data-contract"
+  ],
+  "textView": "da90c56d7c6a18447e96fe7c471e15aa5e75836e87c19da2b4c6fdf292ec526a",
+  "sequence": "210c3bcd1325d1dbda35b43db2a18dc096735aae85c0bf53325e4048764282a0"
+ },
+ {
+  "file": "examples/delta-markers/delta-markers.spec.json",
+  "sha256": "20e7eca044ac6c001ad95f20cb0bf54cd1af69fa45af194bb9eebc1efcb32e73",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "71eb42e1cf0d365c7394f614a88112c6c9a2392f1fe20945f0b3c5b1510d5462",
+  "sequence": "e2e845826f2232bc490a301a60ec69f87116ae28f45e0c515ef44092f53a1de2"
+ },
+ {
+  "file": "examples/design-review/design-review.spec.json",
+  "sha256": "f38f60ff8bb20715bb7d2c247605e095526d89ea7301f2f9cccac7ec03bafaed",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "layout.free-nodes",
+   "media.shared-icons",
+   "panel.homemap"
+  ],
+  "textView": "54784c226e17366cb399e47508c4ab96b848395de9e6177e322f4cd58877fac9",
+  "sequence": "13f1db45a6fa77921a6e2a30c2954ece7f3aa531557ce74a4496a53eb31f52c0"
+ },
+ {
+  "file": "examples/device-app-navigation/device-app-navigation.spec.json",
+  "sha256": "d33af6f733b21bd779ac3ff1bd4a764a1576c367a04810f2d86bfe36fda77b77",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "content.deviceapp-navigation",
+   "flow.drilldown",
+   "layout.named",
+   "panel.deviceapp"
+  ],
+  "textView": "076325c672d567cf8bdfdf5cc9db702d47daf9e397acc7dd07fc60c4fdcfd469",
+  "sequence": "1c90bd7c17d6c2c76949dd85dea783be49a96e7abb682334330575e008a137ca"
+ },
+ {
+  "file": "examples/device-app-notifications/device-app-notifications.spec.json",
+  "sha256": "b9836d8788a32ae42d8287397e55f161d54521b8e64086ae8fd347698e673022",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "flow.drilldown",
+   "layout.named",
+   "panel.deviceapp"
+  ],
+  "textView": "13e906deac5664fd7a6044109b171173474431ed24173f8244bf80f7636773eb",
+  "sequence": "32e1d6504935ab843db171e3a4fa3d9c4b078126e94405c1d326081f3bb2ba69"
+ },
+ {
+  "file": "examples/device-power-truth-table/device-power-truth-table.spec.json",
+  "sha256": "5abe1d68a75ab0f33b698e339daf20607d39a32468c8256d3411894f080d1b1d",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "layout.arranged",
+   "layout.grid-24",
+   "media.shared-icons",
+   "panel.truth-table"
+  ],
+  "textView": "bb82900531aa9075e487a7643da2c34ade5024df9df0a10fc3d6cc1a12d3b7ae",
+  "sequence": "8bceae67bf52ea75393c4e3d385e882a380c52330f7bdfc283600c20290636f3"
+ },
+ {
+  "file": "examples/diagram-handoffs/action.spec.json",
+  "sha256": "25c69834a24bda89ac1860f06f79be6d525ef3a6e768ea457ae7bd18b6d3ac86",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "17865a3e31507987489502ae586501f023210c4e01049b3138c7fd4a84dd832b",
+  "sequence": "118ea8f29cb37176637674feba4957d6911e1abee67df3b775a49984f14b3fad"
+ },
+ {
+  "file": "examples/diagram-handoffs/lake.spec.json",
+  "sha256": "2492e3639e85a6c05d0a7d10f36a80193ab6e042a9d61450f4f49caf86bfcb6b",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "431186bbf2d08bc7f9f7ec75bdf5867814e8a0e1acc08b964825229ce8222be2",
+  "sequence": "6095834d5cf93146d310ef3c4037562458cf3d50a0b4c8c8a2a2cf880a98a5a1"
+ },
+ {
+  "file": "examples/diagram-handoffs/push.spec.json",
+  "sha256": "f69c45a108768c74c7bca1ed914a804ba11f84e5bf4142454974981aa5dc39b4",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "c87110e848b196bd6eac50cef32c89dfc84bb2144f34568c61a0cdff39c016e1",
+  "sequence": "5d9a8e7e7e915e815da158ba2b7b1a6e20e4834d760777f497ada7d06463f078"
+ },
+ {
+  "file": "examples/doorbell/doorbell-from-spec.spec.json",
+  "sha256": "7425d650054ca0908e071f64dcc3e98a6a8f0ee9563b6815a41948653832ef7d",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[0].diagram.edges[7].label: \"WAKE_INT\" (~51px) is longer than its edge can carry (~30px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[0].diagram: 5 edges cross the corridor between rows 1 and 2 — expect crowding; consider fewer return edges or a second section",
+   "blocks[1].diagram.edges[0].label: \"WAKE_INT\" (~51px) is longer than its edge can carry (~30px) — shorten it, or the auto-layout will push it far off the line"
+  ],
+  "features": [
+   "panel.gauge",
+   "panel.leds",
+   "panel.log",
+   "panel.queue",
+   "panel.radar",
+   "panel.screen",
+   "panel.state",
+   "panel.thermo"
+  ],
+  "textView": "ac8d76727dd30cb8974b79d3ee9249a9fbe5a3bdd2cba31e605ea6c751f15626",
+  "sequence": "fbd4e06c4de4eafafabfdef3d264746e2bd9e046329697456470329b2e06be38"
+ },
+ {
+  "file": "examples/doorbell/doorbell.spec.json",
+  "sha256": "4cc14c5c25a01daacca9216a89a2b4e02b8f3ac1bead37e3f35ce1aaf460184f",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[0].diagram.edges[7].label: \"WAKE_INT\" (~51px) is longer than its edge can carry (~30px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[0].diagram: 5 edges cross the corridor between rows 1 and 2 — expect crowding; consider fewer return edges or a second section",
+   "blocks[1].diagram.edges[0].label: \"WAKE_INT\" (~51px) is longer than its edge can carry (~30px) — shorten it, or the auto-layout will push it far off the line"
+  ],
+  "features": [
+   "panel.gauge",
+   "panel.leds",
+   "panel.log",
+   "panel.queue",
+   "panel.radar",
+   "panel.screen",
+   "panel.state",
+   "panel.thermo"
+  ],
+  "textView": "ac8d76727dd30cb8974b79d3ee9249a9fbe5a3bdd2cba31e605ea6c751f15626",
+  "sequence": "fbd4e06c4de4eafafabfdef3d264746e2bd9e046329697456470329b2e06be38"
+ },
+ {
+  "file": "examples/doorbell-atlas/atlas.spec.json",
+  "sha256": "b855e5181b331d809ea9b61187076433645b18285410f0a2fca25d566801237a",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[1].tabs[1].sections[0].diagram: 5 edges cross the corridor between rows 1 and 2 — expect crowding; consider fewer return edges or a second section"
+  ],
+  "features": [
+   "panel.gauge",
+   "panel.leds",
+   "panel.log",
+   "panel.orbit",
+   "panel.screen",
+   "panel.state",
+   "panel.waterfall",
+   "panel.xray",
+   "panel.zoneframe"
+  ],
+  "textView": "d1ea1a4037937c0eecae591be69b5db3cde4c007708e7fbfb486a10a0f5adb97",
+  "sequence": "886f0875e859ea370d51a05a3fe9466ec795b73ffd6188da4bc47a8f77daba91"
+ },
+ {
+  "file": "examples/doorbell-chime/doorbell-chime.spec.json",
+  "sha256": "46b220b07e72455a2a158bffa3cbe60319b12d6fb923e7bbc520fb3e27a8c149",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "media.shared-icons",
+   "panel.chime"
+  ],
+  "textView": "29ce33cc76039cda0a12814c243becfecbf2d981dcf21d67f9bcc7cd10bf4849",
+  "sequence": "2d6cdc640eec1020323c199f7d7f7f162141c1490170228284ee30cf67594a16"
+ },
+ {
+  "file": "examples/edge-curves/edge-curves.spec.json",
+  "sha256": "82e35796fe285c8e7d43c3b6082c96bc765b7158e259bfac2f28b97de96f2d43",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "layout.edge-curves",
+   "layout.edge-ports",
+   "layout.free-nodes"
+  ],
+  "textView": "658f492bd9a78b65ca3542ea743041649736a28f65fe10d75f17b262e3013d2d",
+  "sequence": "e9d54c275a2a4b7cc669e2e3c4ac36461558a7eed98c83cc53cff2adec8f41ec"
+ },
+ {
+  "file": "examples/edge-json-contracts/edge-json-contracts.spec.json",
+  "sha256": "9c409ce9bdf693aa013ef6b72dae499108b0add1cbd306f810179d4537af938a",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.edge-json-contracts"
+  ],
+  "textView": "862ddc5ca6618b604865d3705b9a37b3684fdfeadbc14bd6d7c382305aa6ecaa",
+  "sequence": "47c0623757160f1d715624077ea1884b677a07ca76260cff35b03b8d941789c6"
+ },
+ {
+  "file": "examples/farwatch-sentinel/sentinel.spec.json",
+  "sha256": "40dd700642bbe54f34f5630b7c3f615a9bc92dc1055b6ca9c290bbae3477c667",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.battery",
+   "panel.buffer",
+   "panel.gauge",
+   "panel.log",
+   "panel.state"
+  ],
+  "textView": "cd5bc0583f9959aad5a2ea55426ab2b0d91864c272aa3f4b38b166ef5dbfe750",
+  "sequence": "517e3287ce9ffbc73dd295ad933013b9713e6f4e86257e41fcc0c9a3a869b7a0"
+ },
+ {
+  "file": "examples/flowview-product-tour/flowview-product-tour.spec.json",
+  "sha256": "3da686c92651346c317c54de8a99e82c2bd6acdc668a356fb42ed5b7b29e1322",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.handoff",
+   "flow.local-handoff",
+   "layout.free-nodes",
+   "layout.graph-frame",
+   "layout.grid-24",
+   "layout.named",
+   "media.shared-icons",
+   "panel.appscreens",
+   "panel.log"
+  ],
+  "textView": "267d93f6747d1c5fb742d5bd4fc6a4b88f1d0adbf8249899e7745dbbcb9c7f7a",
+  "sequence": "a2f40eab83fc5eef7a3948e242425577d4af4747649b3f15978ff578d8457299"
+ },
+ {
+  "file": "examples/free-placement/free-placement.spec.json",
+  "sha256": "342a03b7bd1de00f1cf65745f7aa85ba69b957d39f751e35b9865d46527048dc",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.edge-ports",
+   "layout.free-nodes"
+  ],
+  "textView": "3cbddba9de0843ef01c88bee63daa5bfd3272ddd156767e01b9b310dbb1f0b77",
+  "sequence": "f6e508f9be77e8b6f58c0c31ece5e218d0a0235108a7bbaa429dcfbab765362d"
+ },
+ {
+  "file": "examples/gridseye-bastion/bastion.spec.json",
+  "sha256": "1b4677c5ed2f19bde70abaa1a1c6db6519eb821b0795169cce6a24e1444713b2",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.battery",
+   "panel.buffer",
+   "panel.gauge",
+   "panel.log",
+   "panel.orbit",
+   "panel.queue",
+   "panel.screen",
+   "panel.signal",
+   "panel.state",
+   "panel.tiles"
+  ],
+  "textView": "53602d22d017779bf001eb546e6a8b5e3a42cdc85778aa94350581816f3ce0f5",
+  "sequence": "c071aa1507843148893960bd852f5c05b47ddc8cce2ed45373d0b78d0497cba8"
+ },
+ {
+  "file": "examples/halovista-aegis/aegis.spec.json",
+  "sha256": "1c4d66efe8ce4517c09914a68ad10c562e3fbe77d4f9df97dd497b27ea0025b0",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.leds",
+   "panel.log",
+   "panel.screen",
+   "panel.state",
+   "panel.xray"
+  ],
+  "textView": "1f346f79d43095a32a7b697036ba54a649d7b771fec800c3850f9cec18b47e63",
+  "sequence": "56249fadc6cfc9920bfc6b17a05218e4c2cbe63ff58cbbf08c089e92096b2357"
+ },
+ {
+  "file": "examples/halovista-mirrorline/mirrorline.spec.json",
+  "sha256": "a901e2bcff3666f88fb56690f20f2dfa97018618d405c2e2b2d6e36b6b66655b",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.buffer",
+   "panel.gauge",
+   "panel.log",
+   "panel.orbit",
+   "panel.tiles",
+   "panel.waterfall"
+  ],
+  "textView": "11e9aac9fc645aa5290970382c698bbe3ab94a6741af46ec63560f7b702da65f",
+  "sequence": "ceb3d3859ff29f8095af16ef802839a3091c738d40789292d77ddf3ca424e30a"
+ },
+ {
+  "file": "examples/hearthline-failover/failover.spec.json",
+  "sha256": "9566b5d2146b45da5455ac9c9f9d65e6b30de186d8dc0da6efb79650043e2b27",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.buffer",
+   "panel.log",
+   "panel.orbit",
+   "panel.signal",
+   "panel.tiles"
+  ],
+  "textView": "3abc1adaf351ee1b92d588adb3a79ea654be270880f92687eaf8edccb3dadf28",
+  "sequence": "1dc2dbbab2b32c0524813cc1f861336cc635aa03a7868e86ce9f29b30d765504"
+ },
+ {
+  "file": "examples/hearthline-sentry-panel/sentry-panel.spec.json",
+  "sha256": "65a22b8a436f4eb99aed63d7a462c24e55bc464711599a540b4a26628ad9e9ff",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.leds",
+   "panel.log",
+   "panel.queue",
+   "panel.signal",
+   "panel.state",
+   "panel.tiles"
+  ],
+  "textView": "31ac57e9b108067fa3f642e7d9650b6147b0e47123f3620378afc31442176604",
+  "sequence": "e57c03d6014e9e0ed210fc412eab01f1d99bc30466040075b1b9dad219b5730e"
+ },
+ {
+  "file": "examples/independent-extraction/before.spec.json",
+  "sha256": "508bf068cd2f8b1708e12a6e37034d6e8d614f647d5f0d981714ce8f70f9a02c",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.arranged",
+   "panel.queue"
+  ],
+  "textView": "aebd3cc628ec25d719cb9d347a2ef32ab4403f8eb378c3b9bd97dc36bc50cb7c",
+  "sequence": "cd44fc7f0375c241d4f031494181a298625673aab776df85e5baf899ba58e834"
+ },
+ {
+  "file": "examples/kestrel-overnight/story.spec.json",
+  "sha256": "1925f9580fd4e39eca45960a92b3af423739b4831d941dc9b14a95e6f2a60bec",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "content.deviceapp-freshness",
+   "content.deviceapp-navigation",
+   "document.tab-views",
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "flow.story-time",
+   "layout.grid-24",
+   "layout.named",
+   "media.scene-raccoon-at-night",
+   "media.screen-playing",
+   "media.screen-scene-override",
+   "media.shared-icons",
+   "panel.battery",
+   "panel.deviceapp",
+   "panel.homemap",
+   "panel.screen"
+  ],
+  "textView": "745111dea768a612c98b65ca9309be8bbd1be56eec14bfc527886b4c161b02d8",
+  "sequence": "3e20f892f3e854790e9c75c978014688801dfed978491cf11f58336a0d16b81c"
+ },
+ {
+  "file": "examples/live-status/live-status.spec.json",
+  "sha256": "4c19a697f41ed2d2e84aa4d58e0bc5cff4747196474f4a3cbd3d80b793e4ef20",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.live-status",
+   "flow.telemetry",
+   "layout.cubic-curves",
+   "layout.edge-ports",
+   "layout.explore",
+   "layout.explore-defaults",
+   "layout.explore-prose",
+   "layout.free-nodes",
+   "layout.graph-frame",
+   "layout.grid-24",
+   "layout.named",
+   "panel.edit-history",
+   "panel.live-status",
+   "panel.status-controls"
+  ],
+  "textView": "ec8f4ff20a96aae2304ab050ccadec0cc1301e340367f10a0378f490fd46a27c",
+  "sequence": "4c5477dbacedf0491c71923c31439fb8b05bf9a642e2855e643412ee1ca99fac"
+ },
+ {
+  "file": "examples/loomworks-trellis/trellis.spec.json",
+  "sha256": "690968fbd93508861f981ebbbf214ce7c1c1f39889716b219e4809a02dca1e14",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.leds",
+   "panel.log",
+   "panel.orbit",
+   "panel.queue",
+   "panel.signal",
+   "panel.state",
+   "panel.tiles"
+  ],
+  "textView": "8d00d875341b1f0f2937c2cdc9895e641551168062b5147461323ac6eeeadd91",
+  "sequence": "e5ef1ffe7ee19b6ff3e9e52c3f739c96d177148072bd9ac3ba392d910b513a1a"
+ },
+ {
+  "file": "examples/nestrel-warden/warden.spec.json",
+  "sha256": "c797dacc2a85e51c357c724ed3a0457747dad2dea5684c2a40b644d5855c6763",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.buffer",
+   "panel.log",
+   "panel.screen",
+   "panel.signal",
+   "panel.state"
+  ],
+  "textView": "bfb8b733ee8c49d4f2850b450a80fa66a1f4ad17664952ce553296e9a77b9eba",
+  "sequence": "dceb296207030480d03d07da6ce899b33636528a11ebf062697d614bbe6e9b6f"
+ },
+ {
+  "file": "examples/panel-visibility/panel-visibility.spec.json",
+  "sha256": "52c4e5eb517e8b461e6d05256b404fb1c04b8830ebacfb446cd4192b09d62fa6",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.failures",
+   "flow.panel-visibility",
+   "panel.phone",
+   "panel.screen"
+  ],
+  "textView": "171d9698c197e22c0f12b24a835578372e26c837246f6da0f9c199f92ed0ebd3",
+  "sequence": "0c47c988a2a5df0c2dddc5faeae8e261f160d1847d0b5c5e307042a8e71d2f18"
+ },
+ {
+  "file": "examples/section-views/section-views.spec.json",
+  "sha256": "6402baef926960a4593a267e3af8d50a1aae51e6d059908cc0a59ce8323ee4e3",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.section-views",
+   "flow.drilldown",
+   "layout.explore",
+   "layout.grid-24",
+   "layout.named"
+  ],
+  "textView": "9b37c5d1ea5cf41cdf0a94888340ab7641430c26330ea8897325e0213be63c38",
+  "sequence": "ef5d1ab79aedf6d4f762305a5a7abba21fe4f38e2425471627baed21a5b35501"
+ },
+ {
+  "file": "examples/shared-downstream/shared-blocks.spec.json",
+  "sha256": "c4598085bdb588917a6eb5f024b31b871e52c019b28818d0bc5ac71b193b2e67",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "panel.log",
+   "panel.state"
+  ],
+  "textView": "b2eb0854396e3f31c108a983884ff3b62c1645b72dfa1ec23a057511b7d3d203",
+  "sequence": "4635f6231b2f943695dc9659973764ce7e20d5ea7ceb010108d6ae5bdf33b15d"
+ },
+ {
+  "file": "examples/shared-downstream/shared-downstream.spec.json",
+  "sha256": "a1344250e9a629363df51951ad231c8bffcefbece92cc09b4bdad39fd8d04a0d",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.step-colors",
+   "panel.log",
+   "panel.state"
+  ],
+  "textView": "4fff300f104acec16e50ea13c63f2ff4a17a48ef33f3d524343dfcfba75d2807",
+  "sequence": "54e60aab014fcabf055d249a1e57a4f9f79085e2c34fe50d3313e2384ceebf6c"
+ },
+ {
+  "file": "examples/shared-downstream/three-shared-tracks.spec.json",
+  "sha256": "286e0da3843c16e1baaabb02f3144f90e5b68d0d9392133c5dbd4ff34e1856b3",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "panel.log",
+   "panel.state"
+  ],
+  "textView": "96d126f6a6d587615e663c7f254baca844ad16cf00b6b60cd106d4d69269b399",
+  "sequence": "63b75a78e3544240ca7b036ea75da590130ecf7d65f3ea9956b91038cb75e75f"
+ },
+ {
+  "file": "examples/shared-icons/shared-icons.spec.json",
+  "sha256": "0401fb2efeedc6c67b1bd616f1e7f9a0012a12f6a9ac98771c05aa61347fca2e",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "content.deviceapp-navigation",
+   "layout.named",
+   "media.branding",
+   "media.shared-icons",
+   "panel.battery",
+   "panel.deviceapp",
+   "panel.screen",
+   "panel.security",
+   "panel.thermo"
+  ],
+  "textView": "3a50ff2323da2002a3b3b7a804731b14203f89b1234c42bca5c894a04bf6f61b",
+  "sequence": "b7a6e2c4c5bcbd71fc8aedbdf4f68a1f142c62d6b429aff024d8988e14cf77a8"
+ },
+ {
+  "file": "examples/showcase/widgets.spec.json",
+  "sha256": "905ecdcd1a303ccc0a38aabe16aa77ab3ade01083473a0be4f731ccfa51a36ed",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.battery",
+   "panel.buffer",
+   "panel.gauge",
+   "panel.inflight",
+   "panel.leds",
+   "panel.log",
+   "panel.orbit",
+   "panel.phone",
+   "panel.queue",
+   "panel.radar",
+   "panel.screen",
+   "panel.signal",
+   "panel.state",
+   "panel.thermo",
+   "panel.tiles",
+   "panel.waterfall",
+   "panel.xray",
+   "panel.zoneframe"
+  ],
+  "textView": "6628c34e77baf7e893a4f2b69efd1df38b8cc8b1bf917a158eba09e0f236c122",
+  "sequence": "d83bf00a0119ed835080a9d2033cd8709829a67155057897c3f952e229aaac21"
+ },
+ {
+  "file": "examples/step-colors/step-colors.spec.json",
+  "sha256": "cc137640141cc956f38052e72e05fe63f74834e3c912a5ffcb4455c1f54d031d",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "flow.drilldown",
+   "flow.step-colors",
+   "layout.named",
+   "panel.deviceapp"
+  ],
+  "textView": "30c5ed71ee9ea3f3baa1195c14a54f9f719a296e1bcfc536cfbcca8dbadd118e",
+  "sequence": "177aeeb63eb22b9158f845740abfa14b9ecab08e25060ca97bf4a1ea49c76a15"
+ },
+ {
+  "file": "examples/story-time/story-time.spec.json",
+  "sha256": "2690f9019d63cab885a31a3f6b3602c7eb9ea818c45822d891f0789290764b04",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "content.deviceapp-freshness",
+   "flow.drilldown",
+   "flow.story-time",
+   "panel.battery",
+   "panel.deviceapp",
+   "panel.phone"
+  ],
+  "textView": "008127c100d5d3d3bff6ea5b774c4b88699011a234388a71cd912376fc070c7b",
+  "sequence": "c148f32ccf205de5feda1eda40d0350fb5e6d487aab4a063f094162a06d7b32a"
+ },
+ {
+  "file": "examples/tab-handoffs/tab-handoffs.spec.json",
+  "sha256": "563dcd41ff69c73f35029fd3509f2050d36f0907947eb62b99399ca4c9a2b4b4",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.handoff",
+   "flow.local-handoff"
+  ],
+  "textView": "4bbbe4e39c9663f807766e58180a51f383d025c3e777afeb69583b10e861419c",
+  "sequence": "9d7f005901a543d1d4c4125be0b58350d2926d32d0b00cb54d2f62960bfe16e1"
+ },
+ {
+  "file": "examples/tab-views/tab-views.spec.json",
+  "sha256": "54ca4899f5bdca3f8a64cfe2697fb0a18ed063c553972817222a447064645058",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.drilldown",
+   "layout.explore"
+  ],
+  "textView": "c4ba62e39dd5d06280da5aaafbb1559655bc4f0211ff09c8b93a38f4adb31afe",
+  "sequence": "dbfe6c60b89c32d54054c5724a0f4fa27d5350207bdd7a46f528fb05ab0b0cf6"
+ },
+ {
+  "file": "examples/text-boxes/text-boxes.spec.json",
+  "sha256": "3b5a8b131bc56cfe9ffc6a1c42ca2488406cb4bfbc7d8b5c593daef367b8dc83",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "layout.free-nodes"
+  ],
+  "textView": "d5b55811166a40d6c7df8892f054ccc45a2d21023d69e77eecba1060e06f32f3",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "examples/ticket-availability/ticket-availability.spec.json",
+  "sha256": "99066fa791cca1c4693a6c5398cdd5e25f2a013d31741761df218e14cb488f5f",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.live-status",
+   "flow.ticket-availability",
+   "panel.live-status"
+  ],
+  "textView": "2b143864d746acb6e3812901eb2d84dabae968619dfdb2a092335588b1c6d947",
+  "sequence": "d64ffc37fc764129633fa1b9545e54e144eafeafdea5e242ade5acaafef63f8f"
+ },
+ {
+  "file": "examples/trace-ready/declared.spec.json",
+  "sha256": "efff4a0d1bedbbc3eb2588794f488e6bf97ed278656cbd0b2d33b8d36df84e27",
+  "errors": [],
+  "warnings": [
+   "request.diagram.panels[0]: this page has no ticket references — the panel will be empty"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.trace-scope",
+   "flow.trace-spans",
+   "panel.live-status"
+  ],
+  "textView": "1f6d0d746e89b450e18a86a5f67a5c62ad849cad51e19981d34cd61d0ec8ea9a",
+  "sequence": "158473e14f2903caa042aeb15af6f6bdbbecc6fc36e1c087743e2675992892ee"
+ },
+ {
+  "file": "examples/trace-ready/existing.spec.json",
+  "sha256": "79a1f94fb80b451c1475f0d7143e380ef0a04a6f6e568e46d88804eccc8874a5",
+  "errors": [],
+  "warnings": [
+   "request.diagram.panels[0]: this page has no ticket references — the panel will be empty"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "panel.live-status"
+  ],
+  "textView": "52cd198fb2e37e1ea3ffd9bd4db966e71dfedac3104347d5c6960fbf1b7a85e8",
+  "sequence": "b40fd07c8a764d8e8af4e617b64b7869a1c4b4f9162d3e3f9144e3255504bc2d"
+ },
+ {
+  "file": "examples/wrenlight-perch/perch.spec.json",
+  "sha256": "fd7e660b28df10d8227a5b5228294f9587a92cd910ac549e5e764cabf0b1598c",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.battery",
+   "panel.log",
+   "panel.queue",
+   "panel.signal",
+   "panel.state",
+   "panel.waterfall"
+  ],
+  "textView": "33c10416389ea164ea7ee70ac51c5ea7714a7c52cd128ab9a51e8e4dc90c5c0f",
+  "sequence": "4a5c5c2f0aa1b77728d49bee5387fab9bf0948e22d9a0b4b0982383cb1e1427a"
+ },
+ {
+  "file": "src/starters/alternate-paths.json",
+  "sha256": "a8a67346246e1d583ae381d6854ec337e90e412534ce527c091eb2b4c2ff8bf5",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.failures",
+   "panel.checks",
+   "panel.log",
+   "panel.state"
+  ],
+  "textView": "0d4c7c4b2f9794a480c2d9d47d5da7d9e6e4eeaa7a0ccc61478e082455d6b38d",
+  "sequence": "4763f19fd984d43310ea0530283674a4a025632fe52825db48f32b86fec3be7b"
+ },
+ {
+  "file": "src/starters/audio-story.json",
+  "sha256": "d467d0be1563f0f2a8528148781cfc15adde8e08513f856113966ad867a0a087",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "sections[1].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "sections[2].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.named",
+   "media.audio",
+   "media.spotlight",
+   "panel.dispatch",
+   "panel.homemap",
+   "panel.phone",
+   "panel.screen",
+   "panel.security"
+  ],
+  "textView": "c911fadf38ea2acf6aaaaba3a7753931ca060ccf70293239d28af3f100d19d28",
+  "sequence": "c0e1e8c69bc472dce17d2137ab3bd26571bb92c2ae5789e50a78688a1ab55c09"
+ },
+ {
+  "file": "src/starters/complex-trace.json",
+  "sha256": "2de4e79c6cf7e6c1b1c493cf950a5abf5915f8b1d391e314d43b751a945bf8e1",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "blocks[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [
+   "blocks[0].diagram: 5 edges cross the corridor between rows 1 and 2 — expect crowding; consider fewer return edges or a second section",
+   "blocks[0].diagram: 7 edges cross the corridor between rows 2 and 3 — expect crowding; consider fewer return edges or a second section",
+   "blocks[0].diagram: 5 edges cross the corridor between rows 4 and 5 — expect crowding; consider fewer return edges or a second section"
+  ],
+  "features": [
+   "panel.table",
+   "panel.trace",
+   "panel.waterfall"
+  ],
+  "textView": "16bc485b8ebedff2d8cde82ca2a71b56e6858adcf6c493d4d384dd1e6aeb512b",
+  "sequence": "e52bd5f4c11f8de638a74111691d59e16c399706b29d1c6857135a8186c6bc74"
+ },
+ {
+  "file": "src/starters/cost-six-operations.json",
+  "sha256": "9fc7a290804a72e57222b88767d17663e82043897a6743a65b80bf59f1f736b7",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "layout.arranged",
+   "layout.grid-24",
+   "panel.cost"
+  ],
+  "textView": "f9e61fc634d6ae2b977cf1030a14bfc92d5e0c68dfb2b97e18060a1f52108434",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "src/starters/device-app-sources.json",
+  "sha256": "9183b58d79c4f7dd8590e6932b918e9eed107101ffdf5c7dde930803fd62adb6",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "layout.named",
+   "panel.deviceapp"
+  ],
+  "textView": "9341f2373e653e7c5eaa202d3ec4d844d748ed426f9c2b6233262e0eb7802b21",
+  "sequence": "98ba03ff96a885b804c40cc5a3a82f550719ca22852668f883fa6534b57d691a"
+ },
+ {
+  "file": "src/starters/diagram-handoffs.json",
+  "sha256": "3f85d97efd265316acce9bbff2300aa247d1825e4df5565e02f262d68b1eb9d3",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.handoff"
+  ],
+  "textView": "d479e03e039c52d81dd80b2b4c2aa6e7025c303c33bdcee7639f4003363ae3c5",
+  "sequence": "7ded6670e361f4e2a96f7e8f816e9d055e18be8ca8f28785eea30bb712b8d5ba"
+ },
+ {
+  "file": "src/starters/domain-drilldown.json",
+  "sha256": "476edc40fcb85b64e701d24b8903e2256ca3194ff178b7e1f1d342f615b965c7",
+  "errors": [],
+  "warnings": [
+   "sections[0].diagram.nodes.recording.detail.mode: inline expansion was removed; opens as a focused drilldown. Use focus for new diagrams."
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "panel.phone",
+   "panel.queue",
+   "panel.state"
+  ],
+  "textView": "ac1406528ff0fdf50fb8f3cdb3df923a2c0c09e8c272040fa674ff35621ea095",
+  "sequence": "6b92084bad288de2029bca0be547ddbcc1efc3adf75d0f67091b9aeb53e0ea64"
+ },
+ {
+  "file": "src/starters/epic-status-board.json",
+  "sha256": "c4510f988878cf70024697d1b1a85e130c7227ff9bcb895127d31de95933678c",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.live-status",
+   "layout.cubic-curves",
+   "layout.edge-ports",
+   "layout.explore",
+   "layout.explore-defaults",
+   "layout.explore-prose",
+   "layout.free-nodes",
+   "layout.graph-frame",
+   "layout.grid-24",
+   "layout.named",
+   "panel.edit-history",
+   "panel.live-status",
+   "panel.status-controls"
+  ],
+  "textView": "79f4ab65b32997aca314e4393af81570a06468b1a4dfa6b01a94515eb049d843",
+  "sequence": "4c5477dbacedf0491c71923c31439fb8b05bf9a642e2855e643412ee1ca99fac"
+ },
+ {
+  "file": "src/starters/front-door-threshold.json",
+  "sha256": "b0c9dfe6bab96a8a9c7491251e5edabeee16ee97225e90c95056230f0afb6462",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.alternates",
+   "flow.drilldown",
+   "layout.grid-24",
+   "layout.named",
+   "panel.homemap"
+  ],
+  "textView": "fcfc924971dff58d9044c26cab8ab0b3c5a81fbc34ae5614a51cdc35b42a0a06",
+  "sequence": "a42f4c8651f1c14ceaab1243143ba19053698ebe6e4bce5058637b9738e128ff"
+ },
+ {
+  "file": "src/starters/homemap-story.json",
+  "sha256": "1a3a922f25483116973a54d76d951746bf411a510355f9c3c363c1f51ded40e0",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.grid-24",
+   "layout.named",
+   "panel.homemap",
+   "panel.state"
+  ],
+  "textView": "6b9fe8f15124c7f3941bbc2a9d649a58fba71e315bf8c0c3d7d2dd5837a018b3",
+  "sequence": "bc32a6fab48c4f18b5d9cf9b6a124defe8cfad43d14f2dafd38611d6b74958c0"
+ },
+ {
+  "file": "src/starters/honeycomb-trace.json",
+  "sha256": "5640ffaf79b43fd23e7e33d6d7b7636cf1e0c1fcb87a0de374b153ffae5b3e8d",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "blocks[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "panel.table",
+   "panel.trace",
+   "panel.waterfall"
+  ],
+  "textView": "b734128fef71524cd496214295a183126789fbaa7b024e1da4666f2513b0af88",
+  "sequence": "46cb37102978fee945dc111b45d2f3daea1b3a265050da3c3dc64511ce16773e"
+ },
+ {
+  "file": "src/starters/messaging-cost.json",
+  "sha256": "b0f3f6e5ac562a04bba4a4f13ec7f3b2ffc0309cd290a2bdc12ee0ca72fb3591",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "layout.named",
+   "panel.cost"
+  ],
+  "textView": "645e238b7a868aaf8b7a9b681377b13635a8263873c3950c5cefc75c672e1192",
+  "sequence": "08c26d80cfb506704cbc9d6dc9522951dfd9d48d2995b94e66a9d8f0f3717a47"
+ },
+ {
+  "file": "src/starters/minimal.json",
+  "sha256": "73a76bfabbbfe9b43add8a6b78bfb4afc2f0b02d0ecf726aed8a4c3ef0479312",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "5ebe5c9aba99157e22994a2ef19ce206dce0e2574044a3b66116274669fb6852",
+  "sequence": "3753389c8676433309c862940b55c713a4931662fb55d4398cfb211406861a98"
+ },
+ {
+  "file": "src/starters/named-layouts.json",
+  "sha256": "a63b1ae3248600db242c86237aa4837c82fb262ab90221af1712101a3ca8333e",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.failures",
+   "layout.explore",
+   "layout.explore-defaults",
+   "layout.explore-prose",
+   "layout.named",
+   "layout.path-subsets",
+   "layout.step-subsets",
+   "panel.homemap",
+   "panel.screen",
+   "panel.state"
+  ],
+  "textView": "423205b0403f589cfe9743983a90760ab3bc8f398e1ddc9aa58079637e13b976",
+  "sequence": "bc32a6fab48c4f18b5d9cf9b6a124defe8cfad43d14f2dafd38611d6b74958c0"
+ },
+ {
+  "file": "src/starters/onboarding.json",
+  "sha256": "da92705817bb2ca4bf5a91c19e2230a45d9f654e3810d0208789e263f4b78ead",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "content.deviceapp",
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.explore",
+   "layout.explore-defaults",
+   "layout.explore-prose",
+   "layout.named",
+   "panel.appscreens",
+   "panel.deviceapp",
+   "panel.homemap"
+  ],
+  "textView": "198dab5010fc6ee656c6249d39bde56b670d1983fdd2970ae9a2c80ce032bde1",
+  "sequence": "8eac5219852e631ff4908bab2b6f45f1830cd5c38489c74d974f2173c3ea791e"
+ },
+ {
+  "file": "src/starters/operation-cost.json",
+  "sha256": "c0baa8dc27547fd2eaa7cad4d4a6ee5b764820baee7d68106f3c58d68fbe93ff",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "layout.arranged",
+   "panel.cost"
+  ],
+  "textView": "586a9814d7fdb3340e5b1dc0a449a80486406e7ff3f6187a9f3f5c857b3cb628",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "src/starters/panels-tour.json",
+  "sha256": "43cab33e548c25bd05ee7420d0b07ab6e1c4508563d5361a2a41121972285c74",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.gauge",
+   "panel.leds",
+   "panel.log",
+   "panel.state",
+   "panel.timeline"
+  ],
+  "textView": "d78c852f6e6dbaf97f4f97feef1e76ca728c45719b067f3d3dee5fb3ded18674",
+  "sequence": "a878c12acf9350c1055a50a3bdc22d53832517f577875e0aaadf5ac6b4d8d80c"
+ },
+ {
+  "file": "src/starters/replication.json",
+  "sha256": "0674c72c9e55a3571bf40caf7d36718d5c8f30bf6a2e605ba57817ed88dfe469",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "blocks[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "panel.checks",
+   "panel.replicas",
+   "panel.table"
+  ],
+  "textView": "6ff89e9091b1ed22b767f61c9495af59a4668a91849830a2fe15141086af89ae",
+  "sequence": "214155949932ca4bdfbf5d6e00a590811563bf9230d8b1cded64a1a4a018abc6"
+ },
+ {
+  "file": "src/starters/resilience.json",
+  "sha256": "8be50a0fd9b669c9a85e3e030cf22432e6f6da7a8261e4032176f39dc6b46e40",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "blocks[0].tabs[0].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "blocks[0].tabs[1].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "blocks[0].tabs[2].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "panel.budget",
+   "panel.checks",
+   "panel.state",
+   "panel.table",
+   "panel.waterfall"
+  ],
+  "textView": "838f20ab1ccded074a1c895ca84d1fe2ef1faac37b7a65ecf2f7c746c736cf02",
+  "sequence": "826f84d583565e42908f331f861207a1421e9b3c921ca321a56688e744763e59"
+ },
+ {
+  "file": "src/starters/rollout.json",
+  "sha256": "0064b2ab53f70dad8b0475b9b024851fae111040275d1c5a51b28f1fdad0b870",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "blocks[0].tabs[0].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "blocks[0].tabs[1].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves",
+   "blocks[0].tabs[2].sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "panel.budget",
+   "panel.checks",
+   "panel.table",
+   "panel.tiles"
+  ],
+  "textView": "b504fa4db5f65cb694e471ecd1007b68c0f89bcd5aa278acc6a5b12ba6a5c674",
+  "sequence": "b92e5d73cb18721e30ed2fdec3b391b0fdaa43dec69df79b62882ed28b1f4645"
+ },
+ {
+  "file": "src/starters/screen-clips.json",
+  "sha256": "e7ed5e5b2e8c2d54297b97fdf5193d6e6764715768e03167d427aaee5a1a2219",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.drilldown",
+   "layout.grid-24",
+   "layout.named",
+   "media.scene-raccoon-at-night",
+   "media.screen-playing",
+   "panel.screen"
+  ],
+  "textView": "43999a1c7c41b58bcbe5ceb236e15854860c8060add1ede034c0553d6dee07ce",
+  "sequence": "d7f3694ad8174c504af99124713fb59f2e86fc5a1a98f9e1b339aac0be435e9e"
+ },
+ {
+  "file": "src/starters/security-response.json",
+  "sha256": "bacfcb5db6ecb1ba9c88949dd4e8cbcfb1ab95154bd99fd5a213313adc77cde6",
+  "errors": [],
+  "warnings": [],
+  "notes": [
+   "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+  ],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "layout.named",
+   "panel.dispatch",
+   "panel.homemap",
+   "panel.security"
+  ],
+  "textView": "29061dbe21c57ad485ad040f34a4e4719ef691be34e682d95393872910b00f0a",
+  "sequence": "d92ec45a5cf3aa84e2a153fa7131a88164457236586914f34837678b071f9e25"
+ },
+ {
+  "file": "src/starters/software-systems.json",
+  "sha256": "1f5b4c4feecd80c12cb75f1cbd39a3f8326b9ddd2a74e91fe1a83e31f0ba97e2",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.budget",
+   "panel.checks",
+   "panel.table"
+  ],
+  "textView": "ca9bdbdde628580859535a00be71a9bf8df246bffe4369b05c7e8cd22e8b8686",
+  "sequence": "81d478eb1a0abce0f93892a48898ef570575df82cda4fa8dab82f204b331444c"
+ },
+ {
+  "file": "src/starters/whole-home-outdoors.json",
+  "sha256": "aea766f4b0cd1991feb930c4f1b5e08108a90dfe2186d00a484f400d655ce864",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "document.tab-views",
+   "flow.drilldown",
+   "layout.grid-24",
+   "layout.named",
+   "panel.homemap"
+  ],
+  "textView": "14816f692617eda9aa3c00a37a8d73704960594201ef5fc18bb367297170af64",
+  "sequence": "3fb5c514c8671475287b30856ee662cbecd0299547b0344ce163ae89432eeb79"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-grouped.json",
+  "sha256": "7009aae001b5d618b00b2c7a2f1c8a6c9b59394bfa225b7dfed0b0ba22908dd4",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "layout.free-nodes"
+  ],
+  "textView": "d4a3b4523b7cbed1ae0ec6ec970521bf8611c368aaf77dd008574eb6060c302c",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/round2-input.spec.json",
+  "sha256": "7c27bd7c00ca07c63b73c7b1a7fc0f28de69bc150c259622a258c1727a061e77",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown"
+  ],
+  "textView": "2944b439d560790ee094bd55edaf55feb77e5cadc50515e07df30e1a7e4f2841",
+  "sequence": "c2613aa55accfd6dd65bcc06c7593258b282c436ef78c717879e50b5a7c2e383"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/equipment-lending-A.spec.json",
+  "sha256": "97f713c08502c275716bc45933bbff9079a99bf3ef1c69e790ab0752cf7b197f",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "0393e8535a9b76537e6b07b56a357058cc9303f8282bc7194de4dd878dce8a23",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/equipment-lending-B.spec.json",
+  "sha256": "e5924aa3f5716b7998e54a87cb45ec8f934c548cf4f7902ee9593044c1ff7dfb",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "34c898add68599cc94f54dc03ebf1eaa7d891fe0e34a750ddf022c5f02f67ed3",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/media-platform-A.spec.json",
+  "sha256": "751efa9c553fd689e671668f17420e137244a019eb114a74736bcd70dd839eff",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "8c7e953b6c5ffa7056aacc1aa5c42cc045bc271dbb93084da4e14968975d10b3",
+  "sequence": "4a526f4ac1ad901b70f22f6238ce3b13b975d9314751d4ba3f09b2fb1e6a0d01"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/media-platform-B.spec.json",
+  "sha256": "48faf4d3026d728a430fb88151e4773eda36a204e813bb20895cccc11cc86a64",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "8c7e953b6c5ffa7056aacc1aa5c42cc045bc271dbb93084da4e14968975d10b3",
+  "sequence": "4a526f4ac1ad901b70f22f6238ce3b13b975d9314751d4ba3f09b2fb1e6a0d01"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/research-compute-federation-A.spec.json",
+  "sha256": "6cc5d801bd4b4a409602afbaf3ae714002fa87ea6388be624893043b8d164cdb",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "26775615a03e7656991d3ced94954552f6ad0e6bead677751e70bb7d96dba28e",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/research-compute-federation-B.spec.json",
+  "sha256": "96549f462bd9bbcc15456e786f6c2f6a3985bd00214a755788e6f6bf8911ba08",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "367ad51693e86c4a97bfde07621bc0cacced916c493815a30df32821c7d203f6",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/signage-distribution-A.spec.json",
+  "sha256": "7d0713f49639d22f9e2bb831ca21e7334fff594c833f81051d65b0f443736911",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "2fad9977576adc0e74c0bb142ee9c0d9e3581682b839c0d600b4e348c126ead0",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/auto-arrange-training/sources/signage-distribution-B.spec.json",
+  "sha256": "08fc747bcda1dec55a5a303ebfa756d9131a9e80405e65ab0284bb825f1c63cc",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "layout.free-nodes"
+  ],
+  "textView": "90a8e0ed4b98b9a011db5e26fb5225a1c07cf3d66932c18b0dda2f524c891f6a",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/broken-duplicate-panel-id.json",
+  "sha256": "a5f76bb32f4e58be30171414440df29773e75d5878c271b3fb38179f8b4f011d",
+  "errors": [
+   "blocks[0].diagram.panels[1].id: duplicate panel id \"p\""
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.gauge",
+   "panel.state"
+  ],
+  "textView": "b2ec677c350c1c16a692732359fe101a799736879cf4ddfcab0739dc4ca72c96",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/broken-edge-endpoint.json",
+  "sha256": "61ec50a3a27411fd57c1267ecc5a5bb1f8cd0bf23fc05d8682f48cee02a6d7c4",
+  "errors": [
+   "blocks[0].diagram.edges[0].to: \"ghost\" is not a placed node"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "9d3de5d26f5a4c6755c3809395d6066e740e941513f19cf1624037589d82fc20",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/broken-missing-rows.json",
+  "sha256": "3624fdf11fd3975bd457703d354dde0e84324fc5601e25f64e8f4dd8b93523b5",
+  "errors": [
+   "blocks[0].diagram.rows: required — array of rows, each an array of node ids (nested array = stack)"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "3a0748b5f4f1c3031272a455a23885d427b14391859ac9636a8790463c7df4c1",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/broken-unknown-node-in-row.json",
+  "sha256": "678134404316cb3020eb5b8e7ede6e7ebbeb1f1baf84c6afa5adb3d2958df6b7",
+  "errors": [
+   "blocks[0].diagram.rows[0]: unknown node id \"missing\" — define it in nodes or remove it"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "21d1939ff56fa92a441ca32be3b1edc2d1a1b7180e2cda07068de35c1a077689",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/company-overlay/examples/ticket-board/ticket-board.spec.json",
+  "sha256": "822b8000acd14f5a5c34cc1655beffee019185f8cd59f1cb8af51802c148c7bd",
+  "errors": [],
+  "warnings": [
+   "blocks[0].diagram.panels[0].type: unknown panel type \"ticket-board\" — rendering a placeholder (valid: state leds gauge log screen image waterfall orbit zoneframe xray queue thermo battery buffer radar homemap signal tiles inflight phone deviceapp appscreens timeline table data-contract checks budget cost trace replicas truth-table funnel grid chime dispatch edit-history live-status security status-controls)"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "panel.ticket-board"
+  ],
+  "textView": "33c14a7a9d4775dc62abcd8fd1d72c6054b17cb3c782656c173ae43cc4ee1293",
+  "sequence": "ffa20c2dfd74207a657237a82e7dce949e49b121c80055d8c503e14ba11ed508"
+ },
+ {
+  "file": "tests/fixtures/lint-crowded.json",
+  "sha256": "5819bb2ea61f232731cc95737fa9a7e3d712684ad3fb8bad6cfb942497917746",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [
+   "blocks[0].diagram.edges[0].label: \"this label is extremely l…\" (~425px) is longer than its edge can carry (~90px) — shorten it, or the auto-layout will push it far off the line",
+   "blocks[0].diagram: 5 edges cross the corridor between rows 1 and 2 — expect crowding; consider fewer return edges or a second section",
+   "page.protocols.unusedproto: declared but no edge uses kind \"unusedproto\" — remove it or use it"
+  ],
+  "features": [],
+  "textView": "91455eafbb8dbe0a798adb6456103238d096c00fc9d39e03773a8a8d61a75a30",
+  "sequence": "b46937ddbc30adad286fbbd4f12c58ab966e1015a9584367b030477d0af7755d"
+ },
+ {
+  "file": "tests/fixtures/text-view/board.json",
+  "sha256": "f85f951f00e04df14575f8fcd5ecf219d661b41ff836563135500b2f0d0764ca",
+  "errors": [
+   "blocks[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec",
+   "blocks[0].diagram.edges[4].to: \"platform::api\" is not a placed node"
+  ],
+  "warnings": [
+   "blocks[0].diagram.steps[3]: \"platform::api->platform::store\" matches no edge (format \"from->to\") — skipped"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.alternates",
+   "flow.drilldown",
+   "flow.failures",
+   "flow.live-status",
+   "flow.missing-work",
+   "flow.panel-visibility",
+   "flow.step-ticket-filter",
+   "flow.story-time",
+   "flow.telemetry",
+   "flow.telemetry-merge",
+   "flow.ticket-availability",
+   "panel.live-status",
+   "panel.state"
+  ],
+  "textView": "4a86bcf0f6918abeeb6b5ffc55bb9a1a78ee4098efc860aac31169839e73c4a6",
+  "sequence": "28f38f47a02d113f587041056af651948b01e7acd590895535d3e045e3963801"
+ },
+ {
+  "file": "tests/fixtures/text-view/platform.json",
+  "sha256": "8d1f30a37b5410a740fec3a251612f11323038cf44d176f9beca526e3088d115",
+  "errors": [
+   "sections[0].diagram: unresolved topology declarations — resolve the approved authored provider snapshot in memory before rendering or validating this spec"
+  ],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [
+   "flow.drilldown",
+   "flow.live-status",
+   "flow.telemetry",
+   "panel.live-status"
+  ],
+  "textView": "422be975722c2aa791cabcf284f0809292c4ac92fb565aae8fde7377a9251e4c",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tests/fixtures/warn-malformed-contract.json",
+  "sha256": "d49a3743013a23c172377daef7c88bf0b5a00f58401c3b87d471618d1c78fa12",
+  "errors": [],
+  "warnings": [
+   "blocks[0].contract.fields[0].k: required — row skipped",
+   "blocks[0].contract.fields[1].link: must be a URL string — link ignored"
+  ],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "93f1c4275fc5b4afe42f1feecd68d9b1757f2965e251f277bdc5cfc51a902c99",
+  "sequence": "0ea5141814bdbfab62c8c2b488f582ac9cdceb87fc1fdad3ac0e0accdf2d1e4b"
+ },
+ {
+  "file": "tools/browser-tests/fixtures/artifact-flowspec-long.json",
+  "sha256": "20a1876f0fc795438f24ef7be5a37934e46b2c0026e8d7cce71783981d43ca8c",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "b3373949b0643bed8e0c5c9e13257ce22623862a68a7d854a735e41ed8db6dc2",
+  "sequence": "53c38677353cfee4d35ad9cb92d65d01c069b471b3dfa2a446cb716ec4713b8f"
+ },
+ {
+  "file": "tools/browser-tests/fixtures/artifact-flowspec.json",
+  "sha256": "d7c4f038110b9c09477fe534f9b073c47b3bd89e474da0f384a173ba7530174c",
+  "errors": [],
+  "warnings": [],
+  "notes": [],
+  "lint": [],
+  "features": [],
+  "textView": "8d9d5cafc4d9f4180cd5f22ddf7834fdc3102ce73601bba23af4765200a62876",
+  "sequence": "99e79b77d2284abdbdcd8eaf43fa615b90434e847614303914500e6626e34d5c"
+ }
+]

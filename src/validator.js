@@ -528,6 +528,10 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     if (n.group && !groups[n.group]) warnings.push(DP + '.nodes.' + id + '.group: group "' + n.group + '" not declared in diagram.groups — drawing an untitled boundary');
   });
   var edgeKeys = {};
+  /* #1502: a pair with at least one connection id follows the parallel-connection rules
+     (errors); a pair without ids keeps the duplicate-edge warning exactly as before. */
+  var taggedPairs = Object.create(null);
+  (d.edges || []).forEach(function(e){ if (edgeHasId(e)) (taggedPairs[e.from + '->' + e.to] || (taggedPairs[e.from + '->' + e.to] = [])).push(e.id); });
   (d.edges || []).forEach(function(e, ei){
     var EP = DP + '.edges[' + ei + ']';
     reviewMetadataErrors(e, EP, errors);
@@ -550,13 +554,25 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     if (!e || !placed[e.to]) errors.push(EP + '.to: "' + (e && e.to) + '" is not a placed node');
     if (e && e.kind && !protos[e.kind]) warnings.push(EP + '.kind: unknown kind "' + e.kind + '" — using "int"; declare it in page.protocols to style it');
     revealFieldWarnings(e, EP, sectionStepCount, warnings);
+    if (e && e.id != null && (typeof e.id !== 'string' || !EDGE_ID_PATTERN.test(e.id)))
+      errors.push(EP + '.id: expected letters, digits, "_" or "-" (a later connection between the same two nodes is referenced as from->to#id)');
     if (e){
-      var ek = e.from + '->' + e.to;
-      if (edgeKeys[ek])
+      var ek = edgeKey(e), pair = e.from + '->' + e.to;
+      if (edgeKeys[ek] && taggedPairs[pair])
+        errors.push(edgeHasId(e) ? EP + '.id: duplicate id "' + e.id + '" on ' + pair + ' — each connection between the same two nodes needs its own id' :
+          EP + ': a second "' + pair + '" connection without an id — when connections between the same two nodes carry ids, only one may go without; give this one an id');
+      else if (edgeKeys[ek])
         warnings.push(EP + ': duplicate edge "' + ek + '" — the engine keys edges by from->to, so the second declaration overrides the first\'s animation and coin anchors; merge them into one edge or make one a return (swap from/to with ret:true)');
       edgeKeys[ek] = true;
     }
   });
+  /* #1502: "from->to#id" on a pair that has ids, naming none of them. */
+  function unknownEdgeId(key){
+    if (typeof key !== 'string' || Object.prototype.hasOwnProperty.call(edgeKeys, key)) return null;
+    var pair = Object.keys(taggedPairs).filter(function(p){ return key.indexOf(p + '#') === 0; })[0];
+    return pair ? '"' + key + '" names no connection — ' + pair + ' has ids ' + taggedPairs[pair].join(', ') +
+      ', and a plain "' + pair + '" names its connection without an id' : null;
+  }
   FlowBrand.warnings(d.brand, DP + ".brand", warnings);
   var panelIds = {};
   var panelDeclById = {};
@@ -601,7 +617,8 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
       var OP=DP+'.steps['+ti+'].coinOffsets';
       if(!specObject(st.coinOffsets))warnings.push(OP+': expected an object mapping edge keys to {dx, dy} — using automatic positions');
       else Object.keys(st.coinOffsets).forEach(function(key){
-        if(!stepCoinOffset(st,key))warnings.push(OP+'.'+key+': expected {dx, dy} with finite numbers — using the automatic position');
+        if(unknownEdgeId(key))errors.push(OP+'.'+key+': '+unknownEdgeId(key));
+        else if(!stepCoinOffset(st,key))warnings.push(OP+'.'+key+': expected {dx, dy} with finite numbers — using the automatic position');
         else if(!Object.prototype.hasOwnProperty.call(edgeKeys,key) || keys.indexOf(key)<0)warnings.push(OP+'.'+key+': edge must be declared and used by this step — ignored');
       });
     }
@@ -609,7 +626,8 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
       var CP=DP+'.steps['+ti+'].contracts';
       if(!specObject(st.contracts))warnings.push(CP+': expected an object mapping edge keys to JSON contracts — ignored');
       else Object.keys(st.contracts).forEach(function(key){
-        if(!Object.prototype.hasOwnProperty.call(edgeKeys,key) || keys.indexOf(key)<0)warnings.push(CP+'.'+key+': edge must be declared and used by this step — skipped');
+        if(unknownEdgeId(key))errors.push(CP+'.'+key+': '+unknownEdgeId(key));
+        else if(!Object.prototype.hasOwnProperty.call(edgeKeys,key) || keys.indexOf(key)<0)warnings.push(CP+'.'+key+': edge must be declared and used by this step — skipped');
         if(st.contracts[key]!==null && !validJsonContract(st.contracts[key]))warnings.push(CP+'.'+key+': expected {json: JSON value, title?: string} or null — skipped');
       });
     }
@@ -617,7 +635,8 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
       var FP = DP + '.steps[' + ti + '].failures';
       if (typeof st.failures !== 'object' || Array.isArray(st.failures)) errors.push(FP + ': expected an object mapping edge keys to dropped or blocked');
       else Object.keys(st.failures).forEach(function(key){
-        if (!Object.prototype.hasOwnProperty.call(edgeKeys,key)) errors.push(FP + ': unknown edge \"' + key + '\" (format from->to)');
+        if (unknownEdgeId(key)) errors.push(FP + ': ' + unknownEdgeId(key));
+        else if (!Object.prototype.hasOwnProperty.call(edgeKeys,key)) errors.push(FP + ': unknown edge \"' + key + '\" (format from->to)');
         if (COMM_FAILURE_MODES.indexOf(st.failures[key]) < 0) errors.push(FP + '.' + key + ': expected dropped or blocked');
       });
     }
@@ -644,7 +663,8 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     if (!keys.length && !Object.keys(failures).length && !nds.length && !patch && !tonePatch && !specObject(visibility) && !(st && st.time != null))
       warnings.push(DP + '.steps[' + ti + ']: no edge/edges, nodes, panels, tone, panelVisibility, or time — give it something to show');
     keys.forEach(function(k){
-      if (!edgeKeys[k]) warnings.push(DP + '.steps[' + ti + ']: "' + k + '" matches no edge (format "from->to") — skipped');
+      if (unknownEdgeId(k)) errors.push(DP + '.steps[' + ti + ']: ' + unknownEdgeId(k));
+      else if (!edgeKeys[k]) warnings.push(DP + '.steps[' + ti + ']: "' + k + '" matches no edge (format "from->to") — skipped');
     });
     nds.forEach(function(id){
       if (!placed[id]) warnings.push(DP + '.steps[' + ti + '].nodes: "' + id + '" is not a placed node — skipped');
@@ -683,7 +703,8 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
       warnings.push(DP + '.steps[' + ti + '].lane: lane "' + st.lane + '" not declared in page.lanes — neutral pill');
     if (st && st.link && typeof st.link !== 'string') warnings.push(DP + '.steps[' + ti + '].link: must be a URL string — link ignored');
     if (st && Array.isArray(st.packets)) st.packets.forEach(function(pk, ki){
-      if (!pk || !edgeKeys[pk.edge]) warnings.push(DP + '.steps[' + ti + '].packets[' + ki + ']: "' + (pk && pk.edge) + '" matches no edge — skipped');
+      if (pk && unknownEdgeId(pk.edge)) errors.push(DP + '.steps[' + ti + '].packets[' + ki + ']: ' + unknownEdgeId(pk.edge));
+      else if (!pk || !edgeKeys[pk.edge]) warnings.push(DP + '.steps[' + ti + '].packets[' + ki + ']: "' + (pk && pk.edge) + '" matches no edge — skipped');
     });
   });
 }

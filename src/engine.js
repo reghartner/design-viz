@@ -284,7 +284,7 @@ function nodeReferenceLinks(diagram,id,options){
       [].concat(step.traceMatch || []).some(function(m){return m && m.nodeId===id;}) ||
       (step.tone && Object.prototype.hasOwnProperty.call(step.tone,id)) ||
       (Array.isArray(step.conditions) && step.conditions.some(function(c){return c && c.nodeId===id;})) ||
-      (diagram.edges || []).some(function(e){return (e.from===id || e.to===id) && keys.indexOf(e.from+'->'+e.to)>=0;});
+      (diagram.edges || []).some(function(e){return (e.from===id || e.to===id) && keys.indexOf(edgeKey(e))>=0;});
     if(involved)code(step.codeRefs,'Related step code',label(step.title,label(step.id,'Step '+(index+1))));
   });
   return out;
@@ -505,7 +505,7 @@ function applyStepNodeFocus(nodeEls, step, edgeIds){
 /* Failed communications are local to one beat, never carried like state. */
 function communicationFailureText(diagram,failures){
   return Object.keys(failures || {}).map(function(key){
-    var edge = (diagram.edges || []).find(function(e){return e.from + '->' + e.to === key;});
+    var edge = (diagram.edges || []).find(function(e){return edgeKey(e) === key;});
     if (!edge) return '';
     var nodes = diagram.nodes || {};
     return (failures[key] === 'blocked' ? 'Not sent: ' : 'Dropped: ') +
@@ -1185,7 +1185,7 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
   (d.edges || []).forEach(function(e, i){
     var id = prefix + '-e' + i;
     var k = protos[e.kind] ? e.kind : 'int';
-    edgeIds[e.from + '->' + e.to] = {domId:id, e:e, kind:k, idx:i};
+    edgeIds[edgeKey(e)] = {domId:id, e:e, kind:k, idx:i}; /* #1502: from->to, or from->to#id for a parallel connection */
     if (L.routing === 'lanes') s += '<path class="lane-bridge" data-dv-edge="'+i+'"'+fragmentAttrs(e)+' stroke="'+SK.bg+'" d="'+edgePath(e,L,ADJ[i])+'"/>';
     s += '<path id="' + id + '" class="edge dv-protocol-stroke ' + (e.ret ? 'retm' : 'main') + (e.delta === true ? ' dvd' : '') + (reviewEdgeBaseline(d,e) ? ' review-baseline' : '') + '"' +
          ' data-dv-edge="' + i + '"' +
@@ -1339,13 +1339,13 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
     return badge;
   }
   (d.edges || []).forEach(function(e){
-    var info = edgeIds[e.from + '->' + e.to];
+    var info = edgeIds[edgeKey(e)];
     var path = svg.getElementById(info.domId);
     info.pathEl = path;
     info.haloEl = svg.querySelector('path.halo[data-dv-edge=\"' + info.idx + '\"]');
     var len = pathLength(path);
     var mid = pathPointAt(path, len * 0.5);
-    var edgeSteps = stepsByEdge[e.from + '->' + e.to] || [];
+    var edgeSteps = stepsByEdge[edgeKey(e)] || [];
     var stepN = edgeSteps.length ? edgeSteps[0] : 0;
     var coinLeft = mid.x, coinLeftY = mid.y;
 
@@ -1367,7 +1367,7 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
         g.setAttribute('id', prefix + '-coin-' + n);
         g.setAttribute('data-dv-step', String(d._sourceIndices ? d._sourceIndices[n - 1] : n - 1));
         g.setAttribute('data-dv-coin-edge', String(info.idx));
-        g.setAttribute('data-dv-coin-key', e.from + '->' + e.to);
+        g.setAttribute('data-dv-coin-key', edgeKey(e));
         markFragmentElement(g, e);
         var c = document.createElementNS(SVGNS, 'circle');
         c.setAttribute('cx', mid.x); c.setAttribute('cy', mid.y); c.setAttribute('r', COIN_R);
@@ -1376,7 +1376,7 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
         t.textContent = n;
         g.appendChild(c); g.appendChild(t); svg.appendChild(g);
         if (stepDelta) deltaBadge(g, mid.x + 13, mid.y - 13, d.steps[n - 1], d.steps[n - 1].title || d.steps[n - 1].id || 'step ' + n, true);
-        var fixed = stepCoinOffset(d.steps[n - 1], e.from + '->' + e.to);
+        var fixed = stepCoinOffset(d.steps[n - 1], edgeKey(e));
         if (fixed) g.classList.add('coin-placed');
         group.coins.push(g); group.bases.push(base); group.deltas.push(stepDelta); group.fixed.push(fixed);
       });
@@ -1434,7 +1434,7 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
     coinRects.forEach(function(r){ obstacles.push({x: r.x, y: r.y, w: r.w, h: r.h, hard: true}); });
     deltaRects.forEach(function(r){ obstacles.push(r); });
     (d.edges || []).forEach(function(e){
-      var info = edgeIds[e.from + '->' + e.to];
+      var info = edgeIds[edgeKey(e)];
       var path = svg.getElementById(info.domId);
       var len = pathLength(path);
       for (var t = 18; t < len - 8; t += 36){

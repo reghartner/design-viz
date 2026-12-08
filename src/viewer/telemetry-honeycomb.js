@@ -22,7 +22,7 @@ function telemetryHoneycombJobs(bindings){
 }
 function telemetryHoneycombBindings(page){return telemetryBindings(function(fn){sectionRecords(page).forEach(function(record){var d=record.section.diagram || {};
   Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,page);});
-  (d.edges || []).forEach(function(edge){fn(edge,edge.from+'->'+edge.to,page);});
+  (d.edges || []).forEach(function(edge){fn(edge,edgeKey(edge),page);});
 });});}
 /* Hosted listTools is metadata-only. Schema discovery follows explicit consent;
    legacy hosts that already publish schemas retain their existing contract. */

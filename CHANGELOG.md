@@ -1,5 +1,17 @@
 # Changelog
 
+## Parallel connections, phase 3: data on connections (2026-12-08)
+
+- Each connection between the same two nodes carries its own data (#1506, epic #1501): its
+  tickets and live status colour (canvas, popover, Sequence and Steps views), its metrics
+  (cards, cues, per-step verdicts and the Sequence values), its JSON wire contract and section
+  contract wires, its declared trace spans (and the steps that inherit them), and the compare
+  view's Sequence and Steps highlight. Everything keys a tagged connection as `from->to#id`.
+- On a pair with an id, the plain connection's own JSON contract is no longer skipped; a step
+  on `from->to#id` with `traceMatch.nodeId` set to the receiving node no longer warns.
+- The Workbench metrics and trace editors find a tagged connection by its key. Trace import still makes one connection per service pair. Pairs without ids
+  behave exactly as before. See [Parallel connections](docs/parallel-connections.md).
+
 ## Parallel connections between the same two nodes, phase 1 (2026-12-07)
 
 - A pair of nodes can carry more than one connection in the same direction (#1502, epic

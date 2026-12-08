@@ -538,7 +538,7 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     if(e && e.contract!=null && !validJsonContract(e.contract))warnings.push(EP+'.contract: expected {json: JSON value, title?: string} — skipped');
     deltaWarnings(e, EP, warnings);
     trackingWarnings(e, EP, warnings);
-    if(e)carrierTraceMatchWarning(e, d, 'edge', e.from + '->' + e.to, EP, warnings);
+    if(e)carrierTraceMatchWarning(e, d, 'edge', edgeKey(e), EP, warnings);
     if(e && e.curveControls!=null && !validCurveControls(e.curveControls))
       errors.push(EP+'.curveControls: expected 3n-1 endpoint-relative cubic controls (2..95), with t: 0..1 and finite dx/dy between -100000 and 100000');
     if(e && e.curveControls!=null && e.curvePoints!=null)
@@ -606,7 +606,7 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
     var keys = stepKeys(st);
     var failures = stepFailures(st);
     // #1196: a connection gets a trace time only when traceMatch.nodeId is the node it ends at.
-    var ends = keys.filter(function(k){return typeof k === 'string' && k.indexOf('->') > 0;}).map(function(k){var i = k.indexOf('->');return {key:k, from:k.slice(0, i), to:k.slice(i + 2)};});
+    var ends = keys.map(function(k){var e = edgeKeyEnds(k);return e && {key:k, from:e.from, to:e.to};}).filter(Boolean); // #1506: from->to#id ends at to
     if (st && ends.length) (Array.isArray(st.traceMatch) ? st.traceMatch : [st.traceMatch]).forEach(function(m, mi){
       if (!m || typeof m !== 'object' || typeof m.nodeId !== 'string' || !m.nodeId || ends.some(function(e){return e.to === m.nodeId;})) return;
       var at = DP + '.steps[' + ti + '].traceMatch' + (Array.isArray(st.traceMatch) ? '[' + mi + ']' : '') + ".nodeId: '" + m.nodeId + "' is ";
@@ -821,7 +821,7 @@ function referenceTraceDeclarationWarnings(d,DP,warnings){
     Object.keys(declared).forEach(function(key){var miss=FlowCanon.traceReferenceMiss(declared[key],spans);if(miss)warnings.push(at+'.trace.spans.'+key+': '+miss);});
   }
   if(specObject(d.nodes))lit.nodes.forEach(function(id){if(specObject(d.nodes[id]) && !imported('nodes',id))check(d.nodes[id],DP+'.nodes.'+id);});
-  (Array.isArray(d.edges)?d.edges:[]).forEach(function(e,i){if(specObject(e) && lit.edges.indexOf(e.from+'->'+e.to)>=0 && !imported('edges',e.from+'->'+e.to))check(e,DP+'.edges['+i+']');});
+  (Array.isArray(d.edges)?d.edges:[]).forEach(function(e,i){if(specObject(e) && lit.edges.indexOf(edgeKey(e))>=0 && !imported('edges',edgeKey(e)))check(e,DP+'.edges['+i+']');});
 }
 /* #1290: steps inherit the trace spans declared on the carriers they light. Warn, in plain words,
    when a traceScope skip names a span the carrier does not declare or a carrier the step does
@@ -831,7 +831,7 @@ function referenceTraceDeclarationWarnings(d,DP,warnings){
 function traceScopeWarnings(d,DP,warnings){
   var steps=Array.isArray(d.steps)?d.steps:[];
   function declared(kind,id){
-    var value=kind==='node'?(specObject(d.nodes) && d.nodes[id]):(Array.isArray(d.edges)?d.edges:[]).find(function(e){return specObject(e) && e.from+'->'+e.to===id;});
+    var value=kind==='node'?(specObject(d.nodes) && d.nodes[id]):(Array.isArray(d.edges)?d.edges:[]).find(function(e){return specObject(e) && edgeKey(e)===id;});
     var spans=specObject(value) && specObject(value.trace) && specObject(value.trace.spans)?value.trace.spans:null;
     return spans && Object.keys(spans).filter(function(k){return specObject(spans[k]);}).map(function(k){return {key:k,role:spans[k].role};});
   }

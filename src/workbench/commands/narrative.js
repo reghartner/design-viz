@@ -616,7 +616,7 @@ function traceScopeCarriers(d,st){
   function spansOf(v){var sp=v && v.trace && typeof v.trace==='object' && v.trace.spans && typeof v.trace.spans==='object' && !Array.isArray(v.trace.spans)?v.trace.spans:{};
     return Object.keys(sp).filter(function(k){return sp[k] && typeof sp[k]==='object' && !Array.isArray(sp[k]);}).map(function(k){return {key:k,span:sp[k],role:sp[k].role};});}
   var out=keys.filter(function(k){return failures[k]!=='dropped' && failures[k]!=='blocked';}).map(function(k){
-    var e=edges.find(function(x){return x && x.from+'->'+x.to===k;}),from=e && nodes[e.from],to=e && nodes[e.to];
+    var e=edges.find(function(x){return x && edgeKey(x)===k;}),from=e && nodes[e.from],to=e && nodes[e.to];
     var title=e?(from && from.title || e.from)+' → '+(to && to.title || e.to):k;
     return {kind:'edge',id:k,title:title,spans:e?spansOf(e):[]};
   });

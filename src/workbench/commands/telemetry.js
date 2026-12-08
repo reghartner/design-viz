@@ -643,8 +643,9 @@ function telemetryCarrierTarget(text,raw,target,context){
     if(!telemetryObject(out.resolved))return {error:'Node not found. Render and select it again.'};
   }else{
     var edge=Array.isArray(d.edges)?d.edges[target.index]:null;
-    if(!telemetryObject(edge) || target.key && builderEdgeKey(edge)!==target.key)return {error:'The connection changed. Render and select it again.'};
-    out.id=builderEdgeKey(edge);out.resolved=edge;
+    // #1506: a parallel connection is from->to#id (src/core/paths.js edgeKey).
+    if(!telemetryObject(edge) || target.key && edgeKey(edge)!==target.key)return {error:'The connection changed. Render and select it again.'};
+    out.id=edgeKey(edge);out.resolved=edge;
   }
   if(telemetryTextBox(out.resolved))return {error:'Text boxes do not carry telemetry.'};
   var owner=typeof FlowTopology!=='undefined'?FlowTopology.origin(d,target.kind==='node'?'nodes':'edges',out.id):null,imports=Array.isArray(got.d.topologyImports)?got.d.topologyImports:[];
@@ -656,7 +657,7 @@ function telemetryCarrierTarget(text,raw,target,context){
   }else{
     var edges=Array.isArray(got.d.edges)?got.d.edges:[];
     var local=target.kind==='node'?(telemetryObject(got.d.nodes) && telemetryOwn(got.d.nodes,target.id)?got.d.nodes[target.id]:null)
-      :telemetryObject(edges[target.index]) && builderEdgeKey(edges[target.index])===out.id?edges[target.index]:edges.find(function(e){return builderEdgeKey(e)===out.id;});
+      :telemetryObject(edges[target.index]) && edgeKey(edges[target.index])===out.id?edges[target.index]:edges.find(function(e){return edgeKey(e)===out.id;});
     if(!telemetryObject(local))return {error:'Authored carrier not found. Render and select it again.'};
     if(telemetryTextBox(local))return {error:'Text boxes do not carry telemetry.'};
     out.path=target.kind==='node'?got.path.concat(['nodes',target.id]):got.path.concat(['edges',edges.indexOf(local)]);
@@ -1260,7 +1261,7 @@ function traceSpansState(raw,target,context){
     if(bi && telemetryObject(bi[t.field]) && telemetryObject(bi[t.field][rel]))delete bi[t.field][rel].trace;
     try{
       var r=FlowTopology.resolveSource(base,context),rec=specSectionPaths(r)[target.section],d=specValueAt(r,rec.diagram);
-      var carrier=kind==='node'?d.nodes[t.id]:(d.edges || []).find(function(e){return builderEdgeKey(e)===t.id;});
+      var carrier=kind==='node'?d.nodes[t.id]:(d.edges || []).find(function(e){return edgeKey(e)===t.id;});
       if(carrier && telemetryObject(carrier.trace) && telemetryObject(carrier.trace.spans))out.inherited=telemetryClone(carrier.trace.spans);
     }catch(ex){}
     // Hidden means hidden by this document: a hide or a null entry. A span the resolver left out

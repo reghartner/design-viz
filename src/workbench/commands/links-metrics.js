@@ -77,9 +77,9 @@ function linksMetricsModel(text,raw,context){
       carrier('node',node,{kind:'node',id:id,label:title(id)},plain && plain.nodes && plain.nodes[id],owner,owner?id.slice(owner.as.length+2):id);
     });
     (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge,index){
-      if(!edge || typeof edge!=='object')return;var key=builderEdgeKey(edge);
-      var local=authored && Array.isArray(authored.edges) && authored.edges.some(function(x){return builderEdgeKey(x)===key;});
-      var owner=local?null:origin(d,'edges',key),plainEdge=plain && Array.isArray(plain.edges)?plain.edges.find(function(x){return builderEdgeKey(x)===key;}):null;
+      if(!edge || typeof edge!=='object')return;var key=edgeKey(edge); // #1506: from->to#id for a parallel connection
+      var local=authored && Array.isArray(authored.edges) && authored.edges.some(function(x){return edgeKey(x)===key;});
+      var owner=local?null:origin(d,'edges',key),plainEdge=plain && Array.isArray(plain.edges)?plain.edges.find(function(x){return edgeKey(x)===key;}):null;
       carrier('edge',edge,{kind:'edge',index:index,key:key,label:title(edge.from)+' → '+title(edge.to)+(typeof edge.label==='string' && edge.label?' · '+edge.label:'')},plainEdge,owner,
         owner?key.split('->').map(function(part){return part.slice(owner.as.length+2);}).join('->'):key);
     });

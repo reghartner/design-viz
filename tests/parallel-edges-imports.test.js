@@ -290,6 +290,10 @@ test('13 a label edit on a local connection beside imported ones gets an automat
   const out = resolved(raw);
   assert.deepEqual(plain(d(out).edges).filter(e => e.from === 'shared::api' && e.to === 'shared::store').map(key).sort(), [PAIR, TAGGED, PAIR + '#audit-2'].sort());
   assert.deepEqual(findings(out).errors, []);
+  // The review's case: label "Audit" beside the imported #audit resolves (ids are case-sensitive).
+  const upper = c.planSetEdgeLabel(text, cons, 0, 1, 'Audit', view);
+  assert.equal(upper.error, undefined, upper.error);
+  assert.deepEqual(findings(resolved(JSON.parse(upper.text))).errors, []);
   // A label no imported connection uses still gives the plain automatic id.
   assert.equal(d(JSON.parse(c.planSetEdgeLabel(text, cons, 0, 1, 'retry', view).text)).edges[1].id, 'retry');
   // Re-pointing a local tagged connection onto the imported pair keeps its id clear of theirs.

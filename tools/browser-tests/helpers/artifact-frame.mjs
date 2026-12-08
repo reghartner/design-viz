@@ -92,8 +92,37 @@ function stubClaude(config){
       onSnapshot(next){if(!listeners.has(path))listeners.set(path,new Set());listeners.get(path).add(next);setTimeout(()=>next(snap(path)),0);return ()=>listeners.get(path).delete(next);}});}});
     window.__stubDb={log,put(path,data){docs.set(path,copy(data));persist();notify(path);},state:()=>({docs:Object.fromEntries([...docs].map(([key,value])=>[key,copy(value)])),log:copy(log)})};
   }
-  window.claude=Object.freeze({use:name=>new Promise(resolve=>setTimeout(()=>resolve(
-    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:name==='db'?db:null),0))});
+  /* #1511 config.comments: use('comments') answers a recording customAnchors stub whose domAnchor
+     is purely positional from <html>, ids ignored, as claude.ai's is (contract 0.2.78). The log is
+     window.__comments {registrations, callbacks, placed, compose}; window.__cssPath(el) gives the
+     shell's path. config.comments 'refuse' rejects the registration, as an undeclared capability
+     does. Without it use('comments') is null. window.__asked lists every use() name. */
+  let comments=null;
+  window.__asked=[];
+  if(config.comments){
+    const log=window.__comments={registrations:0,callbacks:null,placed:[],compose:[]};
+    const cssPath=el=>{
+      const parts=[];
+      for(let n=el;n && n.parentElement;n=n.parentElement){
+        const same=Array.prototype.filter.call(n.parentElement.children,c=>c.tagName===n.tagName);
+        parts.unshift(n.tagName.toLowerCase()+':nth-of-type('+(same.indexOf(n)+1)+')');
+      }
+      return ['html'].concat(parts).join(' > ');
+    };
+    window.__cssPath=cssPath;
+    window.__center=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2+scrollX,y:r.top+r.height/2+scrollY};};
+    const controller={
+      placed(map){log.placed.push(JSON.parse(JSON.stringify(map)));},
+      compose(anchor,at,opts){log.compose.push({anchor,at:at instanceof Element?'element':at,opts});return Promise.resolve({opened:true});},
+      domAnchor(el,ev){if(!el.isConnected)throw new TypeError('not in document');return [cssPath(el),ev?{x:ev.clientX+scrollX,y:ev.clientY+scrollY}:window.__center(el)];},
+      open(){return Promise.resolve();},exitMode(){},release(){},areas:false};
+    comments=Object.freeze({customAnchors(callbacks){
+      log.registrations++;log.callbacks=callbacks;
+      return config.comments==='refuse'?Promise.reject({code:'not_granted',message:'not declared'}):Promise.resolve(controller);
+    }});
+  }
+  window.claude=Object.freeze({use:name=>{window.__asked.push(name);return new Promise(resolve=>setTimeout(()=>resolve(
+    name==='artifact'?(config.artifact===false?null:artifact):name==='user'?user:name==='db'?db:name==='comments'?comments:null),0));}});
 }
 
 // Registers the host server for the calling spec file and returns its helpers.

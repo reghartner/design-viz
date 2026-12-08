@@ -3,13 +3,16 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {test,expect,chooseNavigation} from '../helpers/test.mjs';
 import {repo} from '../helpers/prepare.mjs';
+import {checkout} from '../fixtures/sequence-view.mjs';
 
 /* Published claude.ai artifacts declare comments {composer_only, customAnchors}.
    The page then owns pin placement: threads on a hidden Tab/View stay unplaced,
    "Go to" (reveal) switches Tab/View, a step-caption comment is saved against
    the shown step's numbered button and replays that step, and step controls
    keep working in comment mode. The shell is a recording stub whose domAnchor
-   matches claude.ai (contract 0.2.78): purely positional, ids ignored. */
+   matches claude.ai (contract 0.2.78): purely positional, ids ignored.
+   #1511: the section Show switch (Diagram/Sequence/Steps) and the Sequence Paths, Zoom and
+   "Show detail text" controls also keep working in comment mode. */
 const diagram=(node,title,steps)=>({view:'step',autoplay:false,nodes:{[node]:{title}},rows:[[node]],steps:steps.map((text,i)=>({id:node+'-'+i,text,nodes:[node]}))});
 const raw={page:{title:'Comment anchors',blocks:[{tabs:[
  {label:'Overview',defaultView:'sequence',views:[{id:'sequence',name:'Sequence',presentation:'standard',sections:['ring']},{id:'answer',name:'Answer',presentation:'standard',sections:['reply']}],sections:[
@@ -135,6 +138,40 @@ test('step captions anchor to the shown step button; Tabs, Views and step contro
  await expect(page.locator('html')).not.toHaveClass(/dv-commenting/);
  await ringLine.click();
  expect(await composeCount(page)).toBe(2);
+});
+
+// #1511 The Show switch and the Sequence/Steps controls act normally in comment mode.
+test('the Show switch, Paths, Zoom and Show detail text keep working in comment mode',async({page,server})=>{
+ await page.setViewportSize({width:1600,height:1000});
+ await page.addInitScript(stubClaude);
+ const root=await open(page,server,checkout('aurora')),sec=root.locator('#section-checkout');
+ const show=name=>sec.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name,exact:true});
+ const pathChoice=name=>sec.getByRole('group',{name:'Paths',exact:true}).getByRole('button',{name,exact:true});
+ const zoom=sec.getByRole('group',{name:'Zoom',exact:true});
+ await expect(sec.locator('.boardcanvas svg').first()).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.__comments.placed.length)).toBeGreaterThan(0);
+ await page.evaluate(()=>window.__comments.callbacks.mode(true));
+ await expect(page.locator('html')).toHaveClass(/dv-commenting/);
+ await show('Sequence').click();
+ await expect(show('Sequence')).toHaveAttribute('aria-pressed','true');
+ await expect(sec.locator('.sequence-view')).toBeVisible();
+ await pathChoice('Storage failure').click();
+ await expect(pathChoice('Storage failure')).toHaveAttribute('aria-pressed','true');
+ await expect(zoom.locator('.seq-zoom-value')).toHaveText(/\d+%/);
+ const before=await zoom.locator('.seq-zoom-value').textContent();
+ await zoom.getByRole('button',{name:'Zoom in',exact:true}).click();
+ await expect(zoom.locator('.seq-zoom-value')).not.toHaveText(before);
+ await zoom.getByRole('button',{name:'Show detail text',exact:true}).click();
+ await expect(zoom.getByRole('button',{name:'Show detail text',exact:true})).toHaveAttribute('aria-pressed','true');
+ await show('Steps').click();
+ await expect(sec.locator('.steps-view')).toBeVisible();
+ await show('Diagram').click();
+ await expect(show('Diagram')).toHaveAttribute('aria-pressed','true');
+ await expect(sec.locator('.boardcanvas')).toBeVisible();
+ expect(await composeCount(page),'the controls compose nothing').toBe(0);
+ // Comment mode is still on: the section heading composes.
+ await sec.locator('.sec-h').click();
+ await expect.poll(()=>composeCount(page)).toBe(1);
 });
 
 // (g) One section shown by two Views, in a different position in each: a

@@ -30,7 +30,7 @@
    rollups and telemetry view the diagram paints with; null on a board with no ticket
    references or missing-work markers while Metrics is off, and the views are then exactly as
    above. live is false (no legend, tickets or status) without either, or while Live is off.
-     status: {live, labels: {state: label}, nodes: {id: {state, tickets}}, edges: {'from->to': {state, tickets}},
+     status: {live, labels: {state: label}, nodes: {id: {state, tickets}}, edges: {edgeKey: {state, tickets}},
               steps: {sourceIndex: [ticket key, ...]}, tickets: {key: {state, label, title, url}},
               metrics: null (Metrics overlay off) | {window, carriers: {id: {headline,
                        rows: [{label, text}], verdict, verdictLabel, bucket, seal}}}}

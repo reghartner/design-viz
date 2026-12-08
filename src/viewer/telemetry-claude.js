@@ -385,7 +385,7 @@ function telemetryGrafanaBound(page){
   return telemetryGrafanaJobs(telemetryBindings(function(fn){sectionRecords(page).forEach(function(record){
     var d=record.section.diagram || {};
     Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,page);});
-    (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge){fn(edge,edge && typeof edge==='object'?edge.from+'->'+edge.to:null,page);});
+    (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge){fn(edge,edge && typeof edge==='object'?edgeKey(edge):null,page);});
   });})).length>0;
 }
 function telemetryGrafanaError(message,state){var error=new Error(message);if(state)error.state=state;return error;}
@@ -415,7 +415,7 @@ function createTelemetryGrafana(page,win,now,bound){
   function detail(error){var text=error && typeof error.message==='string'?error.message.replace(/[\x00-\x1f\x7f]/g,' ').trim():'';return text.length>160?text.slice(0,159)+'…':text || code(error);}
   function needed(){
     var bindings=ctl && ctl.telemetry && typeof ctl.telemetry.bindings==='function'?ctl.telemetry.bindings():null;
-    if(!bindings || !bindings.length)bindings=telemetryBindings(function(fn){sectionRecords(current).forEach(function(record){var d=record.section.diagram || {};Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,current);});(d.edges || []).forEach(function(e){fn(e,e.from+'->'+e.to,current);});});});
+    if(!bindings || !bindings.length)bindings=telemetryBindings(function(fn){sectionRecords(current).forEach(function(record){var d=record.section.diagram || {};Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,current);});(d.edges || []).forEach(function(e){fn(e,edgeKey(e),current);});});});
     var tools=[];telemetryGrafanaJobs(bindings).forEach(function(job){job.signals.forEach(function(s){var name={grafana:'query_prometheus',loki:'query_loki_logs',sql:'query_sql',cloudwatch:'query_cloudwatch',cloudwatchLogs:'query_cloudwatch_logs'}[s.source];if(tools.indexOf(name)<0)tools.push(name);});});return tools;
   }
   function connect(refresh){

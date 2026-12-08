@@ -32,7 +32,7 @@ function contractWireProblem(diagram, wire){
   var matches=steps.filter(function(step){return step && step.id===wire.step;});
   if(matches.length!==1)return 'step must identify exactly one section diagram step';
   var edges=diagram && Array.isArray(diagram.edges)?diagram.edges:[];
-  if(typeof wire.edge!=='string' || !edges.some(function(edge){return edge && edge.from+'->'+edge.to===wire.edge;}) || stepKeys(matches[0]).indexOf(wire.edge)<0)
+  if(typeof wire.edge!=='string' || !edges.some(function(edge){return edge && edgeKey(edge)===wire.edge;}) || stepKeys(matches[0]).indexOf(wire.edge)<0)
     return 'edge must be a declared edge used by this step';
   if(wire.path!=null){
     var paths=diagram && Array.isArray(diagram.paths)?diagram.paths:[];
@@ -66,9 +66,9 @@ function edgeJsonContracts(diagram,step){
   var keys=step?stepDeliveredKeys(step):null;
   edges.forEach(function(edge){
     if(!edge)return;
-    var key=edge.from+'->'+edge.to;
+    var key=edgeKey(edge);
     // Duplicate edge declarations have ambiguous ownership: never show a payload.
-    if(seen[key] || edges.filter(function(e){return e && e.from+'->'+e.to===key;}).length!==1)return;
+    if(seen[key] || edges.filter(function(e){return e && edgeKey(e)===key;}).length!==1)return;
     seen[key]=true;if(keys && keys.indexOf(key)<0)return;
     var overrides=step && step.contracts,value=edge.contract;
     if(overrides && typeof overrides==='object' && !Array.isArray(overrides) && Object.prototype.hasOwnProperty.call(overrides,key))value=overrides[key];

@@ -269,7 +269,7 @@ function telemetryPaintCues(scope,diagram,templates,view,window){
   scope.querySelectorAll('path.edge[data-dv-edge]').forEach(function(path){
     var index=path.getAttribute('data-dv-edge'),edge=(diagram.edges || [])[Number(index)];
     var binding=telemetryObject(edge)?carrierTelemetry(edge,templates):null;if(!binding || !telemetryMetricNames(binding).length)return;
-    var id=edge.from+'->'+edge.to,result=mark(path,id),svg=path.closest('svg');
+    var id=edgeKey(edge),result=mark(path,id),svg=path.closest('svg');
     if(!result || !svg)return;
     if(result.verdict==='done-unproven'){
       path.classList.add('dv-metrics-ghosted');

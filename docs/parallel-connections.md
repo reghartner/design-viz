@@ -87,16 +87,37 @@ without ids.
 A spec with a connection `id` declares the `flow.edge-ids` capability, so an older
 viewer shows its usual "requires Flowview" warning.
 
+## Data on connections
+
+Each connection carries its own data, keyed `from->to` or `from->to#id` (#1506):
+
+- **Tickets and live status.** A connection's `tickets` and `missingWork` colour its own line
+  and label, open its own ticket popover, and colour its own arrow and Steps line in the
+  Sequence and Steps views. A step on `door->cloud#fetch` reads the tagged connection's
+  tickets only, and a `ticketFilter` names them.
+- **Metrics.** A connection's `telemetry` binding gets its own card, canvas cue, per-step
+  verdict and Sequence value. A telemetry provider returns a tagged connection's samples under
+  `from->to#id`.
+- **Wire contracts.** A connection's JSON `contract` shows on the steps that deliver it. Step
+  `contracts` overrides and section contract `wires` name a tagged connection as
+  `from->to#id`. Repeated connections on a pair without ids still show no payload, because
+  their ownership is ambiguous.
+- **Trace spans.** A connection's `trace.spans` are its own; a step on it inherits them, and
+  a step's `traceScope.skip` names it `from->to#id`. A step's `traceMatch.nodeId` is checked
+  against the connection's receiving node. Validation messages name a tagged connection's
+  spans `edges.from->to#id.trace.spans.<name>`.
+- **Compare.** The compare view highlights a changed tagged connection's own arrow in the
+  Sequence and Steps views.
+
+Trace import keeps one connection per pair of services (Chuck, 2026-12-08): a trace names a
+call only by its two services, so two calls between them share one connection.
+
 ## Not yet supported (later phases of #1501)
 
-Phases 1 and 2 cover the spec field, validation, the reader, Sequence, Steps, the text view,
-the Workbench and board editing. A tagged connection is not yet handled by:
+Phases 1 to 3 cover the spec field, validation, the reader, Sequence, Steps, the text view,
+the Workbench, board editing and the data on connections. A tagged connection is not yet
+handled by shared topology (#1507): Canon exports, `edgeTracking`, `edgeOverrides` and hidden
+edges on imports.
 
-- data on connections: wire contract previews, live ticket status, per-step metrics,
-  trace spans and the compare view highlight (board Edit mode and board-sync already
-  place a ticket on the right connection; see "In the Workbench" above);
-- shared topology: Canon exports, `edgeTracking`, `edgeOverrides` and hidden
-  edges on imports.
-
-Until then, keep tickets, metrics, trace spans and wire contracts on a pair's
-first (untagged) connection.
+Until then, give an imported pair's tickets, metrics and trace spans to its first (untagged)
+connection.

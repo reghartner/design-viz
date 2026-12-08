@@ -30,6 +30,16 @@ function edgeIndexByKey(edges, key){
   for (var i = 0; i < edges.length; i++) if (edges[i] && edgeKey(edges[i]) === key) return i;
   return -1;
 }
+/* #1506 The ends a connection key names: {from, to, id} (id null for a plain from->to), or null
+   for a string that is not a connection key. A trailing #id is read only when it is a valid id. */
+function edgeKeyEnds(key){
+  if (typeof key !== 'string') return null;
+  var at = key.indexOf('->');
+  if (at <= 0) return null;
+  var to = key.slice(at + 2), hash = to.lastIndexOf('#'), id = null;
+  if (hash > 0 && EDGE_ID_PATTERN.test(to.slice(hash + 1))){ id = to.slice(hash + 1); to = to.slice(0, hash); }
+  return {from:key.slice(0, at), to:to, id:id};
+}
 /* #1505: the automatic id of a later connection on a pair. Its label reduced to the characters
    an id allows, else "2", "3", …; unique among the ids on that pair (skip: the index of the
    connection itself in edges, so it does not collide with its own id). */

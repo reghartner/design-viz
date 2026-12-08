@@ -108,11 +108,11 @@ function linksTraceModel(text,raw,context){
         via:uses.filter(function(u){return u.nodeId===id;}),declarations:declarations(d.nodes[id],{kind:'node',section:section,id:id},id,title(id),imported)});
     });
     (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge,index){
-      if(!edge || typeof edge!=='object')return;var key=builderEdgeKey(edge);
+      if(!edge || typeof edge!=='object')return;var key=edgeKey(edge); // #1506: from->to#id for a parallel connection
       var imported=typeof FlowTopology!=='undefined' && !!FlowTopology.origin(d,'edges',key);
       elements.push({kind:'edge',section:section,index:index,key:key,label:title(edge.from)+' → '+title(edge.to)+(typeof edge.label==='string' && edge.label?' · '+edge.label:''),imported:imported,
         via:stepEls.filter(function(s){return s.edgeKeys.indexOf(key)>=0;}).reduce(function(all,s){return all.concat(s.matches);},[]),
-        declarations:declarations(edge,{kind:'edge',section:section,index:index,key:key},edge.from+'->'+edge.to,title(edge.from)+' → '+title(edge.to),imported)});
+        declarations:declarations(edge,{kind:'edge',section:section,index:index,key:key},key,title(edge.from)+' → '+title(edge.to),imported)});
     });
   });
   model.groups=Object.keys(groups).sort().map(function(k){var g=groups[k];if(!g.declarations)g.declarations=[];

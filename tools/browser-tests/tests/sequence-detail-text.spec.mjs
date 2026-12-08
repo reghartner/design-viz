@@ -266,7 +266,7 @@ test('6 Paths set to one path: only that path\'s column shows',async({page,serve
   expectLevel(list,'offline alone');
 });
 
-test('7 status board: with Metrics on, the diagram keeps its status colours, ticket keys and metrics under the arrows',async({page,server})=>{
+test('7 status board: with Metrics on, the diagram keeps its status colours, Jira cues and metrics under the arrows',async({page,server})=>{
   const {sec}=await openBoard(page,server,'seq-detail-7');
   const metrics=sec.getByRole('switch',{name:'Metrics overlay',exact:true});
   await expect(metrics).toBeVisible();await metrics.click();await expect(metrics).toHaveAttribute('aria-checked','true');
@@ -277,7 +277,7 @@ test('7 status board: with Metrics on, the diagram keeps its status colours, tic
   await zoom(sec,'100%');
   const drawing=()=>sec.locator('.sequence-view svg.sequence-svg').evaluateAll(svgs=>svgs.map(svg=>svg.innerHTML));
   const without=await drawing();
-  expect(without.join('')).toContain('seq-label-keys');
+  expect(without.join('')).toContain('seq-jira-cue');
   await setDetail(sec,true);await expect(sec.locator('.seq-detail')).toHaveCount(2);
   expect(await drawing()).toEqual(without);
   await expect(sec.locator('.seq-entry[data-seq-path="happy"][data-seq-key="mcu->ingest"]')).toHaveAttribute('data-live-appearance','done');

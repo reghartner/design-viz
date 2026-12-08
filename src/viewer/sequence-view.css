@@ -81,6 +81,36 @@ body .section-show-group.section-show-group .mbtn[data-show-view][aria-pressed="
 .seq-note,.seq-empty{fill:color-mix(in srgb,var(--acc,#38bdf8) 10%,transparent);stroke:var(--dfaint,#7e93b8);stroke-opacity:.5;}
 .seq-empty{stroke-dasharray:4 4;}
 .seq-note-text,.seq-empty-text{fill:var(--dtext,currentColor);font-size:11.5px;}
+/* #1499 a note: its node titles in bold, then the start of its step's text; the (i) button opens the
+   note pop-up. */
+.seq-note-title{fill:var(--dink,currentColor);font-weight:600;}
+.seq-note-info{cursor:pointer;--seq-info:#5263B9;--seq-info-ink:#FFFFFF;}
+.sk-aurora .seq-note-info,body.sk-terminal .seq-note-info,body.sk-blueprint .seq-note-info{--seq-info:#8FB3EE;--seq-info-ink:#06121F;}
+.seq-note-info:focus{outline:none;}
+.seq-info-ring{fill:none;stroke:transparent;stroke-width:2;}
+.seq-note-info:focus-visible .seq-info-ring{stroke:var(--acc,#38bdf8);}
+.seq-info-dot{fill:var(--seq-info);}
+.seq-note-info:hover .seq-info-dot{fill:color-mix(in srgb,var(--seq-info) 80%,#000);}
+.seq-info-glyph{fill:var(--seq-info-ink);font:700 11px 'IBM Plex Sans',sans-serif;pointer-events:none;}
+/* The Sequence pop-ups' close button takes its own line in the flow (no negative bottom margin, as
+   the Diagram view's popover has), so the heading, the step text and the first ticket row always
+   start below it, whatever the fonts. */
+:is(.seq-note-popover,.dv-live-popover.seq-tickets-popover)>.node-link-close{margin-bottom:0;}
+.seq-note-popover-text{font:400 13px/1.45 'IBM Plex Sans',sans-serif;color:var(--dink,inherit);white-space:normal;overflow-wrap:anywhere;min-width:0;}
+.seq-note-popover-text p,.seq-note-popover-text ul,.seq-note-popover-text ol,.seq-note-popover-text pre{margin:0 0 4px;}
+.seq-note-popover-text>:last-child{margin-bottom:0;}
+.seq-note-popover-text ul,.seq-note-popover-text ol{padding-left:18px;}
+.seq-note-popover-text pre{white-space:pre-wrap;}
+.seq-note-popover-tickets{display:flex;flex-direction:column;margin-top:4px;}
+/* #1499 the Jira cue (the diagram's .dv-jira-cue colours): the Jira icon in a small bordered box,
+   the ticket count beside it when there are 2 or more. */
+.seq-jira-cue{cursor:pointer;color:#0c66e4;}
+.seq-jira-cue:focus{outline:none;}
+.seq-jira-box{fill:#edf4ff;stroke:color-mix(in srgb,#0c66e4 45%,#edf4ff);stroke-width:1;}
+.seq-jira-cue:hover .seq-jira-box{stroke:#0c66e4;}
+.seq-jira-cue:focus-visible .seq-jira-box{stroke:var(--acc,#38bdf8);stroke-width:2;}
+.seq-jira-icon{pointer-events:none;}
+.seq-jira-count{fill:#0c66e4;font:700 10.5px 'IBM Plex Mono',monospace;pointer-events:none;}
 /* #1487 Show detail text: the switch at the end of the Zoom row; each path's column of step texts
    beside its diagram, every path's column at one x (applySequenceZoom sets the diagram track,
    --seq-detail-track, to the room the widest drawn path needs; a wider diagram scrolls in its
@@ -136,10 +166,8 @@ button.steps-node{background:none;border:0;padding:0;cursor:pointer;text-decorat
 .seq-column[data-live-appearance] .seq-column-box,.seq-entry[data-live-appearance] .seq-note{fill:color-mix(in srgb,var(--dv-live-color) var(--dv-live-fill,15%),var(--dbg,#fff));
   stroke:var(--dv-live-line);stroke-width:var(--dv-live-node-width,2px);stroke-dasharray:var(--dv-live-dash,none);stroke-opacity:1;}
 .seq-column[data-live-appearance] .seq-column-title{fill:var(--dv-live-ink,var(--dink,currentColor));}
-.seq-column-keys{font:600 9px 'IBM Plex Mono',monospace;fill:var(--dv-live-ink,var(--dfaint,currentColor));opacity:.85;}
 .seq-entry[data-live-appearance] .seq-arrow{stroke:var(--dv-live-color) !important;}
 .seq-entry[data-live-appearance] .seq-head{fill:var(--dv-live-color) !important;}
-.seq-label-keys{font:600 10px 'IBM Plex Mono',monospace;fill:var(--dv-live-color,var(--dfaint,currentColor));}
 /* Verdict colours: the Status panel's proof groups; BLOCKED and MISSING in the Blocked colour. */
 .seq-metric,.seq-verdict,.seq-verdict-mark{--seq-verdict:var(--dfaint,#7e93b8);}
 :is(.seq-metric,.seq-verdict,.seq-verdict-mark)[data-proof-bucket="proven"]{--seq-verdict:color-mix(in srgb,var(--dv-live-done) 72%,var(--dtext,#000));}

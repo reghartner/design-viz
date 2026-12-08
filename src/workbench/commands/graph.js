@@ -518,15 +518,30 @@ function planSetEdgeEndpoint(text, raw, sectionIdx, edgeIdx, field, nodeId, reso
   });
 }
 
-function planSetEdgeLabel(text, raw, sectionIdx, edgeIdx, value){
+/* #1507: the connections a provider owns on the pair from->to of the resolved diagram (its
+   topologyProvenance). A local connection's id must not be one of theirs: the consumer would
+   no longer resolve ("edge collision"). */
+function builderImportedPairEdges(text, resolved, sectionIdx, from, to){
+  if (!resolved) return [];
+  var known = builderDiagram(text, resolved, sectionIdx);
+  if (known.error) return [];
+  var owned = Object.create(null);
+  ((((known.d || {}).topologyProvenance || {}).imports) || []).forEach(function(imp){ (imp.edges || []).forEach(function(key){ owned[key] = true; }); });
+  return (known.d.edges || []).filter(function(o){ return o && o.from === from && o.to === to && owned[builderEdgeKey(o)]; });
+}
+
+function planSetEdgeLabel(text, raw, sectionIdx, edgeIdx, value, resolved){
   /* #1505: set a connection's label. An automatic id (the one its label gives) follows the
-     new label, and every step reference follows the id; an id the author typed stays. */
+     new label, and every step reference follows the id; an id the author typed stays.
+     #1507: with the resolved diagram, the automatic id also skips ids that imported
+     connections on the pair use (they follow the authored edges, so edgeIdx still skips itself). */
   var got = builderDiagram(text, raw, sectionIdx);
   if (got.error) return got;
   var edges = got.d.edges || [], e = edges[edgeIdx], nextId = null;
   if (!e) return {error: 'edge not found — reselect and try again'};
-  if (edgeHasId(e) && e.id === edgeAutoId(edges, e.from, e.to, builderEdgeIdLabel(e.label), edgeIdx)){
-    nextId = edgeAutoId(edges, e.from, e.to, builderEdgeIdLabel(value), edgeIdx);
+  var pool = edges.concat(builderImportedPairEdges(text, resolved, sectionIdx, e.from, e.to));
+  if (edgeHasId(e) && e.id === edgeAutoId(pool, e.from, e.to, builderEdgeIdLabel(e.label), edgeIdx)){
+    nextId = edgeAutoId(pool, e.from, e.to, builderEdgeIdLabel(value), edgeIdx);
     if (nextId === e.id) nextId = null;
   }
   if (!nextId) return planSetField(text, raw, got.path.concat(['edges', edgeIdx]), 'label', value == null ? null : JSON.stringify(value));
@@ -538,15 +553,21 @@ function planSetEdgeLabel(text, raw, sectionIdx, edgeIdx, value){
   });
 }
 
-function planSetEdgeId(text, raw, sectionIdx, edgeIdx, value){
+function planSetEdgeId(text, raw, sectionIdx, edgeIdx, value, resolved){
   /* #1505: set, change or remove a connection's id and retarget every step reference. A
-     pair with ids keeps one connection without an id. */
+     pair with ids keeps one connection without an id. #1507: with the resolved diagram, the
+     pair's imported connections count too, so a local id cannot take an imported one's key. */
   var got = builderDiagram(text, raw, sectionIdx);
   if (got.error) return got;
   var e = (got.d.edges || [])[edgeIdx], next = value == null || value === '' ? null : String(value);
   if (!e) return {error: 'edge not found — reselect and try again'};
   if (next !== null && !EDGE_ID_PATTERN.test(next)) return {error: 'connection ids use letters, digits, _ and - only'};
+  var imported = builderImportedPairEdges(text, resolved, sectionIdx, e.from, e.to);
   var others = got.d.edges.filter(function(o, i){ return i !== edgeIdx && o && o.from === e.from && o.to === e.to; });
+  if (next !== null && imported.some(function(o){ return edgeHasId(o) && o.id === next; }))
+    return {error: 'id "' + next + '" is already used by an imported ' + e.from + '->' + e.to + ' connection'};
+  if (next === null && edgeHasId(e) && imported.some(function(o){ return !edgeHasId(o); }))
+    return {error: e.from + '->' + e.to + ' already has an imported connection without an id, so this one needs an id'};
   if (next !== null && others.some(function(o){ return edgeHasId(o) && o.id === next; }))
     return {error: 'id "' + next + '" is already used by another ' + e.from + '->' + e.to + ' connection'};
   if (next === null && edgeHasId(e) && others.some(function(o){ return !edgeHasId(o); }))

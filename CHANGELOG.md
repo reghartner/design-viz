@@ -12,7 +12,8 @@
   without an id. Through a namespace the id stays last:
   `shared::api->shared::store#audit`, nested imports included.
 - Connect beside an imported connection now adds a local connection with an id no
-  connection on the pair uses, instead of refusing. Exporting a selection, the import
+  connection on the pair uses, instead of refusing. Its label-derived id and the Connection
+  id field stay clear of the imported connections' ids too. Exporting a selection, the import
   picker, the Inspector's tracking and label overrides, and extracting an imported pair to
   a detail all keep each connection separate. A provider binding dropped on a tagged
   connection is reported on that connection, and the Canon entity index follows steps on

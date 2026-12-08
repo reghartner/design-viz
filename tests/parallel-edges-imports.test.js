@@ -22,7 +22,12 @@
    | Workbench: Connect beside an imported connection adds a local tagged connection       | 9    |
    | a local tagged connection beside an imported one resolves; a clashing id is refused   | 10   |
    | export a pair from a selection, import it, extract it to a detail and back            | 11   |
-   | Canon entity index follows a step on a tagged connection                              | 12   | */
+   | Canon entity index follows a step on a tagged connection                              | 12   |
+   | a label edit's automatic id on a local connection skips ids imported ones use         | 13   |
+   | re-pointing a local connection onto an imported pair keeps its id clear of theirs     | 13   |
+   | the Connection id field refuses an imported connection's id, or dropping the id       | 14   |
+   Tests 13 and 14 were added after the GREEN head (lead's request, review of #1510), so they
+   have no red run of their own. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -266,4 +271,47 @@ test('12 the Canon entity index follows a step on a tagged connection', async ()
   const found = diagramsForEntity(index, ref).diagrams[0];
   assert.ok(found, 'the bound node is indexed');
   assert.deepEqual(found.sections[0].paths.flatMap(p => p.steps.map(s => s.id)), ['audit'], 'the step on other->store#audit involves the store');
+});
+
+/* A consumer with a local tagged connection beside the imported api->store and api->store#audit. */
+function besideImported(){
+  const cons = consumer({}, [{id: 'local', edge: PAIR + '#2', text: 'Local'}]);
+  d(cons).edges.push({from: 'shared::api', to: 'shared::store', id: '2', kind: 'int', label: 'describe the hop'});
+  return cons;
+}
+
+test('13 a label edit on a local connection beside imported ones gets an automatic id they do not use', () => {
+  const cons = besideImported(), text = JSON.stringify(cons, null, 2), view = resolved(cons);
+  const plan = c.planSetEdgeLabel(text, cons, 0, 1, 'audit', view);
+  assert.equal(plan.error, undefined, plan.error);
+  const raw = JSON.parse(plan.text);
+  assert.deepEqual(d(raw).edges[1], {from: 'shared::api', to: 'shared::store', id: 'audit-2', kind: 'int', label: 'audit'}, 'the automatic id skips the imported "audit"');
+  assert.equal(d(raw).steps[0].edge, PAIR + '#audit-2', 'the step follows the id');
+  const out = resolved(raw);
+  assert.deepEqual(plain(d(out).edges).filter(e => e.from === 'shared::api' && e.to === 'shared::store').map(key).sort(), [PAIR, TAGGED, PAIR + '#audit-2'].sort());
+  assert.deepEqual(findings(out).errors, []);
+  // A label no imported connection uses still gives the plain automatic id.
+  assert.equal(d(JSON.parse(c.planSetEdgeLabel(text, cons, 0, 1, 'retry', view).text)).edges[1].id, 'retry');
+  // Re-pointing a local tagged connection onto the imported pair keeps its id clear of theirs.
+  const moving = consumer({}, []);d(moving).nodes.other = {title: 'Other'};d(moving).rows = [['local', 'other']];
+  d(moving).edges.push({from: 'other', to: 'shared::store', id: 'audit', label: 'audit'});
+  const moved = c.planSetEdgeEndpoint(JSON.stringify(moving, null, 2), moving, 0, 1, 'from', 'shared::api', resolved(moving));
+  assert.equal(moved.error, undefined, moved.error);
+  const movedEdge = d(JSON.parse(moved.text)).edges[1];
+  assert.equal(movedEdge.from, 'shared::api');assert.notEqual(movedEdge.id, 'audit');assert.ok(movedEdge.id, 'it keeps an id');
+  assert.deepEqual(findings(resolved(JSON.parse(moved.text))).errors, []);
+});
+
+test('14 the Connection id field refuses an id an imported connection on the pair uses', () => {
+  const cons = besideImported(), text = JSON.stringify(cons, null, 2), view = resolved(cons);
+  assert.match(String(c.planSetEdgeId(text, cons, 0, 1, 'audit', view).error), /id "audit" is already used by an imported shared::api->shared::store connection/);
+  assert.match(String(c.planSetEdgeId(text, cons, 0, 1, '', view).error), /already has an imported connection without an id/);
+  const ok = c.planSetEdgeId(text, cons, 0, 1, 'retry', view);
+  assert.equal(ok.error, undefined, ok.error);
+  const raw = JSON.parse(ok.text);
+  assert.equal(d(raw).edges[1].id, 'retry');assert.equal(d(raw).steps[0].edge, PAIR + '#retry');
+  assert.deepEqual(findings(resolved(raw)).errors, []);
+  // Local-only pairs are checked as before (no resolved diagram needed).
+  const local = spec('consumer', {nodes: {a: {}, b: {}}, rows: [['a', 'b']], edges: [{from: 'a', to: 'b'}, {from: 'a', to: 'b', id: 'two'}, {from: 'a', to: 'b', id: 'three'}]});
+  assert.match(String(c.planSetEdgeId(JSON.stringify(local), local, 0, 2, 'two').error), /already used by another a->b connection/);
 });

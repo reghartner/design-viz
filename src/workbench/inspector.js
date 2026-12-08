@@ -266,6 +266,11 @@ function commitSimple(key, valueTextOrNull){
     return applyPlan((session.target.kind==='panel'?planPanelColumnField:planSetField)(parsed.text, parsed.raw, path, key, valueTextOrNull),null,parsed);
   }
 
+/* #1507: the resolved source (imported connections included) for plans that keep a local
+   connection's id clear of imported ones; null when it does not resolve. */
+function inspectorResolved(raw){
+    try{ return session.resolve ? session.resolve(raw) : null; }catch(ex){ return null; }
+  }
 function commitCascade(planFor, opt){
     if(disposed)return false;
     var parsed = parseEditor();
@@ -1509,7 +1514,7 @@ function edgeForm(val, ctx){
     var idRows=edgeHasId(val) || pairCount>1?[frow('Connection id',textControl(edgeHasId(val)?val.id:'',function(v){
       var current=edgeHasId(val)?val.id:null,next=v==null || v===''?null:v;
       if(next===current){formError('');return true;}
-      return commitCascade(function(raw){return planSetEdgeId(session.text(),raw,t.section,t.index,v);},{after:function(){renderInspector();}});
+      return commitCascade(function(raw){return planSetEdgeId(session.text(),raw,t.section,t.index,v,inspectorResolved(raw));},{after:function(){renderInspector();}});
     }))]:[];
     return [
       frow('from', endpoint('from')),
@@ -1524,7 +1529,7 @@ function edgeForm(val, ctx){
       trackingControls(val),
       frow('label', textControl(val.label, function(v){
         // #1505: an automatic id follows the label (planSetEdgeLabel); refresh the id field then.
-        return commitCascade(function(raw){ return planSetEdgeLabel(session.text(), raw, t.section, t.index, v); },edgeHasId(val)?{after:function(){renderInspector();}}:undefined);
+        return commitCascade(function(raw){ return planSetEdgeLabel(session.text(), raw, t.section, t.index, v, inspectorResolved(raw)); },edgeHasId(val)?{after:function(){renderInspector();}}:undefined);
       })),
       frowBlock('Contract JSON',edgeJsonContractControl(val.contract)),
       frowBlock('Curve',curveControls),

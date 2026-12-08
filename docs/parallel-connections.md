@@ -108,7 +108,9 @@ The importer sees each connection on its own, under its provider-relative key:
   name it that way.
 - **A local connection beside an imported one** is the consumer's own: Connect gives it an
   id no connection on the pair uses (an imported one included), and it can be edited and
-  deleted like any local connection. A local connection whose key equals an imported one is
+  deleted like any local connection. Its automatic id from a label edit or a re-point also
+  skips the imported ids, and the Connection id field refuses an imported connection's id
+  (or removing the id while the pair has an imported connection without one). A local connection whose key equals an imported one is
   an "edge collision", as before.
 - In the Workbench, the import picker lists each connection with its own checkbox, the
   Inspector writes tracking and label overrides under the connection's own key, exporting a

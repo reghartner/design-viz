@@ -96,7 +96,8 @@ function stubClaude(config){
      is purely positional from <html>, ids ignored, as claude.ai's is (contract 0.2.78). The log is
      window.__comments {registrations, callbacks, placed, compose}; window.__cssPath(el) gives the
      shell's path. config.comments 'refuse' rejects the registration, as an undeclared capability
-     does. Without it use('comments') is null. window.__asked lists every use() name. */
+     does; 'hold' keeps it pending until the test calls window.__releaseComments(). Without it
+     use('comments') is null. window.__asked lists every use() name. */
   let comments=null;
   window.__asked=[];
   if(config.comments){
@@ -118,7 +119,9 @@ function stubClaude(config){
       open(){return Promise.resolve();},exitMode(){},release(){},areas:false};
     comments=Object.freeze({customAnchors(callbacks){
       log.registrations++;log.callbacks=callbacks;
-      return config.comments==='refuse'?Promise.reject({code:'not_granted',message:'not declared'}):Promise.resolve(controller);
+      if(config.comments==='refuse')return Promise.reject({code:'not_granted',message:'not declared'});
+      if(config.comments==='hold')return new Promise(resolve=>{window.__releaseComments=()=>resolve(controller);});
+      return Promise.resolve(controller);
     }});
   }
   window.claude=Object.freeze({use:name=>{window.__asked.push(name);return new Promise(resolve=>setTimeout(()=>resolve(

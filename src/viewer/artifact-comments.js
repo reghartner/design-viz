@@ -11,8 +11,9 @@
    mode, as do the Show switch and the Sequence Paths and Zoom rows. Without window.claude, a null
    namespace or a refused registration this module stays entirely inert.
    The handle's follow(ctl) points it at a re-rendered page's controller (the artifact Workbench
-   read-only view, #1511); destroy() withdraws every pin and stops comment clicks for good, while
-   the registration with claude.ai, made once per page load, stays. */
+   read-only view, #1511); destroy() withdraws every pin, removes every listener and observer
+   and drops the page, while the registration with claude.ai, made once per page load, stays
+   (a registration still pending then reports no pins and wires nothing). */
 var ARTIFACT_COMMENT_PASS='.explore-navigation,[role="tab"],.schips,.step-transport,.mtoggle,.path-matrix,.path-timeline,.path-chip,.section-show-group,.section-paths,.seq-zoom';
 function artifactCommentClip(text,max){
   text=String(text || '').replace(/\s+/g,' ').trim();
@@ -28,7 +29,7 @@ function wireArtifactComments(ctl,view,win){
   var claude=null;
   try{claude=win.claude;}catch(ex){claude=null;}
   if(!claude || typeof claude.use!=='function')return null;
-  var doc=win.document,ctrl=null,on=false,closed=false,threads=[],frame=0,last=null,ring=null,listening=false,mutations=null,bySection=null,bySectionOf=null,down=null;
+  var doc=win.document,ctrl=null,on=false,closed=false,resizer=null,threads=[],frame=0,last=null,ring=null,listening=false,mutations=null,bySection=null,bySectionOf=null,down=null;
   function sectionOf(el){
     // An edited board re-renders its sections (#828): rebuild when they change.
     if(!bySection || bySectionOf!==ctl.sections){bySection=new Map();bySectionOf=ctl.sections;ctl.sections.forEach(function(rec){bySection.set(rec.sectionEl,rec);});}
@@ -94,7 +95,7 @@ function wireArtifactComments(ctl,view,win){
   }
   function safeReport(force){try{report(force);}catch(ex){}}
   function schedule(){
-    if(!ctrl || frame || !threads.length)return;
+    if(closed || !ctrl || frame || !threads.length)return;
     frame=win.requestAnimationFrame(function(){frame=0;safeReport(false);});
   }
   function observe(){
@@ -103,11 +104,18 @@ function wireArtifactComments(ctl,view,win){
     else if(!want && mutations){mutations.disconnect();mutations=null;}
   }
   function nestedScroll(ev){if(ev.target!==doc && ev.target!==doc.documentElement)schedule();}
+  var VIEW_EVENTS=['diagram-tab-change','tab-view-change','diagram-view-change','navigation-mounted','detail-navigation','reader-zoom-change'];
   function listen(){
-    if(listening)return;listening=true;
-    ['diagram-tab-change','tab-view-change','diagram-view-change','navigation-mounted','detail-navigation','reader-zoom-change'].forEach(function(type){view.addEventListener(type,schedule);});
+    if(listening || closed)return;listening=true;
+    VIEW_EVENTS.forEach(function(type){view.addEventListener(type,schedule);});
     win.addEventListener('resize',schedule);doc.addEventListener('scroll',nestedScroll,true);
-    if(typeof ResizeObserver!=='undefined')new ResizeObserver(schedule).observe(view);
+    if(typeof ResizeObserver!=='undefined'){resizer=new ResizeObserver(schedule);resizer.observe(view);}
+  }
+  function unlisten(){
+    if(!listening)return;listening=false;
+    VIEW_EVENTS.forEach(function(type){view.removeEventListener(type,schedule);});
+    win.removeEventListener('resize',schedule);doc.removeEventListener('scroll',nestedScroll,true);
+    if(resizer){resizer.disconnect();resizer=null;}
   }
   function target(ev){
     var t=ev.target;if(t && t.nodeType!==1)t=t.parentElement;
@@ -198,7 +206,9 @@ function wireArtifactComments(ctl,view,win){
     if(!comments || typeof comments.customAnchors!=='function')return;
     return comments.customAnchors({mode:mode,threads:setThreads,reveal:reveal,composing:function(){}}).then(function(controller){
       if(!controller)return;
-      if(!closed && ctl.views && ctl.views.useSlots)ctl.views.useSlots();
+      // Destroyed while pending: report no pins and wire nothing.
+      if(closed){ctrl=controller;safeReport(true);return;}
+      if(ctl.views && ctl.views.useSlots)ctl.views.useSlots();
       ctrl=controller;listen();safeReport(true);
     });
   }).catch(function(){ctrl=null;mode(false);});
@@ -208,5 +218,14 @@ function wireArtifactComments(ctl,view,win){
       ctl=next;bySection=null;bySectionOf=null;
       if(ctrl){try{if(ctl.views && ctl.views.useSlots)ctl.views.useSlots();}catch(ex){}safeReport(true);}
     },
-    destroy:function(){if(closed)return;mode(false);closed=true;threads=[];observe();safeReport(true);}};
+    /* Comment mode off (its listeners, ring and class), then every other listener and observer,
+       a scheduled frame, and an empty pin set. */
+    destroy:function(){
+      if(closed)return;
+      mode(false);closed=true;threads=[];observe();unlisten();
+      if(frame){win.cancelAnimationFrame(frame);frame=0;}
+      // The shell keeps the callbacks; they must not keep the removed page alive.
+      ctl=view=bySection=bySectionOf=null;
+      safeReport(true);
+    }};
 }

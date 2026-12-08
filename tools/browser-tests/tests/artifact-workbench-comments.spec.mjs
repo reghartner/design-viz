@@ -20,11 +20,50 @@ import {artifactHost,editArtifact,FIXTURE} from '../helpers/artifact-frame.mjs';
    | after a stored version and Back to latest, pins, "Go to" (reveal replays the       | 2    |
    |   step) and step-text comments use the newly rendered page                        |      |
    | editor open: no pins reported, no comment class, clicks do not compose            | 3    |
+   | editor open: every listener and observer of the comment code is removed; later    | 5    |
+   |   resize and scroll report nothing                                                |      |
+   | editor opened while the registration is pending: no pins, nothing wired           | 6    |
    | without window.claude, or with a refused registration, the view is unchanged      | 4    |
    |   (guard: passes before and after #1511)                                          |      |
    The Show switch, Paths, Zoom and "Show detail text" passing through comment mode on a
    published Flowview page: artifact-comment-anchors.spec.mjs. */
 const {openArtifact}=artifactHost(test);
+
+/* Records the comment code's listeners and observers on the window, the document and the
+   read-only view (#artifact-reader-view) while they are active. A handler is the comment code's
+   when its name and a line of its body match src/viewer/artifact-comments.js (the tour has its
+   own "schedule"). window.__wiring() lists the active ones as "where:type:name". */
+function trackWiring(){
+  if(!/\/artifact\/index\.html$/.test(location.pathname))return;
+  const BODY={schedule:'safeReport(false)',nestedScroll:'ev.target!==doc',press:'down={x:ev.clientX',click:'stepChip(el)',
+    hover:'dv-comment-ring',leave:'ev.relatedTarget)hideRing',hideRing:'ring.hidden=true'},records=[];
+  const ours=fn=>typeof fn==='function' && Object.hasOwn(BODY,fn.name) && String(fn).includes(BODY[fn.name]);
+  const where=target=>target===window?'window':target===document?'document':target && target.id==='artifact-reader-view'?'view':null;
+  const capture=options=>typeof options==='boolean'?options:!!(options && options.capture);
+  const add=EventTarget.prototype.addEventListener,remove=EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.addEventListener=function(type,fn,options){
+    const at=where(this);
+    if(at && ours(fn))records.push({target:this,at,type,fn,capture:capture(options),active:true});
+    return add.call(this,type,fn,options);
+  };
+  EventTarget.prototype.removeEventListener=function(type,fn,options){
+    const record=records.find(r=>r.active && r.target===this && r.type===type && r.fn===fn && r.capture===capture(options));
+    if(record)record.active=false;
+    return remove.call(this,type,fn,options);
+  };
+  for(const name of ['ResizeObserver','MutationObserver']){
+    const Original=window[name];
+    window[name]=class extends Original{
+      constructor(fn){super(fn);this.__fn=fn;}
+      observe(target,options){
+        if(ours(this.__fn) && where(target)==='view')records.push({observer:this,at:name,type:'observe',fn:this.__fn,active:true});
+        return super.observe(target,options);
+      }
+      disconnect(){records.forEach(r=>{if(r.observer===this)r.active=false;});return super.disconnect();}
+    };
+  }
+  window.__wiring=()=>records.filter(r=>r.active).map(r=>r.at+':'+r.type+':'+r.fn.name).sort();
+}
 
 const AT=n=>'2026-11-2'+n+'T09:00:00.000Z';
 // Version 1 renames the sorter; version 2 is flowspec.json (Latest).
@@ -184,3 +223,52 @@ for(const [label,claude] of [['without window.claude',null],['with a refused com
     if(claude)expect(await frame.evaluate(()=>window.__comments.compose.length)).toBe(0);
   });
 }
+
+test('5 opening the editor removes every listener and observer of the comment code',async({page,server,audit})=>{
+  await page.addInitScript(trackWiring);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{comments:true}});
+  const {view}=parts(editor);
+  await expect(view.locator('.node[data-dv-node=inbox]')).toContainText('Artifact inbox');
+  await registered(frame);
+  await frame.evaluate(()=>window.__comments.callbacks.mode(true));
+  const chip1=await frame.evaluate(()=>window.__cssPath(document.querySelectorAll('#artifact-reader-view .schip')[0]));
+  await frame.evaluate(a=>window.__comments.callbacks.threads([{id:'t-step1',anchor:a,resolved:false,active:false}]),chip1);
+  await expect.poll(()=>placedKeys(frame)).toEqual(['t-step1']);
+  // Sanity: the tracker sees the comment code's wiring while the read-only view is shown.
+  const wired=await frame.evaluate(()=>window.__wiring());
+  for(const entry of ['window:resize:schedule','document:scroll:nestedScroll','document:click:click','view:tab-view-change:schedule','ResizeObserver:observe:schedule','MutationObserver:observe:schedule'])
+    expect(wired,entry).toContain(entry);
+  await editArtifact(editor);
+  await expect.poll(()=>placedKeys(frame)).toEqual([]);
+  expect(await frame.evaluate(()=>window.__wiring()),'nothing of the comment code stays wired').toEqual([]);
+  await expect(editor.locator('html')).not.toHaveClass(/dv-commenting/);
+  // Later resize and scroll report nothing.
+  const reports=await frame.evaluate(()=>window.__comments.placed.length);
+  await page.setViewportSize({width:1100,height:700});
+  await frame.evaluate(()=>{window.dispatchEvent(new Event('resize'));const s=document.querySelector('#docview');if(s)s.dispatchEvent(new Event('scroll'));window.scrollTo(0,200);});
+  await frame.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  expect(await frame.evaluate(()=>window.__comments.placed.length)).toBe(reports);
+  expect(await placedKeys(frame)).toEqual([]);
+});
+
+test('6 a registration still pending when the editor opens reports no pins and wires nothing',async({page,server,audit})=>{
+  await page.addInitScript(trackWiring);
+  const {editor,frame}=await openArtifact(page,server,audit,{claude:{comments:'hold'}});
+  const {view}=parts(editor);
+  await expect(view.locator('.node[data-dv-node=inbox]')).toContainText('Artifact inbox');
+  await expect.poll(()=>frame.evaluate(()=>window.__comments.registrations)).toBe(1);
+  expect(await frame.evaluate(()=>window.__comments.placed.length)).toBe(0);
+  await editArtifact(editor);
+  await frame.evaluate(()=>window.__releaseComments());
+  await expect.poll(()=>frame.evaluate(()=>window.__comments.placed.length)).toBeGreaterThan(0);
+  expect(await frame.evaluate(()=>window.__comments.placed.every(map=>Object.keys(map).length===0)),'only empty pin sets').toBe(true);
+  expect(await frame.evaluate(()=>window.__wiring()),'nothing is wired').toEqual([]);
+  // Comment mode and threads after the release still do nothing.
+  const sorter=await frame.evaluate(()=>window.__cssPath(document.querySelector('#docview .node[data-dv-node=sorter]')));
+  await frame.evaluate(a=>{const c=window.__comments.callbacks;c.mode(true);c.threads([{id:'t-editor',anchor:a,resolved:false,active:false}]);},sorter);
+  await expect(editor.locator('html')).not.toHaveClass(/dv-commenting/);
+  expect(await placedKeys(frame)).toEqual([]);
+  expect(await frame.evaluate(()=>window.__wiring())).toEqual([]);
+  await editor.locator('#docview .node[data-dv-node=sorter]').click();
+  expect(await composeCount(frame)).toBe(0);
+});

@@ -49,9 +49,11 @@ async function open(page,server,name,{telemetry=SAMPLES}={}){
   const root=page.locator('#docview'),sec=root.locator('#section-par');
   await page.evaluate(map=>window.ctl.liveStatus.apply(map),MAP);
   // Guard: the board and both connections are drawn before any data on them is read, so a RED
-  // failure is on the per-connection contract, not on the fixture.
+  // failure is on the per-connection contract, not on the fixture. The Blocked connection's line
+  // is replaced by its live break (the path stays, hidden), so the break is what shows.
   await expect(sec.locator('.boardcanvas svg path.edge[data-dv-edge="0"]')).toBeVisible();
-  await expect(sec.locator('.boardcanvas svg path.edge[data-dv-edge="1"]')).toBeVisible();
+  await expect(sec.locator('.boardcanvas svg path.edge[data-dv-edge="1"]')).toHaveCount(1);
+  await expect(sec.locator('.boardcanvas svg g.dv-live-comm-failure[data-dv-edge="1"]')).toBeVisible();
   return {root,sec};
 }
 const line=(sec,i)=>sec.locator('.boardcanvas svg path.edge[data-dv-edge="'+i+'"]');

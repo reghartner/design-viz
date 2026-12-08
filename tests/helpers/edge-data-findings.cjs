@@ -67,7 +67,9 @@ function findings(S, raw){
       trace: digest(() => { const c = S.FlowTraceMatch.carrierSpans(d, {spans: []}); return [Object.keys(c.nodes), Object.keys(c.edges)]; })
     };
   });
-  return {sections, bindings: digest(() => S.telemetryHoneycombBindings(p).map(b => b.id))};
+  // Plain data: the guard compares with deepStrictEqual, which also compares prototypes, and the
+  // section list is built from arrays of the vm context.
+  return JSON.parse(JSON.stringify({sections, bindings: digest(() => S.telemetryHoneycombBindings(p).map(b => b.id))}));
 }
 function generate(){
   const S = context();

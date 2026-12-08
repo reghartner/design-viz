@@ -33,7 +33,7 @@
    | Workbench metrics editor: element keys, step carriers, target and remove          | 10   |
    | Workbench trace editor: the tagged connection's span is inherited by its step     | 11   |
    | trace import: two calls between one service pair stay one connection (ruling)     | 12   |
-   | board-sync: a board edit on a tagged connection reaches it after a local relabel  | 13   | */
+   board-sync is #1505's (WBEDGE): tools/board-sync.js names and finds a tagged connection there. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -243,17 +243,3 @@ test('12 trace import keeps one connection per service pair (Chuck, 2026-12-08)'
   assert.deepEqual(plain(W.validate(W.normalize(out)).errors), []);
 });
 
-test('13 board-sync: a board edit on the tagged connection reaches it when the local copy relabeled both', () => {
-  const sync = require('../tools/board-sync.js');
-  const base = () => { const s = spec(); s.page.editHistory = []; return s; };
-  const local = base(), ld = local.page.sections[0].diagram;
-  ld.edges[0].label = 'publish press';ld.edges[1].label = 'fetch settings';
-  const live = base();live.page.sections[0].diagram.edges[1].tickets = ['PE-2', 'EX-1'];
-  live.page.editHistory = [{at: '2026-12-08T09:00:00.000Z', by: {id: 'u_bo', name: 'Bo'},
-    changes: [{op: 'add', ticket: 'EX-1', path: ['page', 'sections', 0, 'diagram', 'edges', 1], edge: ['door', 'cloud'], label: 'fetch config'}]}];
-  const out = sync.pull(JSON.stringify(local, null, 2) + '\n', JSON.stringify(live, null, 2) + '\n');
-  assert.deepEqual(plain(out.conflicts), [], 'the tagged connection is found by its key, not only its ends');
-  assert.equal(out.status, 'merged');
-  const after = JSON.parse(out.text).page.sections[0].diagram.edges;
-  assert.deepEqual(plain(after.map(e => [e.label, e.tickets])), [['publish press', ['PE-1']], ['fetch settings', ['PE-2', 'EX-1']]]);
-});

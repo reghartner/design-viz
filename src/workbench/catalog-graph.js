@@ -36,7 +36,9 @@ function catalogGraphSeed(catalog, refs, connect, diagram, edgeKind){
     }
     if(!placed.has(id)){newIds.push(id);placed.add(id);}
   });
-  /* Only consolidate this insertion's relationships; existing edges stay authored. */
+  /* Only consolidate this insertion's relationships; existing edges stay authored. A catalog
+     names a relationship only by its two ends, so any connection on a pair, tagged or not
+     (#1505), already stands for it. */
   var pairs=new Set(next.edges.map(function(e){return e.from+'->'+e.to;})),relationships=new Map(),addedEdges=[];
   function relationship(from,to,api){
     var a=ids.get(from),b=ids.get(to),key=a+'->'+b;

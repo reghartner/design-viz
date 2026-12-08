@@ -134,12 +134,11 @@ function planAddEdge(text, raw, sectionIdx){
   var ids = builderFlatRowIds(got.d.rows);
   (got.d.floats || []).forEach(function(f){ if (f && ids.indexOf(f.id) < 0) ids.push(f.id); });
   if (ids.length < 2) return {error: 'an edge needs two placed nodes — add nodes first'};
-  /* the engine keys edges by "from->to", so a duplicate pair overrides the
-     first edge's animation anchors — prefer a pair with no edge yet,
-     nearest row neighbors first */
+  /* prefer a pair with no connection at all yet (#1505: a tagged parallel
+     connection still occupies its pair), nearest row neighbors first */
   var existing = {};
   (Array.isArray(got.d.edges) ? got.d.edges : []).forEach(function(e){
-    if (e) existing[e.from + '->' + e.to] = true;
+    if (e) existing[builderEdgePairKey(e)] = true;
   });
   var from = ids[0], to = ids[1];
   outer:
@@ -472,9 +471,29 @@ function builderRetargetStepKeys(steps, oldKey, newKey){
 
 var BUILDER_ID_RE = /^[A-Za-z0-9_-]+$/;
 
+/* #1505: the label Connect writes is a placeholder, not a label an id comes from. */
+var BUILDER_EDGE_PLACEHOLDER = 'describe the hop';
+function builderEdgeIdLabel(label){ return label === BUILDER_EDGE_PLACEHOLDER ? null : label; }
+/* #1505: the id a connection takes when it moves to the pair from->to (undefined: none).
+   A pair keeps exactly one connection without an id when any of its connections has one:
+   a tagged connection becomes the plain one of a pair that has none, and keeps its id (or
+   gets an automatic one when it is taken) beside a plain one. A plain connection moved
+   onto a pair with ids gets an automatic id; onto a pair without ids it stays plain, a
+   duplicate as before. */
+function builderMovedEdgeId(edges, e, from, to){
+  if (from === e.from && to === e.to) return edgeHasId(e) ? e.id : undefined;
+  var pair = (edges || []).filter(function(o){ return o && o.from === from && o.to === to; });
+  var plain = pair.some(function(o){ return !edgeHasId(o); }), tagged = pair.some(edgeHasId);
+  if (edgeHasId(e)){
+    if (!plain) return undefined;
+    return pair.some(function(o){ return o.id === e.id; }) ? edgeAutoId(pair, from, to, builderEdgeIdLabel(e.label)) : e.id;
+  }
+  return plain && tagged ? edgeAutoId(pair, from, to, builderEdgeIdLabel(e.label)) : undefined;
+}
+
 function planSetEdgeEndpoint(text, raw, sectionIdx, edgeIdx, field, nodeId, resolved){
   /* Change an edge's from/to and retarget every step reference to the
-     edge's old "from->to" key. */
+     edge's old key (#1505: from->to or from->to#id). */
   var got = builderDiagram(text, raw, sectionIdx);
   if (got.error) return got;
   var e = (got.d.edges || [])[edgeIdx];
@@ -486,14 +505,56 @@ function planSetEdgeEndpoint(text, raw, sectionIdx, edgeIdx, field, nodeId, reso
   if (known.error) return known;
   if (!known.d.nodes || !Object.prototype.hasOwnProperty.call(known.d.nodes, nodeId))
     return {error: 'unknown node id "' + nodeId + '"'};
-  var oldKey = builderEdgeKey(e),nextKey=(field==='from'?nodeId:e.from)+'->'+(field==='to'?nodeId:e.to);
+  var nextFrom=field==='from'?nodeId:e.from,nextTo=field==='to'?nodeId:e.to,nextId=builderMovedEdgeId(known.d.edges,e,nextFrom,nextTo);
+  var oldKey = builderEdgeKey(e),nextKey=builderEdgeKey({from:nextFrom,to:nextTo,id:nextId});
   var duplicate=(known.d.edges || []).find(function(edge){return builderEdgeKey(edge)===nextKey;});
   var hasContract=!!(e.contract || duplicate && duplicate.contract) || (got.d.steps || []).some(function(step){return step && step.contracts && (Object.prototype.hasOwnProperty.call(step.contracts,oldKey) || Object.prototype.hasOwnProperty.call(step.contracts,nextKey));});
   if(nextKey!==oldKey && duplicate && hasContract)return {error:'Connections with JSON contracts need distinct endpoints.'};
   if(nextKey!==oldKey && (got.d.steps || []).some(function(step){return step && step.contracts && Object.prototype.hasOwnProperty.call(step.contracts,nextKey);}))return {error:'A contract already references the new edge key. Resolve it before changing endpoints.'};
   return builderRewrite(text, raw, got.path, function(d){
     d.edges[edgeIdx][field] = nodeId;
+    if (nextId) d.edges[edgeIdx].id = nextId; else delete d.edges[edgeIdx].id;
     builderRetargetStepKeys(d.steps, oldKey, builderEdgeKey(d.edges[edgeIdx]));
+  });
+}
+
+function planSetEdgeLabel(text, raw, sectionIdx, edgeIdx, value){
+  /* #1505: set a connection's label. An automatic id (the one its label gives) follows the
+     new label, and every step reference follows the id; an id the author typed stays. */
+  var got = builderDiagram(text, raw, sectionIdx);
+  if (got.error) return got;
+  var edges = got.d.edges || [], e = edges[edgeIdx], nextId = null;
+  if (!e) return {error: 'edge not found — reselect and try again'};
+  if (edgeHasId(e) && e.id === edgeAutoId(edges, e.from, e.to, builderEdgeIdLabel(e.label), edgeIdx)){
+    nextId = edgeAutoId(edges, e.from, e.to, builderEdgeIdLabel(value), edgeIdx);
+    if (nextId === e.id) nextId = null;
+  }
+  if (!nextId) return planSetField(text, raw, got.path.concat(['edges', edgeIdx]), 'label', value == null ? null : JSON.stringify(value));
+  return builderRewrite(text, raw, got.path, function(d){
+    var edge = d.edges[edgeIdx], oldKey = builderEdgeKey(edge);
+    if (value == null) delete edge.label; else edge.label = value;
+    edge.id = nextId;
+    builderRetargetStepKeys(d.steps, oldKey, builderEdgeKey(edge));
+  });
+}
+
+function planSetEdgeId(text, raw, sectionIdx, edgeIdx, value){
+  /* #1505: set, change or remove a connection's id and retarget every step reference. A
+     pair with ids keeps one connection without an id. */
+  var got = builderDiagram(text, raw, sectionIdx);
+  if (got.error) return got;
+  var e = (got.d.edges || [])[edgeIdx], next = value == null || value === '' ? null : String(value);
+  if (!e) return {error: 'edge not found — reselect and try again'};
+  if (next !== null && !EDGE_ID_PATTERN.test(next)) return {error: 'connection ids use letters, digits, _ and - only'};
+  var others = got.d.edges.filter(function(o, i){ return i !== edgeIdx && o && o.from === e.from && o.to === e.to; });
+  if (next !== null && others.some(function(o){ return edgeHasId(o) && o.id === next; }))
+    return {error: 'id "' + next + '" is already used by another ' + e.from + '->' + e.to + ' connection'};
+  if (next === null && edgeHasId(e) && others.some(function(o){ return !edgeHasId(o); }))
+    return {error: e.from + '->' + e.to + ' already has a connection without an id, so this one needs an id'};
+  return builderRewrite(text, raw, got.path, function(d){
+    var edge = d.edges[edgeIdx], oldKey = builderEdgeKey(edge);
+    if (next === null) delete edge.id; else edge.id = next;
+    builderRetargetStepKeys(d.steps, oldKey, builderEdgeKey(edge));
   });
 }
 
@@ -511,7 +572,7 @@ function planRenameNode(text, raw, sectionIdx, oldId, newId){
   if (Object.prototype.hasOwnProperty.call(got.d.nodes, newId))
     return {error: 'id "' + newId + '" is already taken'};
   var conflictingContract=(got.d.edges || []).some(function(edge){
-    var oldKey=builderEdgeKey(edge),nextKey=(edge.from===oldId?newId:edge.from)+'->'+(edge.to===oldId?newId:edge.to);
+    var oldKey=builderEdgeKey(edge),nextKey=builderEdgeKey({from:edge.from===oldId?newId:edge.from,to:edge.to===oldId?newId:edge.to,id:edge.id});
     return nextKey!==oldKey && (got.d.steps || []).some(function(step){return step && step.contracts && Object.prototype.hasOwnProperty.call(step.contracts,nextKey);});
   });
   if(conflictingContract)return {error:'A contract already references the renamed edge key. Resolve it before renaming the node.'};
@@ -714,6 +775,11 @@ var NODE_PRESETS = [
 
 var PANEL_TEMPLATES = panelAuthoringMap('template');
 
+/* A connection the resolved diagram imports from a provider (its topologyProvenance). */
+function builderEdgeImported(d, e){
+  var key = builderEdgeKey(e);
+  return ((((d || {}).topologyProvenance || {}).imports) || []).some(function(imp){ return (imp.edges || []).indexOf(key) >= 0; });
+}
 function planAddEdgeBetween(text, raw, sectionIdx, fromId, toId, resolved){
   /* Connect mode: the operator clicked the exact source and target. */
   var got = builderDiagram(text, raw, sectionIdx);
@@ -726,10 +792,15 @@ function planAddEdgeBetween(text, raw, sectionIdx, fromId, toId, resolved){
   if (!Object.prototype.hasOwnProperty.call(nodes, toId))
     return {error: 'unknown node id "' + toId + '"'};
   if (fromId === toId) return {error: 'source and target are the same node'};
-  var key = fromId + '->' + toId;
-  if ((known.edges || []).some(function(e){ return e && builderEdgeKey(e) === key; }))
+  /* #1505: Connect on a pair that already has its plain connection adds a parallel one
+     with an automatic id. A provider-owned connection on the pair still refuses: imported
+     parallel connections are phase 4 of #1501. */
+  var key = fromId + '->' + toId, pair = (known.edges || []).filter(function(e){ return e && builderEdgePairKey(e) === key; });
+  if (pair.some(function(e){ return builderEdgeImported(known, e); }))
     return {error: 'edge "' + key + '" already exists \u2014 click it to edit'};
+  var tagged = pair.some(function(e){ return !edgeHasId(e); }) ? edgeAutoId(known.edges, fromId, toId, null) : null;
   var item = '{"from": ' + JSON.stringify(fromId) + ', "to": ' + JSON.stringify(toId) +
+             (tagged ? ', "id": ' + JSON.stringify(tagged) : '') +
              ', "kind": "int", "label": "describe the hop"}';
   var r = jsonInsertListItemOrCreate(text, got.path, 'edges', item);
   if (!r) return {error: 'could not edit edges in the editor text'};

@@ -40,7 +40,7 @@ function initTopologyPicker(opts){
     }
     exp.nodes.forEach(function(id){checkbox(el('nodes'),id,'nodes',(diagram.nodes[id].title || id)+' · '+id);});
     exp.edges.forEach(function(key){
-      var edge=diagram.edges.find(function(e){return e.from+'->'+e.to===key;});
+      var edge=diagram.edges.find(function(e){return builderEdgeKey(e)===key;});
       checkbox(el('edges'),key,'edges',key+(edge.label?' · '+edge.label:''));
     });
     el('contents').hidden=false;refresh();

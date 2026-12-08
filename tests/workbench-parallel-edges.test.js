@@ -40,6 +40,7 @@
    | change summary names a tagged connection from->to#id                           | 13   |
    | board edit identity tells a tagged connection from its plain twin (guard: same) | 14   |
    | edit history names a tagged connection [from, to, id]; board-sync applies it   | 14   |
+   | board-sync: a tagged connection relabeled locally (both of its pair) merges    | 14b  |
    | guard: plans on a spec without ids give exactly today's results                | 15   | */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -339,6 +340,24 @@ test('14 board editing and board-sync tell a tagged connection from its plain tw
   assert.equal(out.status, 'merged', JSON.stringify(out.conflicts));
   const edges = JSON.parse(out.text).page.sections[0].diagram.edges;
   assert.deepEqual(edges[1].tickets, ['EX-1']);assert.deepEqual(edges[0].tickets, ['CC-1']);
+});
+
+test('14b board-sync finds a tagged connection whose pair was relabeled locally (case from EDGEDATA, #1506)', () => {
+  assert.ok(sync, 'tools/board-sync.js loads' + (syncError ? ': ' + syncError.message : ''));
+  const base = {page: {title: 'Board', editHistory: [], tracking: {jira: {site: 'https://acme.atlassian.net'}}, sections: [{id: 'main', heading: 'Main', diagram: {
+    nodes: {door: {title: 'Door'}, cloud: {title: 'Cloud'}}, rows: [['door', 'cloud']],
+    edges: [{from: 'door', to: 'cloud', label: 'publish event'}, {from: 'door', to: 'cloud', id: 'fetch', label: 'fetch config'}],
+    steps: [{edge: 'door->cloud'}, {edge: 'door->cloud#fetch'}]}}]}};
+  const local = plain(base), ld = local.page.sections[0].diagram;
+  ld.edges[0].label = 'publish press';ld.edges[1].label = 'fetch settings';
+  for (const edge of [['door', 'cloud', 'fetch'], ['door', 'cloud']]){
+    const entry = {at: '2026-12-08T10:00:00.000Z', by: {id: 'u_bo', name: 'Bo'}, changes: [{op: 'add', ticket: 'EX-1',
+      path: ['page', 'sections', 0, 'diagram', 'edges', 1], edge, label: 'Door → Cloud'}]};
+    const live = plain(base);live.page.sections[0].diagram.edges[1].tickets = ['EX-1'];live.page.editHistory = [entry];
+    const out = sync.pull(JSON.stringify(local, null, 2) + '\n', JSON.stringify(live, null, 2) + '\n');
+    assert.equal(out.status, 'merged', JSON.stringify(edge) + ' ' + JSON.stringify(out.conflicts));
+    assert.deepEqual(JSON.parse(out.text).page.sections[0].diagram.edges.map(e => e.tickets), [undefined, ['EX-1']]);
+  }
 });
 
 test('15 guard: plans on a spec without ids give exactly today\'s results', () => {

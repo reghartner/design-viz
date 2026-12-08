@@ -177,7 +177,7 @@ function createInlineTextEditor(opts){
     if(t.error || t.edge.label!=null && typeof t.edge.label!=='string' || !t.owner && t.localIndex<0)return null;
     return {text:t.edge.label,edge:t.edge,contextKey:JSON.stringify(context),plan:function(value){
       return t.owner?planEdgeLayout(s.text,s.raw,target.section,target.index,t.key,{label:value},context):
-        planSetField(s.text,s.raw,t.got.path.concat(['edges',t.localIndex]),'label',value==null?null:JSON.stringify(value));
+        planSetEdgeLabel(s.text,s.raw,target.section,t.localIndex,value);
     }};
   }
   /* Over the rendered label; without one, where the engine would draw it:

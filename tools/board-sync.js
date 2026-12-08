@@ -67,10 +67,14 @@ function canonical(value){
 function parse(text,name){try{return JSON.parse(text);}catch(error){throw new Error(name+' is not valid JSON: '+error.message);}}
 function history(raw){const page=raw && raw.page?raw.page:raw;return page && Array.isArray(page.editHistory)?page.editHistory.filter(isObject):[];}
 function ticketKey(entry){return C.trackingRefs({tickets:[entry]}).tickets[0] || null;}
+/* #1505: a connection is [from, to], or [from, to, id] for a later one on the same pair. */
+const edgeId=edge=>Array.isArray(edge) && typeof edge[2]==='string' && edge[2]?edge[2]:null;
+const edgeName=edge=>edge[0]+' → '+edge[1]+(edgeId(edge)?' #'+edgeId(edge):'');
+const edgeKeyOf=edge=>edge[0]+'->'+edge[1]+(edgeId(edge)?'#'+edgeId(edge):'');
 function changeLabel(change){
   if(typeof change.label==='string' && change.label)return change.label;
   if(typeof change.node==='string')return change.node;
-  return Array.isArray(change.edge)?change.edge.join(' → '):'a node or edge';
+  return Array.isArray(change.edge)?edgeName(change.edge):'a node or edge';
 }
 
 /* Every ticket carrier of a spec, keyed by its identity chain: section nodes and edges, and
@@ -91,7 +95,8 @@ function inventory(raw){
     Object.keys(nodes).forEach(id=>put(record.diagram.concat(['nodes',id]),nodes[id],{kind:'node',node:id,label:title(id)}));
     (Array.isArray(diagram.edges)?diagram.edges:[]).forEach((edge,index)=>{
       if(!isObject(edge))return;
-      put(record.diagram.concat(['edges',index]),edge,{kind:'edge',edge:[edge.from,edge.to],label:title(edge.from)+' → '+title(edge.to)});
+      const id=C.edgeHasId(edge)?[edge.id]:[];
+      put(record.diagram.concat(['edges',index]),edge,{kind:'edge',edge:[edge.from,edge.to].concat(id),label:title(edge.from)+' → '+title(edge.to)+(id.length?' #'+id[0]:'')});
     });
     (Array.isArray(diagram.topologyImports)?diagram.topologyImports:[]).forEach((imp,index)=>{
       if(!isObject(imp))return;
@@ -106,8 +111,9 @@ function inventory(raw){
 function overlayInfo(imp,field,rel){
   const prefix=typeof imp.as==='string'?imp.as+'::':'';
   if(field==='nodeTracking')return {kind:'overlay',field,rel,node:prefix+rel,label:prefix+rel};
-  const ends=String(rel).split('->').map(part=>prefix+part);
-  return {kind:'overlay',field,rel,edge:ends,label:ends.join(' → ')};
+  const hash=String(rel).indexOf('#'),ends=(hash<0?String(rel):String(rel).slice(0,hash)).split('->').map(part=>prefix+part);
+  if(hash>=0)ends.push(String(rel).slice(hash+1));
+  return {kind:'overlay',field,rel,edge:ends,label:edgeName(ends)};
 }
 /* #1078: every step with an id, keyed by its identity chain (section id, step id), with its
    traceMatch: an object, or an alternatives array (#1100). Duplicate keys are ambiguous and
@@ -162,7 +168,7 @@ function changeKey(raw,map,change){
     if(C.boardEditResolveChain(raw,chain).length===1)return JSON.stringify(chain);
   }
   const found=[...map.values()].filter(carrier=>typeof change.node==='string'?carrier.node===change.node:
-    Array.isArray(change.edge) && Array.isArray(carrier.edge) && carrier.edge[0]===change.edge[0] && carrier.edge[1]===change.edge[1]);
+    Array.isArray(change.edge) && Array.isArray(carrier.edge) && carrier.edge[0]===change.edge[0] && carrier.edge[1]===change.edge[1] && edgeId(carrier.edge)===edgeId(change.edge));
   return found.length===1?found[0].key:null;
 }
 
@@ -349,7 +355,7 @@ function pull(localText,liveText,options){
     if(isObject(change) && change.op==='trace-span' && isObject(change.span) && typeof change.span.key==='string')declared.push({entry,change});
   }));
   // A span is resolved per carrier (span:<carrier>/<key>); the bare span:<key> only while it names one carrier.
-  const carrierOf=change=>typeof change.node==='string'?change.node:Array.isArray(change.edge)?change.edge.join('->'):'';
+  const carrierOf=change=>typeof change.node==='string'?change.node:Array.isArray(change.edge)?edgeKeyOf(change.edge):'';
   const quoted=flag=>"'"+flag+"'";
   Object.keys(resolve).filter(k=>/^span:[^/]+$/.test(k)).forEach(k=>{
     const named=[...new Set(declared.filter(x=>'span:'+x.change.span.key===k).map(x=>carrierOf(x.change)))];
@@ -543,7 +549,7 @@ function log(localText,liveText,options){
     Object.keys(was).forEach(k=>{if(!Object.prototype.hasOwnProperty.call(now,k))spanCounts.removed++;else if(canonical(now[k])!==canonical(was[k]))spanCounts.changed++;});
     Object.keys(now).forEach(k=>{if(!Object.prototype.hasOwnProperty.call(was,k))spanCounts.added++;});
   });
-  const carrierName=change=>typeof change.node==='string'?change.node:Array.isArray(change.edge)?change.edge.join('->'):'';
+  const carrierName=change=>typeof change.node==='string'?change.node:Array.isArray(change.edge)?edgeKeyOf(change.edge):'';
   const recentSpans=new Map();
   sortedByTime(entries.filter(entry=>!isAgent(entry) && Date.parse(entry.at)>newest)).reverse().forEach(entry=>{
     (Array.isArray(entry.changes)?entry.changes:[]).forEach(change=>{

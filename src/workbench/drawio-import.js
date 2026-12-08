@@ -101,8 +101,9 @@ function drawioConvertPages(pages,todos){
         if(start!=='none' && !arrow(start) || end!=='none' && !arrow(end))fail('unsupported semantic arrow marker on '+id);
         if((start!=='none')===(end!=='none'))fail('edge '+id+' must have exactly one directed arrow; undirected/bidirectional edges are unsupported');
         var from=ids[start==='none'?cell.source:cell.target],to=ids[start==='none'?cell.target:cell.source],pair=from+'->'+to;
-        if(pairs[pair])fail('parallel connections cannot be represented: '+id);pairs[pair]=true;
-        if(++totals.edges>1000)fail('limited to 1000 edges across all pages');edges.push({from:from,to:to,kind:'drawio',label:cell.label});
+        // #1505: a later connection between the same two nodes is a parallel connection with an id.
+        var imported={from:from,to:to};if(pairs[pair])imported.id=edgeAutoId(edges,from,to,cell.label);pairs[pair]=true;
+        if(++totals.edges>1000)fail('limited to 1000 edges across all pages');imported.kind='drawio';imported.label=cell.label;edges.push(imported);
       }
     });
     if(!Object.keys(nodes).length)fail('page contains no supported nodes');

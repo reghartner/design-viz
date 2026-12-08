@@ -30,6 +30,18 @@ function edgeIndexByKey(edges, key){
   for (var i = 0; i < edges.length; i++) if (edges[i] && edgeKey(edges[i]) === key) return i;
   return -1;
 }
+/* #1505: the automatic id of a later connection on a pair. Its label reduced to the characters
+   an id allows, else "2", "3", …; unique among the ids on that pair (skip: the index of the
+   connection itself in edges, so it does not collide with its own id). */
+function edgeIdFromLabel(label){
+  return typeof label === 'string' ? label.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') : '';
+}
+function edgeAutoId(edges, from, to, label, skip){
+  var used = Object.create(null), base = edgeIdFromLabel(label);
+  (Array.isArray(edges) ? edges : []).forEach(function(e, i){ if (i !== skip && e && e.from === from && e.to === to && edgeHasId(e)) used[e.id] = true; });
+  if (base && !used[base]) return base;
+  for (var n = 2; ; n++){ var id = base ? base + '-' + n : String(n); if (!used[id]) return id; }
+}
 
 function stepKeys(st){
   if (!st) return [];

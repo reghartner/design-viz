@@ -1,5 +1,24 @@
 # Changelog
 
+## Parallel connections in the Workbench and board editing, phase 2 (2026-12-08)
+
+- Connect from A to B when A→B already exists now adds a second connection instead of
+  refusing (#1505, epic #1501). It gets an automatic id: "2", "3", … and, once you give it a
+  label, the label reduced to letters, digits, `_` and `-`, unique between those two nodes.
+  The Inspector shows a Connection id field on a tagged connection (or on a pair with more
+  than one) to set it yourself; a label change no longer renames an id you typed.
+- Renaming a node, re-pointing, deleting, step hop toggles, delivery outcomes and the change
+  summary all address `from->to#id`, so a step's references follow its own connection.
+  Re-pointing a tagged connection to a pair without a plain connection makes it that
+  pair's plain one. A plain connection re-pointed onto a pair that already has ids gets an
+  automatic id; onto a pair without ids it stays a duplicate, as before.
+- draw.io and Mermaid flowchart import keep parallel connections (the first plain, later
+  ones with an id from their label, else a number) instead of refusing them. Catalog sync
+  still adds one connection per pair.
+- Board Edit mode and `tools/board-sync.js` name a tagged connection `[from, to, id]` in
+  `page.editHistory`, so a ticket added to one of two parallel connections lands on it. See
+  [Parallel connections](docs/parallel-connections.md).
+
 ## Parallel connections between the same two nodes, phase 1 (2026-12-07)
 
 - A pair of nodes can carry more than one connection in the same direction (#1502, epic

@@ -172,12 +172,14 @@ function createInlineTextEditor(opts){
     }};
   }
   function topologyKey(){return JSON.stringify(opts.session.topologyContext?opts.session.topologyContext():null);}
+  // #1507: the resolved source, so a label's automatic id skips ids imported connections use.
+  function resolvedSource(raw){try{return opts.session.resolve?opts.session.resolve(raw):null;}catch(ex){return null;}}
   function edgeLabelSource(s,target){
     var context=opts.session.topologyContext?opts.session.topologyContext():null,t=builderEdgeLayoutTarget(s.text,s.raw,target.section,target.index,null,context);
     if(t.error || t.edge.label!=null && typeof t.edge.label!=='string' || !t.owner && t.localIndex<0)return null;
     return {text:t.edge.label,edge:t.edge,contextKey:JSON.stringify(context),plan:function(value){
       return t.owner?planEdgeLayout(s.text,s.raw,target.section,target.index,t.key,{label:value},context):
-        planSetEdgeLabel(s.text,s.raw,target.section,t.localIndex,value);
+        planSetEdgeLabel(s.text,s.raw,target.section,t.localIndex,value,resolvedSource(s.raw));
     }};
   }
   /* Over the rendered label; without one, where the engine would draw it:

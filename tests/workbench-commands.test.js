@@ -1121,7 +1121,9 @@ test('imported endpoints resolve references while graph plans write only the aut
     assert.match(B.planSetEdgeEndpoint(text,raw,0,0,'to','shared::missing',reference).error,/unknown node/);
     assert.match(B.planSetEdgeEndpoint(text,raw,0,1,'to','other',reference).error,/not found/);
     assert.match(B.planSetEdgeEndpoint(text,raw,0,0,'label','other',reference).error,/endpoint/);
-    assert.match(B.planAddEdgeBetween(text,raw,0,'shared::api','shared::store',reference).error,/already exists/);
+    // #1507: Connect beside the imported api->store adds a local connection tagged "2" (it refused before phase 4).
+    const beside=B.planAddEdgeBetween(text,raw,0,'shared::api','shared::store',reference);assert.ok(!beside.error,beside.error);
+    assert.deepEqual(JSON.parse(JSON.stringify(B.builderDiagram(beside.text,JSON.parse(beside.text),0).d.edges[1])),{from:'shared::api',to:'shared::store',id:'2',kind:'int',label:'describe the hop'});
     assert.match(B.planAddEdgeBetween(text,raw,0,'shared::api','shared::api',reference).error,/same node/);
     assert.match(B.planAddEdgeBetween(text,raw,0,'shared::missing','other',reference).error,/unknown node/);
     assert.match(B.planSetEdgeEndpoint(text,raw,0,0,'to','shared::api').error,/unknown node/);

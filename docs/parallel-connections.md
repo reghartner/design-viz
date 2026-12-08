@@ -58,8 +58,8 @@ without ids.
 - **Connect** from A to B when A→B already has its plain connection adds a second
   connection with an automatic id: "2", then "3", and so on. Connect's placeholder label
   does not count as a label. A pair whose connections all have ids gets its plain
-  connection first. A pair whose connection is imported from a provider still refuses
-  (imports are phase 4).
+  connection first. Beside a connection imported from a provider, Connect adds a local
+  connection with an id no connection on the pair uses (see "Imports and Canon" below).
 - **Label and id.** While a connection's id is the one its label gives (the label reduced to
   letters, digits, `_` and `-`, made unique on the pair with `-2`, `-3`, …, or a number with
   no label), editing the label renames the id. The Inspector's **Connection id** field
@@ -81,6 +81,43 @@ without ids.
 - **Board Edit mode** and `tools/board-sync.js` name a tagged connection `[from, to, id]` in
   `page.editHistory` (a plain one stays `[from, to]`), and the board's identity for an edge
   includes its id, so a ticket added to one of two parallel connections lands on it.
+
+## Imports and Canon
+
+A provider can export parallel connections. Its `topologyExports` list names each one by
+its key, `api->store` and `api->store#audit`, and an import of an export array takes every
+connection between the selected nodes. A `#id` that names no connection on the pair is
+"missing or ambiguous exported edge", as is a plain `from->to` on a pair with two
+connections without an id (as before).
+
+The importer sees each connection on its own, under its provider-relative key:
+
+```json
+"topologyImports": [{"spec": "orders-platform", "export": "core", "as": "shared",
+  "edges": ["api->store#audit"],
+  "edgeOverrides": {"api->store#audit": {"label": "Audit trail"}},
+  "edgeTracking": {"api->store#audit": {"tickets": ["AUD-1"]}}}]
+```
+
+- **Hide** one connection of a pair by leaving its key out of the import's `edges`.
+- **Override** (`edgeOverrides`) and **track** (`edgeTracking`: tickets, PRs, metrics, trace
+  spans) each connection under its own key. A plain `api->store` names only the
+  connection without an id.
+- The namespace goes on both ends and the id stays last: `shared::api->shared::store#audit`,
+  and through a nested import `shared::base::api->shared::base::store#audit`. Consumer steps
+  name it that way.
+- **A local connection beside an imported one** is the consumer's own: Connect gives it an
+  id no connection on the pair uses (an imported one included), and it can be edited and
+  deleted like any local connection. Its automatic id from a label edit or a re-point also
+  skips the imported ids, and the Connection id field refuses an imported connection's id
+  (or removing the id while the pair has an imported connection without one). A local connection whose key equals an imported one is
+  an "edge collision", as before.
+- In the Workbench, the import picker lists each connection with its own checkbox, the
+  Inspector writes tracking and label overrides under the connection's own key, exporting a
+  selection writes `from->to#id`, and extracting an imported pair to a detail moves both
+  connections with their overlays.
+- A provider binding the importer cannot use is reported on the connection it belongs to,
+  and the Canon entity index follows a step on a tagged connection.
 
 ## Compatibility
 
@@ -111,13 +148,3 @@ Each connection carries its own data, keyed `from->to` or `from->to#id` (#1506):
 
 Trace import keeps one connection per pair of services (Chuck, 2026-12-08): a trace names a
 call only by its two services, so two calls between them share one connection.
-
-## Not yet supported (later phases of #1501)
-
-Phases 1 to 3 cover the spec field, validation, the reader, Sequence, Steps, the text view,
-the Workbench, board editing and the data on connections. A tagged connection is not yet
-handled by shared topology (#1507): Canon exports, `edgeTracking`, `edgeOverrides` and hidden
-edges on imports.
-
-Until then, give an imported pair's tickets, metrics and trace spans to its first (untagged)
-connection.

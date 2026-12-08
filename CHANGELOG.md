@@ -1,5 +1,24 @@
 # Changelog
 
+## Parallel connections across imports and Canon, phase 4 (2026-12-08)
+
+- A provider can export parallel connections (#1507, epic #1501): its export lists
+  `api->store` and `api->store#audit`, and the importer gets each one. Before, two
+  connections between the same nodes made the export fail with "missing or ambiguous
+  exported edge".
+- The importer hides, overrides and tracks each connection on its own key: leave
+  `api->store#audit` out of the import's `edges` to hide it, and key `edgeOverrides` and
+  `edgeTracking` by `api->store#audit`. A plain `api->store` still names only the connection
+  without an id. Through a namespace the id stays last:
+  `shared::api->shared::store#audit`, nested imports included.
+- Connect beside an imported connection now adds a local connection with an id no
+  connection on the pair uses, instead of refusing. Its label-derived id and the Connection
+  id field stay clear of the imported connections' ids too. Exporting a selection, the import
+  picker, the Inspector's tracking and label overrides, and extracting an imported pair to
+  a detail all keep each connection separate. A provider binding dropped on a tagged
+  connection is reported on that connection, and the Canon entity index follows steps on
+  it. Existing imports resolve exactly as before. See
+  [Parallel connections](docs/parallel-connections.md#imports-and-canon).
 ## Parallel connections, phase 3: data on connections (2026-12-08)
 
 - Each connection between the same two nodes carries its own data (#1506, epic #1501): its

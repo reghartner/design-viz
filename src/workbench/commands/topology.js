@@ -31,7 +31,7 @@ function topologyImportRemovalBlockers(diagram,provenance){
   function add(group,value){if(groups.indexOf(group)<0)groups.push(group);if(group.items.indexOf(value)<0)group.items.push(value);}
   function bucket(label){var found=groups.find(function(group){return group.label===label;});if(found)return found;found={label:label,items:[]};groups.push(found);return found;}
   (diagram.edges || []).forEach(function(edge,index){
-    if(edge && (nodes.has(edge.from) || nodes.has(edge.to)))add(bucket('Consumer connections'),(edge.from || '?')+'->'+(edge.to || '?')+' (edge '+(index+1)+')');
+    if(edge && (nodes.has(edge.from) || nodes.has(edge.to)))add(bucket('Consumer connections'),(edge.from || '?')+'->'+(edge.to || '?')+(edgeHasId(edge)?'#'+edge.id:'')+' (edge '+(index+1)+')');
   });
   Object.keys(diagram.nodes || {}).forEach(function(id){
     var node=diagram.nodes[id];if(node && (provenance.groups || []).includes(node.group))add(bucket('Group references'),id+' → '+node.group);

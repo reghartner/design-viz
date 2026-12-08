@@ -109,7 +109,7 @@ test('2 Connect on an existing pair adds a tagged connection; on an all-tagged p
   const d = diagram();d.edges.splice(0, 1);d.steps[0] = {id: 'one', nodes: ['a'], text: 'Publish'};
   s = state(d);valid(s.raw);
   out = apply(B.planAddEdgeBetween(s.text, s.raw, 0, 'a', 'b'));
-  assert.deepEqual(out.d.edges[3], {from: 'a', to: 'b', kind: 'int', label: 'describe the hop'});
+  assert.deepEqual(out.d.edges[2], {from: 'a', to: 'b', kind: 'int', label: 'describe the hop'});
   valid(out.raw);
 });
 

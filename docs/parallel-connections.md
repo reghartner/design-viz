@@ -92,8 +92,9 @@ viewer shows its usual "requires Flowview" warning.
 Phases 1 and 2 cover the spec field, validation, the reader, Sequence, Steps, the text view,
 the Workbench and board editing. A tagged connection is not yet handled by:
 
-- data on connections: wire contract previews, ticket tracking and live status,
-  per-step metrics, trace spans, the compare view highlight and board-sync;
+- data on connections: wire contract previews, live ticket status, per-step metrics,
+  trace spans and the compare view highlight (board Edit mode and board-sync already
+  place a ticket on the right connection; see "In the Workbench" above);
 - shared topology: Canon exports, `edgeTracking`, `edgeOverrides` and hidden
   edges on imports.
 

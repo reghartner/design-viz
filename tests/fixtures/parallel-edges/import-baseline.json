@@ -1,0 +1,381 @@
+[
+ {
+  "group": "examples/canon/github",
+  "files": [
+   {
+    "file": "examples/canon/github/doorbell.json",
+    "sha256": "198430c98ec550cb31a2fc0d68e35b8b9430a38a2ddfd0a3cf0c5da9dd439e20"
+   }
+  ],
+  "digest": "e0240d1eb91eb13fe196e36d79456fa2d70b21e4430960617c2b13a0c9a12b9a",
+  "specs": [
+   {
+    "id": "doorbell-github",
+    "errors": [],
+    "warnings": [
+     "sections[0].diagram.edges[0].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it",
+     "sections[0].diagram.edges[1].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it",
+     "sections[0].diagram.edges[2].kind: unknown kind \"data\" — using \"int\"; declare it in page.protocols to style it"
+    ],
+    "notes": [
+     "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+    ],
+    "features": []
+   }
+  ]
+ },
+ {
+  "group": "examples/canon/specs",
+  "files": [
+   {
+    "file": "examples/canon/specs/doorbell.json",
+    "sha256": "555098599dc36aaf12fa93b15ed06fe7b08c078f370e95a973a4d3a3eb5c3b14"
+   }
+  ],
+  "digest": "5a91852b5583cd7e9d8e7d68eed450ee758d854d601f48458c259af2241690d8",
+  "specs": [
+   {
+    "id": "doorbell",
+    "errors": [],
+    "warnings": [],
+    "notes": [
+     "sections[0].diagram.routing: \"lanes\" is no longer recommended; omit routing to draw curves"
+    ],
+    "features": [
+     "document.tab-views",
+     "flow.drilldown",
+     "layout.grid-24",
+     "layout.named",
+     "panel.homemap",
+     "panel.phone",
+     "panel.queue",
+     "panel.state"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "examples/canon/topology",
+  "files": [
+   {
+    "file": "examples/canon/topology/checkout-nested.json",
+    "sha256": "7eeacb58df3b8406407fac3e34cfa25f904bc7b565025608d9b4e7de8a6ab623"
+   },
+   {
+    "file": "examples/canon/topology/checkout-positioned.json",
+    "sha256": "6d80d60d9d600b476609242289b7fc65687f9462569df1d2fe82ff781a66dedc"
+   },
+   {
+    "file": "examples/canon/topology/checkout-shared.json",
+    "sha256": "976faccd611947dfbfad193e2887d48e1f0eaf6f76655aac2ff650bc791e009c"
+   },
+   {
+    "file": "examples/canon/topology/checkout-subset.json",
+    "sha256": "ff0776d938ea91944c52a9d171d76b7024db867b305efeb874128b43cb9ff79d"
+   },
+   {
+    "file": "examples/canon/topology/checkout.json",
+    "sha256": "3b95516fc2cae3fbb95c10bacbf3ffa05f7f93858c8d65102fa9fe562cfe292a"
+   },
+   {
+    "file": "examples/canon/topology/orders-board.json",
+    "sha256": "7331b9962a1c92c72114d496d12c902c8149f5f73691007905632d3446b52f99"
+   },
+   {
+    "file": "examples/canon/topology/orders-platform.json",
+    "sha256": "61576c1b0c1e8ef0e143dd3f8299544488f621a6822a78640531cefedcb8b08e"
+   },
+   {
+    "file": "examples/canon/topology/orders-scoped.json",
+    "sha256": "44285cff1b2fbfd55426da4aab6a9d636afb6864be9f5423bcecacb0a5305259"
+   },
+   {
+    "file": "examples/canon/topology/platform.json",
+    "sha256": "fa127ef160c118b29f4a6383f187e9ad3069d5744f72ea91361a31c8c6222b18"
+   }
+  ],
+  "digest": "39f9d13330fef19ca886358ecefbc9551352c1f8cca282b7cc35661cd578545d",
+  "specs": [
+   {
+    "id": "checkout-nested",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes",
+     "media.node-styles"
+    ]
+   },
+   {
+    "id": "checkout-positioned",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "checkout-shared",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes",
+     "media.node-styles"
+    ]
+   },
+   {
+    "id": "checkout-subset",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "checkout",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.alternates",
+     "flow.drilldown",
+     "flow.failures",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "orders-board",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "flow.trace-spans",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "orders-platform",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "flow.trace-spans"
+    ]
+   },
+   {
+    "id": "orders-scoped",
+    "errors": [],
+    "warnings": [
+     "sections[0].diagram.steps[0]: step receive inherits no trace spans because orders::worker is also lit by step work; add a traceScope to this step to choose its spans (skip the ones another step owns, or both steps claim them)"
+    ],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "flow.trace-scope",
+     "flow.trace-spans",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "platform",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "tests/fixtures/auto-arrange-training/sources",
+  "files": [
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/equipment-lending-A.spec.json",
+    "sha256": "97f713c08502c275716bc45933bbff9079a99bf3ef1c69e790ab0752cf7b197f"
+   },
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/equipment-lending-B.spec.json",
+    "sha256": "e5924aa3f5716b7998e54a87cb45ec8f934c548cf4f7902ee9593044c1ff7dfb"
+   },
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/research-compute-federation-A.spec.json",
+    "sha256": "6cc5d801bd4b4a409602afbaf3ae714002fa87ea6388be624893043b8d164cdb"
+   },
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/research-compute-federation-B.spec.json",
+    "sha256": "96549f462bd9bbcc15456e786f6c2f6a3985bd00214a755788e6f6bf8911ba08"
+   },
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/signage-distribution-A.spec.json",
+    "sha256": "7d0713f49639d22f9e2bb831ca21e7334fff594c833f81051d65b0f443736911"
+   },
+   {
+    "file": "tests/fixtures/auto-arrange-training/sources/signage-distribution-B.spec.json",
+    "sha256": "08fc747bcda1dec55a5a303ebfa756d9131a9e80405e65ab0284bb825f1c63cc"
+   }
+  ],
+  "digest": "cc4acbf958835f5c18aec6d05a06cf386b0535f633b4a041453088daf318a793",
+  "specs": [
+   {
+    "id": "round2-equipment-lending-a",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "round2-equipment-lending-b",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "round2-research-compute-federation-a",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "round2-research-compute-federation-b",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "round2-signage-distribution-a",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "round2-signage-distribution-b",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "tests/fixtures/text-view",
+  "files": [
+   {
+    "file": "tests/fixtures/text-view/board.json",
+    "sha256": "f85f951f00e04df14575f8fcd5ecf219d661b41ff836563135500b2f0d0764ca"
+   },
+   {
+    "file": "tests/fixtures/text-view/platform.json",
+    "sha256": "8d1f30a37b5410a740fec3a251612f11323038cf44d176f9beca526e3088d115"
+   }
+  ],
+  "digest": "c827fc44d6d376f92f50e79929d201058a615c12892c3d1c3394144d74df1c67",
+  "specs": [
+   {
+    "id": "tv-board",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.alternates",
+     "flow.drilldown",
+     "flow.failures",
+     "flow.live-status",
+     "flow.missing-work",
+     "flow.panel-visibility",
+     "flow.step-ticket-filter",
+     "flow.story-time",
+     "flow.telemetry",
+     "flow.ticket-availability",
+     "layout.free-nodes",
+     "panel.live-status",
+     "panel.state"
+    ]
+   },
+   {
+    "id": "tv-platform",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "flow.live-status",
+     "flow.telemetry",
+     "panel.live-status"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "tests/fixtures/design-review-imports.cjs",
+  "files": [
+   {
+    "file": "tests/fixtures/design-review-imports.cjs",
+    "sha256": "0fda8fb1b2475ba63598ae4081dae946a6b88585c036de6171e7ccb055b09561"
+   }
+  ],
+  "digest": "755beaa31bfaa9415c1a8076179169e40bdf852217d654074c31d7f4a5ebdcda",
+  "specs": [
+   {
+    "id": "consumer",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "middle",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown",
+     "layout.free-nodes"
+    ]
+   },
+   {
+    "id": "provider",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "features": [
+     "flow.drilldown"
+    ]
+   }
+  ]
+ }
+]

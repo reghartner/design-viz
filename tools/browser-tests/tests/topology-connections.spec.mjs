@@ -192,16 +192,26 @@ test('manual connections accept imported sources and destinations with exact his
   }
 });
 
-test('imported connection actions keep stale controls and duplicate edges inert',async({page,server})=>{
+/* #1507 (epic #1501, phase 4) changed this test: Connect from shared::api to shared::store, beside the
+   imported api->store, now adds a local connection tagged "2" (the importer can add anything a provider
+   exports). Before phase 4 it was inert. A stale Connect control and Connect onto the same node stay inert. */
+test('imported connection actions keep stale controls inert; Connect beside an imported connection adds a local tagged one',async({page,server})=>{
+  await page.setViewportSize({width:1400,height:900});
   await fixture(page,server);const before=await source(page);
   await node(page,'shared::store').click();await page.locator('#editor-tab-inspect').click();
   await page.evaluate(()=>window.retiredImportedConnect=document.querySelector('.node-connect-button'));
   await closeTools(page);await node(page,'local').click();
   await page.evaluate(()=>window.retiredImportedConnect.click());await expect(page.locator('.dv-connect-hint')).toHaveCount(0);
-  for(const target of ['shared::api','shared::store']){
-    await closeTools(page);await node(page,'shared::api').click({modifiers:['Alt']});await node(page,target).click();
-    await expect(page.locator('.dv-connect-hint')).toHaveCount(0);await expect(page.locator('#src')).toHaveValue(before);
-  }
+  await closeTools(page);await node(page,'shared::api').click({modifiers:['Alt']});await node(page,'shared::api').click();
+  await expect(page.locator('.dv-connect-hint')).toHaveCount(0);await expect(page.locator('#src')).toHaveValue(before);
+  await closeTools(page);await node(page,'shared::api').click({modifiers:['Alt']});
+  await expect(node(page,'shared::store')).toHaveClass(/dv-connect-candidate/);await node(page,'shared::store').click();
+  await expect.poll(async()=>diagram(JSON.parse(await source(page))).edges.length).toBe(2);
+  const d=diagram(JSON.parse(await source(page)));
+  expect(d.edges[1]).toEqual({from:'shared::api',to:'shared::store',id:'2',kind:'int',label:'describe the hop'});
+  expect(d.topologyImports).toEqual(diagram(JSON.parse(before)).topologyImports);expect(d.topologyProvenance).toBeUndefined();
+  await painted(page,3);
+  await page.locator('#undo-builder').click();await expect(page.locator('#src')).toHaveValue(before);
 });
 
 test('an endpoint dropdown cannot write after unrendered topology source changes',async({page,server})=>{

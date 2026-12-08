@@ -6,7 +6,7 @@
    for every kind, so each imported parallel connection is handled on its own. Imported
    connections get the same treatment as local ones. Existing imports are unchanged (guard:
    tests/parallel-edges-imports-no-change.test.js). Workbench editing is desktop-only; these
-   are headless command tests.
+   are headless command tests. Values made inside the vm context are compared as plain JSON.
 
    Contract matrix:
    | rule                                                                                  | test |
@@ -67,7 +67,7 @@ function resolved(cons, prov){
   assert.equal(r.error, undefined, 'the consumer resolves: ' + r.error);
   return r.raw;
 }
-const imported = raw => d(raw).edges.filter(e => e.from.startsWith('shared::') && e.to.startsWith('shared::'));
+const imported = raw => plain(d(raw).edges).filter(e => e.from.startsWith('shared::') && e.to.startsWith('shared::'));
 const findings = raw => plain(c.validate(c.normalize(raw)));
 
 test('1 a provider exports two connections between the same nodes and the importer gets each one', () => {
@@ -145,7 +145,7 @@ test('6 a nested import keeps the #id on the connection end, after every namespa
   let out;
   try { out = c.FlowTopology.resolveSource(outer, {version: 1, id: 'consumer', specs: [provider(), middle, outer]}); }
   catch (error) { assert.fail('the nested consumer resolves: ' + error.message); }
-  const edges = d(out).edges.map(key);
+  const edges = plain(d(out).edges).map(key);
   assert.deepEqual(edges, ['shared::base::api->shared::base::store', 'shared::base::api->shared::base::store#audit']);
   const tagged = d(out).edges[1];
   assert.equal(tagged.label, 'Nested audit');assert.deepEqual(plain(tagged.tickets), ['AUD-2']);
@@ -161,7 +161,7 @@ test('7 a provider binding dropped on a tagged connection is reported on that co
   const warning = findings(out).warnings.find(w => /telemetry: provider "provider"/.test(w));
   assert.ok(warning, 'the dropped binding warns');
   const at = Number((/\.edges\[(\d+)\]\.telemetry: provider/.exec(warning) || [])[1]);
-  assert.equal(key(d(out).edges[at] || {}), TAGGED, 'the warning names the tagged connection: ' + warning);
+  assert.equal(key(plain(d(out).edges)[at] || {}), TAGGED, 'the warning names the tagged connection: ' + warning);
 });
 
 test('8 Workbench: tracking and a label override on a tagged imported connection use its provider-relative key', () => {
@@ -195,7 +195,7 @@ test('9 Workbench: Connect beside an imported connection adds a local tagged con
   assert.deepEqual(d(raw).edges[1], {from: 'shared::api', to: 'shared::store', id: '2', kind: 'int', label: 'describe the hop'});
   assert.deepEqual(d(raw).topologyImports, d(cons).topologyImports, 'the import is not touched');
   const out = resolved(raw, prov);
-  assert.deepEqual(d(out).edges.filter(e => e.from === 'shared::api' && e.to === 'shared::store').map(key).sort(), [PAIR, PAIR + '#2']);
+  assert.deepEqual(plain(d(out).edges).filter(e => e.from === 'shared::api' && e.to === 'shared::store').map(key).sort(), [PAIR, PAIR + '#2']);
   assert.deepEqual(plain(d(out).topologyProvenance.imports[0].edges), [PAIR], 'the local connection is not provider-owned');
   assert.deepEqual(findings(out).errors, []);
   // Beside an imported pair that already has a tagged connection, the automatic id skips it.
@@ -209,7 +209,7 @@ test('10 a local tagged connection beside an imported one resolves; an id the im
   const cons = consumer({}, [{id: 'persist', edge: PAIR, text: 'Persist'}, {id: 'retry', edge: PAIR + '#retry', text: 'Retry'}]);
   d(cons).edges.push({from: 'shared::api', to: 'shared::store', id: 'retry', label: 'Retry'});
   const out = resolved(cons);
-  assert.deepEqual(d(out).edges.map(key), ['local->shared::api', PAIR + '#retry', PAIR, TAGGED]);
+  assert.deepEqual(plain(d(out).edges).map(key), ['local->shared::api', PAIR + '#retry', PAIR, TAGGED]);
   assert.deepEqual(findings(out).errors, []);
   assert.equal(c.FlowTopology.origin(d(out), 'edges', PAIR + '#retry'), undefined, 'the local connection stays the consumer\'s');
   // The resolved snapshot protects the imported connections, not the local one beside them.
@@ -251,7 +251,7 @@ test('11 export a pair from a selection, import it, extract it to a detail and b
   assert.equal(parent.topologyImports[0].edgeTracking, undefined);
   // And back: the detail resolves to both connections, each with its own overlay.
   const out = c.FlowTopology.resolveSource(raw, ctx), detail = out.page.sections[1].diagram;
-  const pair = detail.edges.filter(e => e.from === 'shared::api' && e.to === 'shared::store');
+  const pair = plain(detail.edges).filter(e => e.from === 'shared::api' && e.to === 'shared::store');
   assert.deepEqual(pair.map(e => [key(e), e.label, plain(e.tickets)]), [[PAIR, 'Persist', ['ORD-1']], [TAGGED, 'Audit trail', ['AUD-1']]]);
   assert.deepEqual(plain(c.validate(c.normalize(out)).errors), []);
 });

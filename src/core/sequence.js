@@ -2,7 +2,7 @@
    feeds the sequence diagram, the steps list and its "Copy as text" Markdown. It reads
    the diagram the viewer holds (topology imports already resolved) and never edits it.
 
-   Uses at call time: diagramPathList, diagramForPath, stepKeys, stepFailures, stepNodes,
+   Uses at call time: diagramPathList, diagramForPath, edgeKey, stepKeys, stepFailures, stepNodes,
    stepTonePatch (core/paths.js); storyTimeSequence, storyTimeLabel (core/story-time.js);
    FlowCanon.codeUrl (canon.js); FlowTopology.origin (canon-topology.js).
 
@@ -50,7 +50,7 @@ function sequenceEdges(d){
   var byKey = Object.create(null);
   (Array.isArray(d.edges) ? d.edges : []).forEach(function(edge){
     if (!edge || typeof edge.from !== 'string' || typeof edge.to !== 'string') return;
-    var key = edge.from + '->' + edge.to;
+    var key = edgeKey(edge); // #1502: a parallel connection is from->to#id, with its own label
     if (!byKey[key]) byKey[key] = edge;
   });
   return byKey;

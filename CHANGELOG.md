@@ -1,5 +1,17 @@
 # Changelog
 
+## Parallel connections between the same two nodes, phase 1 (2026-12-07)
+
+- A pair of nodes can carry more than one connection in the same direction (#1502, epic
+  #1501). The first connection stays `from->to` everywhere; a later one carries an `id`
+  and is referenced as `from->to#id` in step `edge`, `edges`, `failures`, `coinOffsets`,
+  `contracts` and `packets`. Each connection is lit, animated and labelled on its own path,
+  and the Sequence and Steps views and the text view name its own label.
+- On a pair with an id, two connections without an id, a repeated id or a reference to an
+  unknown id are errors. Pairs without ids validate and render exactly as before. Specs
+  with a connection id declare `flow.edge-ids`. The Workbench, data on connections and
+  imports follow in later phases. See [Parallel connections](docs/parallel-connections.md).
+
 ## Trace spans declared on nodes and connections (2026-11-11)
 
 - Nodes and connections can declare the trace spans that belong to them under

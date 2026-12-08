@@ -3,8 +3,8 @@
    it, and turns it into text for reading and for line diffs.
 
    Uses at call time: normalize, specObject, sectionRecords (core/document.js);
-   diagramPathList, diagramForPath, stepKeys, stepFailures, stepPanelPatch (core/paths.js);
-   trackingStepCarriers, trackingRefs, trackingTicket, trackingExistsWhen,
+   diagramPathList, diagramForPath, edgeKey, edgeHasId, stepKeys, stepFailures, stepNodes, stepPanelPatch (core/paths.js);
+   trackingRefs, trackingTicket, trackingExistsWhen,
    trackingStepFilter, trackingStepTicketFilter, trackingDependencies,
    carrierTelemetry, trackingTelemetry (core/tracking.js); storyTimeSequence,
    storyTimeLabel (core/story-time.js); isTextBoxNode (core/text-box.js);
@@ -33,8 +33,9 @@
                    missingWork, link, presentation, fields:[[path, value]], problems:[text], steps:['<path>/<n>'],
                    edgesIn, edgesOut (nodes only), traceRules:[{step:'<path>/<n>', rule}]}]
          Nodes in authored key order, then edges in authored order. `key` is the
-         flat owner id: edge ends escape `\`, `->` and `#`, and a repeated from->to
-         edge gets `#<ordinal>`. `fields` holds every other authored field except
+         flat owner id: edge ends escape `\`, `->` and `#`, a parallel connection
+         with an `id` is `from->to#id` (#1502), and a repeated key (a pair without
+         ids) gets `#<ordinal>`. `fields` holds every other authored field except
          the layout-only ones (TEXT_VIEW_LAYOUT). Queries are the expanded form
          (`use` templates applied); ${variables} stay as written.
        paths: [{id, label, basedOn, steps:[{n, id, text, time, at, link, touches:[{kind, id, ordinal?, missing?}],
@@ -75,7 +76,7 @@ var TEXT_VIEW_LAYOUT=['fromPort','toPort','curveControls','curvePoints','coinOff
 /* Known fields and the type each must have; a value of another type is listed as a problem. */
 var TEXT_VIEW_NODE_FIELDS={title:'string',sub:'string',label:'string',tickets:'array',prs:'array',telemetry:'object',binding:'object',codeRefs:'array',
   delta:'boolean',deltaText:'string',deltaLinks:'array',existsWhen:'string',missingWork:'missingWork',link:'string',presentation:'string'};
-var TEXT_VIEW_EDGE_FIELDS={from:'string',to:'string',title:'string',label:'string',kind:'string',tickets:'array',prs:'array',telemetry:'object',codeRefs:'array',
+var TEXT_VIEW_EDGE_FIELDS={from:'string',to:'string',id:'string',title:'string',label:'string',kind:'string',tickets:'array',prs:'array',telemetry:'object',codeRefs:'array',
   delta:'boolean',deltaText:'string',deltaLinks:'array',existsWhen:'string',missingWork:'missingWork',link:'string',presentation:'string'};
 var TEXT_VIEW_STEP_FIELDS={id:'string',text:'string',time:'string',edge:'string',edges:'array',nodes:'array',failures:'object',panels:'object',patch:'object',
   panelVisibility:'object',traceMatch:'objects',conditions:'array',codeRefs:'array',delta:'boolean',deltaText:'string',deltaLinks:'array',link:'string',
@@ -166,7 +167,7 @@ function textViewCarrier(d,kind,id,value,templates,ordinal){
   var refs=trackingRefs(value,function(field,index){if(index!==null)problems.push(field+'['+index+']: not a valid entry '+textViewStable(value[field][index]===undefined?null:value[field][index]));});
   var binding=carrierTelemetry(value,templates,function(at,message){problems.push('telemetry'+at+': '+message);}),raw=value.telemetry,urls={};
   (Array.isArray(value.tickets)?value.tickets:[]).forEach(function(t){var ticket=trackingTicket(t);if(ticket && ticket.url && !urls[ticket.key])urls[ticket.key]=ticket.url;});
-  var out={kind:kind,id:id,key:kind==='edge'?textViewEnd(value.from)+'->'+textViewEnd(value.to)+(ordinal>1?'#'+ordinal:''):String(id).replace(/\\/g,'\\\\'),ordinal:ordinal,
+  var out={kind:kind,id:id,key:kind==='edge'?textViewEnd(value.from)+'->'+textViewEnd(value.to)+(edgeHasId(value)?'#'+textViewEnd(value.id):'')+(ordinal>1?'#'+ordinal:''):String(id).replace(/\\/g,'\\\\'),ordinal:ordinal,
     title:typeof value.title==='string'?value.title:null,sub:typeof value.sub==='string'?value.sub:null,
     label:typeof value.label==='string'?value.label:null,edgeKind:kind==='edge' && typeof value.kind==='string'?value.kind:null,
     from:kind==='edge'?value.from:null,to:kind==='edge'?value.to:null,origin:textViewOrigin(d,kind==='node'?'nodes':'edges',id),
@@ -183,8 +184,22 @@ function textViewCarrier(d,kind,id,value,templates,ordinal){
   if(kind==='node'){out.edgesIn=[];out.edgesOut=[];}
   return out;
 }
+/* The carriers a step touches, as trackingStepCarriers(d,st,false) gives them, except that a
+   connection is matched by edgeKey, so a parallel connection (from->to#id, #1502) is touched only
+   by its own steps. Ticket tracking keeps trackingStepCarriers (parallel connections there are #1501 phase 3). */
+function textViewStepCarriers(d,st){
+  var out=[],nodes=stepNodes(st).slice(),keys=stepKeys(st).concat(Object.keys(stepFailures(st)));
+  (d.edges || []).forEach(function(edge){
+    var key=edgeKey(edge);if(keys.indexOf(key)<0)return;
+    out.push({id:key,value:edge});nodes.push(edge.from,edge.to);
+  });
+  nodes.filter(function(id,i){return nodes.indexOf(id)===i;}).forEach(function(id){
+    var node=(d.nodes || {})[id];if(node && !isTextBoxNode(node))out.push({id:id,value:node});
+  });
+  return out;
+}
 function textViewStep(d,page,st,n,story,index,elementOf){
-  var keys=stepKeys(st).concat(Object.keys(stepFailures(st))),carriers=trackingStepCarriers(d,st,false);
+  var keys=stepKeys(st).concat(Object.keys(stepFailures(st))),carriers=textViewStepCarriers(d,st);
   var edges=carriers.filter(function(c){return !(textViewOwn(d.nodes,c.id) && d.nodes[c.id]===c.value);});
   var nodes=carriers.filter(function(c){return edges.indexOf(c)<0;});
   edges.sort(function(a,b){return keys.indexOf(a.id)-keys.indexOf(b.id);});
@@ -252,7 +267,8 @@ function textViewDiagram(raw,page,templates){
     var el=textViewCarrier(d,'node',id,nodes[id],templates,1);elements.push(el);values.push(nodes[id]);byKey['node '+id]=el;
   });
   edges.forEach(function(edge){
-    var id=edge.from+'->'+edge.to;seen[id]=(seen[id] || 0)+1;
+    // #1502: a parallel connection is from->to#id; #<ordinal> stays for repeats of one key.
+    var id=edgeKey(edge);seen[id]=(seen[id] || 0)+1;
     var el=textViewCarrier(d,'edge',id,edge,templates,seen[id]);elements.push(el);values.push(edge);
     var name=textViewElementName(el);
     if(byKey['node '+edge.from])byKey['node '+edge.from].edgesOut.push(name);

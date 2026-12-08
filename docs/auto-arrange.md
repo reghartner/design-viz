@@ -49,6 +49,10 @@ Drag cards or curve handles to refine the result, or use the inspector's
 position/port controls. The selected ports stay pinned when moving cards;
 choose automatic attachment or Reset curve when appropriate. Undo restores the
 complete previous source, including its previous frame and routes.
+On a smooth arrow (`curvePoints`), drag the arrow to add a point, drag its
+handles to reshape it, and double-click or Delete a focused handle to remove
+it. Reset curve also removes the legacy bend value. Each gesture is one Undo
+action.
 
 The public limit is **80 nodes and 160 connections per diagram**, counting the
 full resolved graph, including imports. The worker

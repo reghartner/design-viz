@@ -12,7 +12,7 @@
     if(typeof change.label==='string' && change.label)return change.label;
     if(typeof change.node==='string')return change.node;
     if(typeof change.step==='string')return change.step;
-    return Array.isArray(change.edge)?change.edge[0]+' → '+change.edge[1]:'';
+    return Array.isArray(change.edge)?change.edge[0]+' → '+change.edge[1]+(typeof change.edge[2]==='string' && change.edge[2]?' #'+change.edge[2]:''):'';
   }
   // #855: a cleared Missing work marker has no ticket.
   function clears(change){return change.op==='clear-missing-work';}

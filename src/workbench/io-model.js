@@ -114,9 +114,10 @@ function mermaidFlowchartToSpec(source){
       }else fail('unsupported flowchart syntax '+JSON.stringify(rest)+'; use solid directed --> links');
       var right=endpoints(rest);
       left.ids.forEach(function(from){right.ids.forEach(function(to){
-        var key=from+'->'+to;if(pairs[key])fail('parallel connections '+key+' cannot be represented; use distinct intermediate nodes');
+        // #1505: a later connection between the same two nodes is a parallel connection with an id.
+        var key=from+'->'+to,edge={from:from,to:to};if(pairs[key])edge.id=edgeAutoId(edges,from,to,edgeLabel);
         if(edges.length>=500)fail('flowcharts are limited to 500 connections');pairs[key]=true;
-        edges.push({from:from,to:to,kind:'mermaid',label:edgeLabel});
+        edge.kind='mermaid';edge.label=edgeLabel;edges.push(edge);
       });});left=right;
     }
   });

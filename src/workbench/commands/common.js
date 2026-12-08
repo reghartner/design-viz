@@ -71,8 +71,12 @@ function builderNewNodeFloats(d, ids){
    depth. */
 
 function builderClone(v){ return JSON.parse(JSON.stringify(v)); }
-/* Rendered connection identity; shared with the standalone board editor (#828). */
-function builderEdgeKey(e){ return ((e && e.from) || '') + '->' + ((e && e.to) || ''); }
+/* Rendered connection identity; shared with the standalone board editor (#828). #1505: the
+   same key as edgeKey in src/core/paths.js, `from->to` or `from->to#id` for a later connection
+   on the same pair (#1501). Code that means "any connection between A and B" compares
+   builderEdgePairKey instead. */
+function builderEdgeKey(e){ return builderEdgePairKey(e) + (e && typeof e.id === 'string' && e.id !== '' ? '#' + e.id : ''); }
+function builderEdgePairKey(e){ return ((e && e.from) || '') + '->' + ((e && e.to) || ''); }
 /* Planners operate on authored source, which can intentionally omit topology
    supplied by a frozen Workbench session. Callers editing a live document pass
    session.validate; standalone command tests and import preparation retain the

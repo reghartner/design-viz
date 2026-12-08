@@ -42,7 +42,7 @@ function createBuilderInspector(opts){
     var t=session.target;if(!t)return null;var project=session.snapshot().project;
     if(t.kind!=='edge')return JSON.stringify([project,t.kind,t.section,t.id,t.kind==='node'?null:t.index]);
     var key=null;
-    try{var snap=session.snapshot(),raw=snap.error?null:session.resolve?session.resolve(snap.raw):snap.raw,rec=raw && specSectionPaths(raw)[t.section],d=rec && specValueAt(raw,rec.diagram),e=d && Array.isArray(d.edges)?d.edges[t.index]:null;if(e)key=e.from+'->'+e.to;}catch(ex){key=null;}
+    try{var snap=session.snapshot(),raw=snap.error?null:session.resolve?session.resolve(snap.raw):snap.raw,rec=raw && specSectionPaths(raw)[t.section],d=rec && specValueAt(raw,rec.diagram),e=d && Array.isArray(d.edges)?d.edges[t.index]:null;if(e)key=builderEdgeKey(e);}catch(ex){key=null;}
     return JSON.stringify([project,'edge',t.section,key || t.index]);
   }
   function targetIdentity(){
@@ -1502,10 +1502,19 @@ function edgeForm(val, ctx){
         return commitCascade(function(raw){return planEdgeCurve(session.text(),raw,t.section,t.index,[],false,session.topologyContext());});
       }));
     }
+    /* #1505: a later connection between the same two nodes has an id, named in steps as
+       from->to#id. The field shows only where it matters: on a tagged connection, or on a
+       pair that carries more than one. */
+    var pairCount=((ctx.diagram && ctx.diagram.edges) || []).filter(function(o){return o && o.from===val.from && o.to===val.to;}).length;
+    var idRows=edgeHasId(val) || pairCount>1?[frow('Connection id',textControl(edgeHasId(val)?val.id:'',function(v){
+      var current=edgeHasId(val)?val.id:null,next=v==null || v===''?null:v;
+      if(next===current){formError('');return true;}
+      return commitCascade(function(raw){return planSetEdgeId(session.text(),raw,t.section,t.index,v);},{after:function(){renderInspector();}});
+    }))]:[];
     return [
       frow('from', endpoint('from')),
       frow('to', endpoint('to'))
-    ].concat(portRows('fromPort','Exit'),portRows('toPort','Entry'),[portHint,
+    ].concat(idRows,portRows('fromPort','Exit'),portRows('toPort','Entry'),[portHint,
       frowBlock('Connection type',vocabularyControl('protocols',ctx.page,val.kind || 'int',t)),
       frow('Review status',selectControl(Object.keys(DESIGN_STATUS),val.status || '',function(v){return commitSimple('status',v?JSON.stringify(v):null);},true)),
       frow('Baseline context',checkboxControl(reviewBaseline(val),function(on){return commitSimple('presentation',on?JSON.stringify('baseline'):null);})),
@@ -1513,7 +1522,10 @@ function edgeForm(val, ctx){
       frow('delta (change marker)', checkboxControl(val.delta === true, function(on){ return commitSimple('delta', on ? 'true' : null); })),
       deltaControls(val),
       trackingControls(val),
-      frow('label', textControl(val.label, function(v){ return commitSimple('label', v == null ? null : JSON.stringify(v)); })),
+      frow('label', textControl(val.label, function(v){
+        // #1505: an automatic id follows the label (planSetEdgeLabel); refresh the id field then.
+        return commitCascade(function(raw){ return planSetEdgeLabel(session.text(), raw, t.section, t.index, v); },edgeHasId(val)?{after:function(){renderInspector();}}:undefined);
+      })),
       frowBlock('Contract JSON',edgeJsonContractControl(val.contract)),
       frowBlock('Curve',curveControls),
       frow('labelDx', numberControl(val.labelDx, function(v){ return commitSimple('labelDx', v == null ? null : String(v)); })),
@@ -4048,7 +4060,7 @@ function renderInspector(){
     var resolvedDiagram=resolvedRec?specValueAt(resolved,resolvedRec.diagram):null;
     var imported=typeof FlowTopology!=='undefined' && FlowTopology.origin(resolvedDiagram,
       t.kind==='node'?'nodes':t.kind==='edge'?'edges':t.kind==='group'?'groups':'',
-      t.kind==='edge' && resolvedValue?resolvedValue.from+'->'+resolvedValue.to:t.id);
+      t.kind==='edge' && resolvedValue?builderEdgeKey(resolvedValue):t.id);
     if(imported){
       var authoredRecord=specSectionPaths(parsed.raw)[t.section],authoredDiagram=authoredRecord && specValueAt(parsed.raw,authoredRecord.diagram);
       var hasAuthoredImport=(authoredDiagram && authoredDiagram.topologyImports || []).some(function(imp){return imp.as===imported.as;});

@@ -23,13 +23,13 @@ var BOARD_EDIT_READ_ONLY=['not_writer','not_granted','capability_disabled','not_
 var BOARD_EDIT_HISTORY_LIMIT=200;
 
 /* Stable key of one array element on a carrier path: sections by id (else
-   heading), tabs by id or label, edges by endpoints and label, topology imports
-   by their provider reference. */
+   heading), tabs by id or label, edges by endpoints and label (and #1505 their id, when
+   they have one), topology imports by their provider reference. */
 function boardEditIdentity(container,element){
   if(!element || typeof element!=='object')return JSON.stringify(element);
   if(container==='sections' || container==='blocks')return element.id!=null?'id:'+element.id:'heading:'+(element.heading || element.title || '');
   if(container==='tabs')return element.id!=null?'id:'+element.id:'label:'+(element.label || element.title || '');
-  if(container==='edges')return JSON.stringify([element.from,element.to,element.label==null?null:element.label]);
+  if(container==='edges')return JSON.stringify([element.from,element.to,element.label==null?null:element.label].concat(edgeHasId(element)?[element.id]:[]));
   if(container==='steps' && element.id!=null)return 'id:'+element.id;
   if(container==='topologyImports')return JSON.stringify([element.spec,element.export,element.as]);
   return JSON.stringify(element);
@@ -117,7 +117,8 @@ function createBoardEditor(options){
     }else{
       var edge=(shown.d.edges || [])[ref.index];if(!edge)return null;
       var key=builderEdgeKey(edge);
-      out.edge=[edge.from,edge.to];out.label=title(shown.d,edge.from)+' → '+title(shown.d,edge.to);out.id=key;out.index=ref.index;
+      // #1505: the edit history names a tagged connection [from, to, id].
+      out.edge=[edge.from,edge.to].concat(edgeHasId(edge)?[edge.id]:[]);out.label=title(shown.d,edge.from)+' → '+title(shown.d,edge.to)+(edgeHasId(edge)?' #'+edge.id:'');out.id=key;out.index=ref.index;
       if(context && FlowTopology.origin(shown.d,'edges',key)){
         var e=builderEdgeLayoutTarget(source,raw,ref.section,ref.index,key,context);if(e.error)return null;
         out.imported=true;out.path=local.path.concat(['topologyImports',e.index,'edgeTracking',e.relative]);
@@ -384,7 +385,8 @@ function createBoardEditor(options){
       var prefix=imp.as+'::';
       if(rest[2]==='nodeTracking'){var id=prefix+rest[3];return shown.d.nodes && shown.d.nodes[id]?{section:section,kind:'node',id:id}:null;}
       if(rest[2]==='edgeTracking'){
-        var key=String(rest[3]).split('->').map(function(part){return prefix+part;}).join('->'),matches=[];
+        var rel=String(rest[3]),hash=rel.indexOf('#'),ends=(hash<0?rel:rel.slice(0,hash)).split('->');
+        var key=ends.map(function(part){return prefix+part;}).join('->')+(hash<0?'':rel.slice(hash)),matches=[];
         (shown.d.edges || []).forEach(function(edge,i){if(builderEdgeKey(edge)===key)matches.push(i);});
         return matches.length===1?{section:section,kind:'edge',index:matches[0]}:null;
       }

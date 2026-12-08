@@ -32,7 +32,7 @@ test('unsupported or ambiguous cells reject the complete conversion',()=>{
     [cells=>cells[4].target='missing',/terminals/],[cells=>cells[4].target='e',/terminals/],
     [cells=>cells[4].style='endArrow=none',/exactly one/],[cells=>cells[4].style='startArrow=classic',/exactly one/],
     [cells=>cells[4].style='endArrow=ERmany',/semantic arrow/],[cells=>cells[4].style='endArrow=diamond',/semantic arrow/],
-    [cells=>cells[4].style='sourcePort=p',/port/],[cells=>cells.push(edge('e2','a','b')),/parallel/],
+    [cells=>cells[4].style='sourcePort=p',/port/],
     [cells=>cells.push(node('label','e',{geometry:{relative:'1'}})),/edge-label/],
     [cells=>cells.push(node('child','a')),/complex containers/],[cells=>cells[2].style='rotation=90',/rotated/]
   ];

@@ -341,7 +341,7 @@ function diffSpecs(oldObj, newObj){
     });
     function endpoints(e){ e = object(e); return JSON.stringify([e.from, e.to]); }
     compareList(a.edges, b.edges, dp.concat(['edges']), function(e){
-      return e.from + '->' + e.to + (e.kind ? '(' + e.kind + ')' : '');
+      return e.from + '->' + e.to + (edgeHasId(e) ? '#' + e.id : '') + (e.kind ? '(' + e.kind + ')' : '');
     }, label + ': edge', ['from', 'to'], endpoints);
     var as = list(a.steps), bs = list(b.steps);
     if (as.length !== bs.length) add(dp.concat(['steps']), 'changed', label + ': step count changed (' + as.length + ' → ' + bs.length + ')');

@@ -8,9 +8,12 @@
    section shared by two Views takes separate comments in each. A comment on the step caption is saved
    against the numbered step button of the step shown, so it pins on that
    button and "Go to" replays that step. Step controls keep working in comment
-   mode. Without window.claude, a null namespace or a refused registration
-   this module stays entirely inert. */
-var ARTIFACT_COMMENT_PASS='.explore-navigation,[role="tab"],.schips,.step-transport,.mtoggle,.path-matrix,.path-timeline,.path-chip';
+   mode, as do the Show switch and the Sequence Paths and Zoom rows. Without window.claude, a null
+   namespace or a refused registration this module stays entirely inert.
+   The handle's follow(ctl) points it at a re-rendered page's controller (the artifact Workbench
+   read-only view, #1511); destroy() withdraws every pin and stops comment clicks for good, while
+   the registration with claude.ai, made once per page load, stays. */
+var ARTIFACT_COMMENT_PASS='.explore-navigation,[role="tab"],.schips,.step-transport,.mtoggle,.path-matrix,.path-timeline,.path-chip,.section-show-group,.section-paths,.seq-zoom';
 function artifactCommentClip(text,max){
   text=String(text || '').replace(/\s+/g,' ').trim();
   var bytes=0,out='',chars=Array.from(text),i,size;
@@ -25,7 +28,7 @@ function wireArtifactComments(ctl,view,win){
   var claude=null;
   try{claude=win.claude;}catch(ex){claude=null;}
   if(!claude || typeof claude.use!=='function')return null;
-  var doc=win.document,ctrl=null,on=false,threads=[],frame=0,last=null,ring=null,listening=false,mutations=null,bySection=null,bySectionOf=null,down=null;
+  var doc=win.document,ctrl=null,on=false,closed=false,threads=[],frame=0,last=null,ring=null,listening=false,mutations=null,bySection=null,bySectionOf=null,down=null;
   function sectionOf(el){
     // An edited board re-renders its sections (#828): rebuild when they change.
     if(!bySection || bySectionOf!==ctl.sections){bySection=new Map();bySectionOf=ctl.sections;ctl.sections.forEach(function(rec){bySection.set(rec.sectionEl,rec);});}
@@ -85,7 +88,7 @@ function wireArtifactComments(ctl,view,win){
   function report(force){
     if(!ctrl)return;
     var map={};
-    threads.forEach(function(thread){var el=resolve(thread && thread.anchor);if(rendered(el))map[thread.id]=point(el);});
+    if(!closed)threads.forEach(function(thread){var el=resolve(thread && thread.anchor);if(rendered(el))map[thread.id]=point(el);});
     var key=JSON.stringify(map);if(!force && key===last)return;
     last=key;ctrl.placed(map);
   }
@@ -146,7 +149,7 @@ function wireArtifactComments(ctl,view,win){
   }
   function mode(value){
     try{
-      value=!!value;if(value===on)return;on=value;
+      value=!!value && !closed;if(value===on)return;on=value;
       doc.documentElement.classList.toggle('dv-commenting',on);
       if(on){doc.addEventListener('pointerdown',press,true);doc.addEventListener('click',click,true);doc.addEventListener('pointerover',hover,true);doc.addEventListener('pointerout',leave,true);win.addEventListener('scroll',hideRing,true);return;}
       doc.removeEventListener('pointerdown',press,true);doc.removeEventListener('click',click,true);doc.removeEventListener('pointerover',hover,true);doc.removeEventListener('pointerout',leave,true);win.removeEventListener('scroll',hideRing,true);
@@ -155,7 +158,7 @@ function wireArtifactComments(ctl,view,win){
     }catch(ex){}
   }
   function setThreads(list){
-    try{threads=Array.isArray(list)?list.slice(0,256):[];observe();}catch(ex){threads=[];}
+    try{threads=!closed && Array.isArray(list)?list.slice(0,256):[];observe();}catch(ex){threads=[];}
     safeReport(true);
   }
   function show(el){
@@ -166,6 +169,7 @@ function wireArtifactComments(ctl,view,win){
   /* Tab select, View ensure and the stepper's own jump each write the address
      bar as reader navigation does. */
   function reveal(id){
+    if(closed)return;
     try{
       var thread=threads.find(function(t){return t && t.id===id;}),el=thread && resolve(thread.anchor);
       var at=thread && ctl.views && ctl.views.viewAt && ctl.views.viewAt(el || nearest(thread.anchor));
@@ -194,9 +198,15 @@ function wireArtifactComments(ctl,view,win){
     if(!comments || typeof comments.customAnchors!=='function')return;
     return comments.customAnchors({mode:mode,threads:setThreads,reveal:reveal,composing:function(){}}).then(function(controller){
       if(!controller)return;
-      if(ctl.views && ctl.views.useSlots)ctl.views.useSlots();
+      if(!closed && ctl.views && ctl.views.useSlots)ctl.views.useSlots();
       ctrl=controller;listen();safeReport(true);
     });
   }).catch(function(){ctrl=null;mode(false);});
-  return {active:function(){return !!ctrl;}};
+  return {active:function(){return !!ctrl;},
+    follow:function(next){
+      if(closed || !next)return;
+      ctl=next;bySection=null;bySectionOf=null;
+      if(ctrl){try{if(ctl.views && ctl.views.useSlots)ctl.views.useSlots();}catch(ex){}safeReport(true);}
+    },
+    destroy:function(){if(closed)return;mode(false);closed=true;threads=[];observe();safeReport(true);}};
 }

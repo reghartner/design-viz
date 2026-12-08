@@ -1,5 +1,17 @@
 # Changelog
 
+## Comment pins on the artifact Workbench read-only view (2026-12-08)
+
+- The Workbench published as a claude.ai artifact places comment pins in its read-only view as a
+  published Flowview page does (#1511): step buttons, previous/next, Contents and Tabs keep
+  working in comment mode, a comment on the step text stays with the step it was made on, and
+  "Go to" switches Tab, View and step. This follows whichever version is shown, latest or
+  stored. While the editor is open the page reports no pins and takes no comment clicks.
+  Declare `comments: {"composer_only": true, "customAnchors": true}` with the artifact's other
+  capabilities ([Build entrypoints](docs/build-entrypoints.md)).
+- In comment mode the section's Show switch (Diagram, Sequence, Steps) and the Sequence Paths,
+  Zoom and Show detail text buttons now act as controls instead of taking a comment, on
+  published Flowview pages too.
 ## Parallel connections across imports and Canon, phase 4 (2026-12-08)
 
 - A provider can export parallel connections (#1507, epic #1501): its export lists

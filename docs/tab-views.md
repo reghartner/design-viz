@@ -149,9 +149,13 @@ The page then places comment pins itself (`src/viewer/artifact-comments.js`):
 - "Go to" selects the thread's Tab and View through the normal navigation (URL
   included), expands collapsed prose, and for a step button puts the diagram
   in Step mode on that step before scrolling to it.
-- Document navigation (Tab, View and Contents controls) and the stepper's
+- Document navigation (Tab, View and Contents controls), the stepper's
   controls (numbered step buttons, previous/play/next, Ambient/Step, path
-  choices) keep working while comment mode is on.
+  choices) and the section's Show switch with the Sequence Paths and Zoom rows
+  (Show detail text included) keep working while comment mode is on.
+
+The artifact Workbench's read-only view uses the same code
+([Build entrypoints](build-entrypoints.md)).
 
 Without that declaration — and in saved files, Backstage and Confluence, where
 `window.claude` is absent — the module is inert and the shell's default

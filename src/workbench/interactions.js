@@ -890,7 +890,9 @@ function createBuilderInteractions(opts){
     nodes.forEach(function(node){
       var id=node.getAttribute('data-dv-node');
       if(id===target.id)node.classList.add('dv-connect-source');
-      else if(!(diagram.edges || []).some(function(e){return builderEdgeKey(e)===target.id+'->'+id;})){
+      // #1505: a node already connected is a target too (Connect adds a parallel connection),
+      // unless that connection is imported (phase 4 of #1501).
+      else if(!(diagram.edges || []).some(function(e){return builderEdgePairKey(e)===target.id+'->'+id && builderEdgeImported(diagram,e);})){
         valid[id]=true;node.classList.add('dv-connect-candidate');
       }
     });

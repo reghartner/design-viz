@@ -47,7 +47,7 @@ test('unsupported semantic constructs and malformed sources fail before returnin
   const cases=[
     ['flowchart XX\nA-->B',/^Error: line 1: expected flowchart/],['flowchart TD',/no flowchart nodes/],
     ['flowchart TD\nA-->',/expected a node/],['flowchart TD\nA---B',/directed/],['flowchart TD\nA<-->B',/unsupported/],
-    ['flowchart TD\nA-.->B',/unsupported/],['flowchart TD\nA==>B',/unsupported/],['flowchart TD\nA --> B\nA --> B',/parallel/],
+    ['flowchart TD\nA-.->B',/unsupported/],['flowchart TD\nA==>B',/unsupported/],
     ['flowchart TD\nA[open',/unclosed/],['flowchart TD\nA[bad)',/mismatched/],['flowchart TD\nA-->||B',/plain-text/],
     ['flowchart TD\nA@{shape: rect}',/unsupported/],['flowchart TD\nA["<img src=x onerror=alert(1)>"]',/HTML/],
     ['flowchart TD\nA["`rich`"]',/Markdown/],['flowchart TD\nclick A "https://example.com"',/unsupported/],

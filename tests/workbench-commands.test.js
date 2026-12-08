@@ -696,13 +696,16 @@ test('planDeleteListItem removes bullets, paragraphs, and contract rows', () => 
   assert.match(B.planDeleteListItem(PROSE_TEXT, PROSE, ['page', 'blocks', 0, 'bullets'], 9).error, /no such/);
 });
 
-test('planAddEdgeBetween wires the exact clicked pair and refuses duplicates and self-loops', () => {
+test('planAddEdgeBetween wires the exact clicked pair, tags a parallel connection (#1505) and refuses self-loops', () => {
   const r = B.planAddEdgeBetween(PROSE_TEXT, PROSE, 0, 'c', 'a');
   assert.ok(!r.error, r.error);
   const d = JSON.parse(r.text).page.blocks[0].diagram;
   assert.deepStrictEqual(d.edges[1], {from: 'c', to: 'a', kind: 'int', label: 'describe the hop'});
   assert.strictEqual(r.index, 1);
-  assert.match(B.planAddEdgeBetween(PROSE_TEXT, PROSE, 0, 'a', 'b').error, /already exists/);
+  /* #1505 (Chuck, 2026-12-07): Connect on an existing pair adds a tagged connection. */
+  const twin = B.planAddEdgeBetween(PROSE_TEXT, PROSE, 0, 'a', 'b');
+  assert.ok(!twin.error, twin.error);
+  assert.deepStrictEqual(JSON.parse(twin.text).page.blocks[0].diagram.edges[twin.index], {from: 'a', to: 'b', id: '2', kind: 'int', label: 'describe the hop'});
   assert.match(B.planAddEdgeBetween(PROSE_TEXT, PROSE, 0, 'a', 'a').error, /same node/);
   assert.match(B.planAddEdgeBetween(PROSE_TEXT, PROSE, 0, 'a', 'zz').error, /unknown node/);
 });

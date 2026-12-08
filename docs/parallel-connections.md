@@ -53,6 +53,35 @@ text" name that label. The [text view](text-view.md) names a tagged connection
 `from->to#id`; the `#2`, `#3` ordinals stay for repeated connections on pairs
 without ids.
 
+## In the Workbench
+
+- **Connect** from A to B when A→B already has its plain connection adds a second
+  connection with an automatic id: "2", then "3", and so on. Connect's placeholder label
+  does not count as a label. A pair whose connections all have ids gets its plain
+  connection first. A pair whose connection is imported from a provider still refuses
+  (imports are phase 4).
+- **Label and id.** While a connection's id is the one its label gives (the label reduced to
+  letters, digits, `_` and `-`, made unique on the pair with `-2`, `-3`, …, or a number with
+  no label), editing the label renames the id. The Inspector's **Connection id** field
+  (shown on a tagged connection, or on a pair with more than one connection) sets the id
+  yourself; after that a label change keeps it. The field refuses a malformed id, an id the
+  pair already uses, and removing the id while the pair has another connection without one.
+- **Step references follow** every change: a new id, a renamed node, a re-pointed or a
+  deleted connection rewrite step `edge`, `edges`, `failures`, `contracts`, `coinOffsets`
+  and `traceScope.skip` for that connection only. Step hop toggles and delivery outcomes
+  address `from->to#id`.
+- **Re-pointing** a tagged connection to a pair without a plain connection makes it that
+  pair's plain connection; to a pair that has one, it keeps its id (or gets an automatic one
+  when the id is taken). A plain connection re-pointed onto a pair that already has ids gets
+  an automatic id; onto a pair without ids it stays a plain duplicate, as before.
+- **Imports:** draw.io and Mermaid flowchart import keep parallel connections: the first is
+  plain, later ones get an id by the label rule. Mermaid sequence import still draws one
+  connection per pair. Catalog sync adds one connection per pair, because a catalog names a
+  relationship only by its two ends.
+- **Board Edit mode** and `tools/board-sync.js` name a tagged connection `[from, to, id]` in
+  `page.editHistory` (a plain one stays `[from, to]`), and the board's identity for an edge
+  includes its id, so a ticket added to one of two parallel connections lands on it.
+
 ## Compatibility
 
 A spec with a connection `id` declares the `flow.edge-ids` capability, so an older
@@ -85,13 +114,10 @@ call only by its two services, so two calls between them share one connection.
 
 ## Not yet supported (later phases of #1501)
 
-A tagged connection is not yet handled by:
-
-- the Workbench (#1505): Connect, the Inspector, step hop toggles, delete and tracking
-  writes, the Links window's Tickets tab, board-edit operations, conflict replay and
-  `tools/board-sync.js`;
-- shared topology (#1507): Canon exports, `edgeTracking`, `edgeOverrides` and hidden
-  edges on imports.
+Phases 1 to 3 cover the spec field, validation, the reader, Sequence, Steps, the text view,
+the Workbench, board editing and the data on connections. A tagged connection is not yet
+handled by shared topology (#1507): Canon exports, `edgeTracking`, `edgeOverrides` and hidden
+edges on imports.
 
 Until then, give an imported pair's tickets, metrics and trace spans to its first (untagged)
 connection.

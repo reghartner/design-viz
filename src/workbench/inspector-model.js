@@ -169,6 +169,7 @@ var BUILDER_GUIDES = {
     how: 'Edit the fields above. Text fields save when you leave them; choices save at once. from/to are node ids; the arrow, packets, and legend all follow kind.',
     fields: [
       ['from, to', 'node ids the hop connects'],
+      ['Connection id', 'a second connection between the same two nodes: steps name it from->to#id'],
       ['fromPort, toPort', 'Exit/Entry side and position (%) pin the arrow on each card; Auto restores routing'],
       ['kind', 'protocol: https | int | mqtt, or a key declared in page.protocols'],
       ['ret', 'true = response/ack, drawn as a fine dash'],

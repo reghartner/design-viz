@@ -784,7 +784,8 @@ function editHistoryEntryProblem(entry){
     else if(typeof change.ticket!=='string' || !trackingKeyPattern.test(change.ticket))return at+'.ticket: must be a Jira key';
     var node=Object.prototype.hasOwnProperty.call(change,'node'),edge=Object.prototype.hasOwnProperty.call(change,'edge');
     var nodeOk=typeof change.node==='string' && change.node.length>0;
-    var edgeOk=Array.isArray(change.edge) && change.edge.length===2 && change.edge.every(function(id){return typeof id==='string' && id.length>0;});
+    // #1505: a later connection on the same pair is [from, to, id].
+    var edgeOk=Array.isArray(change.edge) && (change.edge.length===2 || change.edge.length===3 && EDGE_ID_PATTERN.test(change.edge[2])) && change.edge.every(function(id){return typeof id==='string' && id.length>0;});
     if(node===edge || (node && !nodeOk) || (edge && !edgeOk))return at+': needs a "node" id or an "edge" [from, to]';
     if(Object.prototype.hasOwnProperty.call(change,'path') && !Array.isArray(change.path))return at+'.path: must be an array';
     if(Object.prototype.hasOwnProperty.call(change,'label') && typeof change.label!=='string')return at+'.label: must be a string';

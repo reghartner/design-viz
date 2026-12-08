@@ -83,14 +83,14 @@ function linksTicketModel(text,raw,context){
       var inherited=plainEdge?trackingRefs(plainEdge).tickets:[];
       var refs={};trackingStoredRefs(edge).tickets.forEach(function(ref,i){refs[keys[i]]=ref;});
       elements.push(Object.assign({kind:'edge',section:section,index:index,key:key,
-        label:title(edge.from)+' → '+title(edge.to)+(typeof edge.label==='string' && edge.label?' · '+edge.label:''),
+        label:title(edge.from)+' → '+title(edge.to)+(edgeHasId(edge)?' #'+edge.id:'')+(typeof edge.label==='string' && edge.label?' · '+edge.label:''),
         keys:keys,inherited:inherited.filter(function(k){return keys.indexOf(k)>=0;}),refs:refs},linksNotList(own,own.overlay?null:edge,'connection '+key.replace('->',' → '))));
     });
     (Array.isArray(d.steps)?d.steps:[]).forEach(function(st,index){
       if(!st || typeof st!=='object')return;
       var lit=trackingStepLitTickets(view,st,page),filter=trackingStepTicketFilter(view,st,page);
       var via={};trackingStepCarriers(view,st,true).forEach(function(carrier){
-        trackingCarrierStepTickets(page,carrier.value).forEach(function(k){var name=carrier.value && carrier.value.from!=null && carrier.id.indexOf('->')>0?'connection '+title(carrier.value.from)+' → '+title(carrier.value.to):'node '+title(carrier.id);
+        trackingCarrierStepTickets(page,carrier.value).forEach(function(k){var name=carrier.value && carrier.value.from!=null && carrier.id.indexOf('->')>0?'connection '+title(carrier.value.from)+' → '+title(carrier.value.to)+(edgeHasId(carrier.value)?' #'+carrier.value.id:''):'node '+title(carrier.id);
           if(!via[k])via[k]=[];if(via[k].indexOf(name)<0)via[k].push(name);});
       });
       elements.push({kind:'step',section:section,index:index,label:linksStepLabel(st,index),caption:typeof st.text==='string'?st.text:'',

@@ -16,7 +16,7 @@ const arrow=page=>page.locator('.dv-connect-line');
 test('Alt-click connects row and free nodes with a live preview, exact Undo and the edge inspector',async({page,server},testInfo)=>{
   await page.goto(server.origin+'/workbench.html');const original=JSON.stringify(initial(),null,2);await paste(page,original);await closeTools(page);
   await start(page);await expect(page.locator('.dv-connect-hint')).toBeVisible();await expect(page.locator('.dv-connect-hint')).toContainText('Connect from Doorbell');
-  await expect(node(page,'a')).toHaveClass(/dv-connect-source/);await expect(node(page,'b')).not.toHaveClass(/dv-connect-candidate/);
+  await expect(node(page,'a')).toHaveClass(/dv-connect-source/);await expect(node(page,'b')).toHaveClass(/dv-connect-candidate/);
   await expect(node(page,'c')).toHaveClass(/dv-connect-candidate/);await expect(node(page,'f')).toHaveClass(/dv-connect-candidate/);
   await expect(node(page,'z')).not.toHaveClass(/dv-connect-candidate/);
   await node(page,'c').hover();await expect(node(page,'c')).toHaveClass(/dv-connect-target/);const first=await arrow(page).getAttribute('d');
@@ -42,7 +42,10 @@ test('visible Connect action and the Add menu share cancellation and invalid-tar
   await button.click();await node(page,'a').click();expect((await diagram(page)).edges.at(-1)).toMatchObject({from:'c',to:'a'});
   await page.locator('#undo-builder').click();await expect(page.locator('#src')).toHaveValue(original);
   await page.locator('#workspace-window-inspect .workspace-window-close').click();
-  for(const target of ['a','b']){await start(page);await node(page,target).click();await clean(page);await expect(page.locator('#src')).toHaveValue(original);}
+  await start(page);await node(page,'a').click();await clean(page);await expect(page.locator('#src')).toHaveValue(original);
+  // #1505: a node already connected is a target too; the new connection is tagged.
+  await start(page);await node(page,'b').click();await clean(page);expect((await diagram(page)).edges.at(-1)).toEqual({from:'a',to:'b',id:'2',kind:'int',label:'describe the hop'});
+  await page.locator('#undo-builder').click();await expect(page.locator('#src')).toHaveValue(original);await closeTools(page);
   // Paging away cancels the pending connection; hidden sections cannot be targets.
   await start(page);await page.getByRole('button',{name:'Next page',exact:true}).click();await node(page,'z').click();await clean(page);await expect(page.locator('#src')).toHaveValue(original);await chooseAddDestination(page,0);await closeTools(page);
   await start(page);await page.keyboard.press('Escape');await clean(page);await expect(page.locator('#src')).toHaveValue(original);

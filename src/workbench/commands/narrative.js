@@ -94,10 +94,10 @@ function planAddStep(text, raw, sectionIdx, pathId){
   var pick = null;
   for (var i = 0; i < edges.length; i++){
     var e = edges[i] || {};
-    var k = e.from + '->' + e.to;
+    var k = builderEdgeKey(e);
     if (!used[k]){ pick = k; break; }
   }
-  if (!pick && edges.length) pick = (edges[0] || {}).from + '->' + (edges[0] || {}).to;
+  if (!pick && edges.length) pick = builderEdgeKey(edges[0] || {});
   var item = JSON.stringify(Object.assign(pick ? {edge:pick} : {}, {text:'Describe what happens in this step'}));
   var r = jsonInsertListItemOrCreate(text, got.path, 'steps', item);
   if (!r) return {error: 'could not edit steps in the editor text'};
@@ -617,7 +617,7 @@ function traceScopeCarriers(d,st){
     return Object.keys(sp).filter(function(k){return sp[k] && typeof sp[k]==='object' && !Array.isArray(sp[k]);}).map(function(k){return {key:k,span:sp[k],role:sp[k].role};});}
   var out=keys.filter(function(k){return failures[k]!=='dropped' && failures[k]!=='blocked';}).map(function(k){
     var e=edges.find(function(x){return x && edgeKey(x)===k;}),from=e && nodes[e.from],to=e && nodes[e.to];
-    var title=e?(from && from.title || e.from)+' → '+(to && to.title || e.to):k;
+    var title=e?(from && from.title || e.from)+' → '+(to && to.title || e.to)+(edgeHasId(e)?' #'+e.id:''):k;
     return {kind:'edge',id:k,title:title,spans:e?spansOf(e):[]};
   });
   (st && Array.isArray(st.nodes)?st.nodes:[]).forEach(function(n){if(typeof n!=='string')return;var v=nodes[n];out.push({kind:'node',id:n,title:v && v.title || n,spans:v?spansOf(v):[]});});

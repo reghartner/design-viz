@@ -35,7 +35,7 @@ var FlowTopology = (function(){
      `from->to` always names the pair's connection without an id. */
   function edgeKey(e){return e.from+'->'+e.to+(typeof e.id==='string' && e.id!==''?'#'+e.id:'');}
   // The namespace goes on both ends; a tagged connection's `#id` stays at the end, after the prefix.
-  function prefixedEdge(prefix,key){var parts=key.split('->');return prefix+parts[0]+'->'+prefix+parts[1];}
+  function prefixedEdge(prefix,key){var ends=edgeKeyEnds(key);if(!ends)return prefix+key;return prefix+ends.from+'->'+prefix+ends.to+(ends.id?'#'+ends.id:'');}
   function declarations(spec){return sections(spec).some(function(s){return own(s.diagram,'topologyImports') || own(s.diagram,'topologyExports');});}
   function stable(value){
     if(Array.isArray(value))return '['+value.map(stable).join(',')+']';

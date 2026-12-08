@@ -10,6 +10,9 @@ var FlowCanon = (function(){
   }
   function entityRef(v){ return typeof v === 'string' && /^[a-z][a-z0-9-]*:[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(v); }
   function pageOf(raw){ return raw && raw.page || raw; }
+  /* #1506: a connection's span path, edges.from->to, or edges.from->to#id for a parallel connection
+     (src/core/paths.js edgeKey; this file is also loaded alone by the Node scanners). */
+  function edgePath(e){ return 'edges.' + e.from + '->' + e.to + (typeof e.id === 'string' && e.id ? '#' + e.id : ''); }
   function sections(raw){
     var p=pageOf(raw), out=[];
     if (!p) return out;
@@ -244,7 +247,7 @@ var FlowCanon = (function(){
       });
       function spanOperators(value,at){var spans=object(value) && object(value.trace) && object(value.trace.spans)?value.trace.spans:{};Object.keys(spans).forEach(function(key){if(object(spans[key]))operators(spans[key].attributes,at+'.trace.spans.'+key);});}
       if(object(sec.diagram.nodes))Object.keys(sec.diagram.nodes).forEach(function(id){spanOperators(sec.diagram.nodes[id],'nodes.'+id);});
-      (Array.isArray(sec.diagram.edges)?sec.diagram.edges:[]).forEach(function(e){if(object(e))spanOperators(e,'edges.'+e.from+'->'+e.to);});
+      (Array.isArray(sec.diagram.edges)?sec.diagram.edges:[]).forEach(function(e){if(object(e))spanOperators(e,edgePath(e));});
     });
     sections(raw).forEach(function(sec){(Array.isArray(sec.diagram.steps)?sec.diagram.steps:[]).forEach(function(st){
       // An array lists alternatives; report each under traceMatch[index].
@@ -276,7 +279,7 @@ var FlowCanon = (function(){
       });
     }
     if(object(sec.diagram.nodes))Object.keys(sec.diagram.nodes).forEach(function(id){declared(sec.diagram.nodes[id],'nodes.'+id);});
-    (Array.isArray(sec.diagram.edges)?sec.diagram.edges:[]).forEach(function(e){if(object(e))declared(e,'edges.'+e.from+'->'+e.to);});
+    (Array.isArray(sec.diagram.edges)?sec.diagram.edges:[]).forEach(function(e){if(object(e))declared(e,edgePath(e));});
     });
     return warnings;
   }
@@ -345,7 +348,7 @@ var FlowCanon = (function(){
         traceDeclarationErrors(value.trace,kind,raw,listed).forEach(function(x){errors.push(at+'.trace'+(x.key==null?'':'.spans.'+x.key)+': '+x.message);});
       }
       if(object(d.nodes))Object.keys(d.nodes).forEach(function(id){spans(d.nodes[id],'node','nodes.'+id);});
-      (Array.isArray(d.edges)?d.edges:[]).forEach(function(e){if(object(e))spans(e,'edge','edges.'+e.from+'->'+e.to);});
+      (Array.isArray(d.edges)?d.edges:[]).forEach(function(e){if(object(e))spans(e,'edge',edgePath(e));});
     });
     return errors;
   }

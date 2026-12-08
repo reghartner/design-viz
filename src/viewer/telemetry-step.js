@@ -48,7 +48,7 @@ function telemetryTraceModel(diagram,pathId,exemplar){
   if(mapping)mapping.steps.forEach(function(match){
     // #1290: an inheriting step has no selector; its traceScope holds its budget.
     var step=typeof match.stepIndex==='number' && (diagram.steps || [])[match.stepIndex] || (diagram.steps || []).find(function(s){return s.id===match.stepId;}),selector=FlowTraceMatch.selector(step,match) || (match.inherited && step.traceScope) || {},keys=stepDeliveredKeys(step);
-    var exact=(diagram.edges || []).filter(function(e){return keys.indexOf(e.from+'->'+e.to)>=0 && (!match.nodeId || e.to===match.nodeId);});
+    var exact=(diagram.edges || []).filter(function(e){return keys.indexOf(edgeKey(e))>=0 && (!match.nodeId || e.to===match.nodeId);});
     var duration=match.status!=='matched'?null:match.durationMs!=null?match.durationMs:Math.max.apply(null,match.spans.map(function(s){return s.durationMs;}));
     var kinds=match.conditions.map(function(c){return c.kind;}),tone=match.status!=='matched'?'unknown':kinds.some(function(k){return k==='service-error' || k==='delivery-failed';})?'error':kinds.some(function(k){return ['slow','database-slow','queue-buildup','backpressure'].indexOf(k)>=0;})?'warning':'observed';
     var label=match.status==='matched'?telemetryTraceDuration(duration):match.notThisFlow?'Not this flow':match.status==='missing'?'Not observed':match.status==='ambiguous'?'Ambiguous':'Unmapped';
@@ -63,7 +63,7 @@ function telemetryTraceModel(diagram,pathId,exemplar){
     // Only explicit stable node IDs and a uniquely delivered edge may annotate
     // the canvas. A service name or display title is never a join key.
     if(match.nodeId && diagram.nodes[match.nodeId]){if(!nodes[match.nodeId])nodes[match.nodeId]=[];nodes[match.nodeId].push(row);}
-    if(match.status==='matched' && exact.length===1){var key=exact[0].from+'->'+exact[0].to;if(!edges[key])edges[key]=[];edges[key].push(row);}
+    if(match.status==='matched' && exact.length===1){var key=edgeKey(exact[0]);if(!edges[key])edges[key]=[];edges[key].push(row);}
   });
   // #1290: a node that declares trace spans gets one carrier row from its matched spans, even
   // when no step lights it (D16). Without a matched span it gets no row, so no label (Chuck
@@ -106,8 +106,8 @@ function telemetryTraceHandoffRows(diagram,trace,carriers,rows,edges){
   function name(s){return s.serviceName+' '+s.operation;}
   function names(list){return list.map(name).filter(function(n,i,all){return all.indexOf(n)===i;}).join(', ');}
   (diagram.edges || []).forEach(function(edge,index){
-    var key=edge.from+'->'+edge.to,list=carriers.edges[key];if(!list)return;
-    if((diagram.edges || []).filter(function(e){return e.from+'->'+e.to===key;}).length!==1)return;
+    var key=edgeKey(edge),list=carriers.edges[key];if(!list)return;
+    if((diagram.edges || []).filter(function(e){return edgeKey(e)===key;}).length!==1)return;
     var own=spansOf(list,'receive'),declaresReceive=list.some(function(x){return x.role==='receive';});
     var sends=spansOf(list,'send'),receivers=declaresReceive?own:spansOf(carriers.nodes[edge.to],'process');
     var pairs=FlowTraceMatch.handoffs(trace,sends,receivers),paired=pairs.filter(function(p){return p.receive;}),text='',title='',ids=[],untimed=false;
@@ -291,8 +291,10 @@ function traceMapStepNote(step){return step && step.traceScope && typeof step.tr
 function telemetryTraceReaderHint(diagram,step,shared){
   // A step named by its id, or (an id-less step) by its index in the diagram's steps, as mapTrace names it.
   function stepTitle(id){var steps=diagram.steps || [],st=steps.find(function(x){return x && x.id===id;}) || (/^\d+$/.test(String(id))?steps[Number(id)]:null);return '“'+String(st && st.text || id).replace(/\s+/g,' ').trim()+'”';}
-  var nodeTitle=function(id){var n=(diagram.nodes || {})[id];return n && n.title || id;},parts=shared.id.split('->');
-  var carrier=shared.kind==='node'?nodeTitle(shared.id):nodeTitle(parts[0])+' → '+nodeTitle(parts[1]);
+  var nodeTitle=function(id){var n=(diagram.nodes || {})[id];return n && n.title || id;},ends=edgeKeyEnds(shared.id) || {from:shared.id,to:'',id:null};
+  // #1506: a parallel connection (from->to#id) is also named by its label.
+  var tagged=ends.id?(diagram.edges || [])[edgeIndexByKey(diagram.edges,shared.id)]:null;
+  var carrier=shared.kind==='node'?nodeTitle(shared.id):nodeTitle(ends.from)+' → '+nodeTitle(ends.to)+(ends.id?' ('+(tagged && tagged.label || ends.id)+')':'');
   return 'Step “'+String(step && (step.text || step.id) || '').replace(/\s+/g,' ').trim()+'”: '+carrier+' is also part of '+(shared.steps.length>1?'steps ':'step ')+shared.steps.map(stepTitle).join(', ')+', so this step shows no trace spans of its own.';
 }
 function telemetryTraceCounts(model){
@@ -356,7 +358,7 @@ function telemetryPaintTrace(binding,model,focus){
     var level=levels.nodes[node.getAttribute('data-dv-node')];if(!level)return;node.setAttribute('data-trace-level',level.level);
     if(level.level==='below' || level.level==='above')telemetryPaintTraceBrackets(node,level.level,level.tone);});
   scope.querySelectorAll('path.edge[data-dv-edge]').forEach(function(path){
-    var edge=d.edges[Number(path.getAttribute('data-dv-edge'))],rows=edge && model.edges[edge.from+'->'+edge.to];if(!rows)return;
+    var edge=d.edges[Number(path.getAttribute('data-dv-edge'))],rows=edge && model.edges[edgeKey(edge)];if(!rows)return;
     var length=path.getTotalLength(),mid=length/2,point=path.getPointAtLength(mid),a=path.getPointAtLength(Math.max(0,mid-1)),b=path.getPointAtLength(Math.min(length,mid+1));
     var dx=b.x-a.x,dy=b.y-a.y,norm=Math.sqrt(dx*dx+dy*dy) || 1,nx=-dy/norm,ny=dx/norm;if(ny<0){nx=-nx;ny=-ny;}if(!dx && !dy)ny=1;
     var level=levels.edges[Number(path.getAttribute('data-dv-edge'))],text=mark(path,rows,point.x,point.y,level),box=text.getBBox(),offset=Math.abs(nx)*box.width/2+Math.abs(ny)*box.height/2+18;

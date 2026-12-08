@@ -86,7 +86,7 @@ function compareAltItems(rec, t, entry, page, side){
     else {
       var path = side === 'before' ? entry.beforePath : entry.afterPath;
       var d = compareViewAt(page, String(path || '').replace(/\.edges\[\d+\]$/, '')), e = d && Array.isArray(d.edges) ? d.edges[t.key] : null;
-      key = e && e.from != null && e.to != null ? e.from + '->' + e.to : null;
+      key = e && e.from != null && e.to != null ? edgeKey(e) : null;
     }
     if (!key) return [];
     if (seq) return all('g.seq-entry[data-seq-key=' + q(key) + ']');

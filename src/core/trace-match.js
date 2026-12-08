@@ -171,7 +171,7 @@ function mapTrace(d,trace,pathId){
       if(!lit.nodes.some(id=>c.nodes[id]) && used.every(x=>x.kind==='edge')){
         const intervals=[];
         used.forEach(x=>{
-          const edge=(d.edges || []).find(e=>e && e.from+'->'+e.to===x.id),own=x.list.filter(dc=>dc.role==='receive');
+          const edge=(d.edges || []).find(e=>e && edgeKey(e)===x.id),own=x.list.filter(dc=>dc.role==='receive');
           const sends=[].concat(...x.list.filter(dc=>dc.role==='send').map(dc=>dc.spans)).filter(sp=>spans.includes(sp));
           const receivers=own.length?[].concat(...own.map(dc=>dc.spans)):edge?[].concat(...(c.nodes[edge.to] || []).filter(dc=>dc.role==='process').map(dc=>dc.spans)):[];
           handoffs(trace,sends,receivers).forEach(p=>{if(p.receive)intervals.push({startMs:p.send.startMs,durationMs:Math.max(0,p.receive.startMs-p.send.startMs)});});
@@ -254,7 +254,7 @@ function carrierSpans(d,trace){
     });
   }
   Object.keys(object(d.nodes)?d.nodes:{}).forEach(id=>{const list=declarations(d.nodes[id]);if(list.length)out.nodes[id]=list;});
-  (Array.isArray(d.edges)?d.edges:[]).forEach(e=>{if(!object(e))return;const list=declarations(e);if(list.length)out.edges[e.from+'->'+e.to]=list;});
+  (Array.isArray(d.edges)?d.edges:[]).forEach(e=>{if(!object(e))return;const list=declarations(e);if(list.length)out.edges[edgeKey(e)]=list;});
   return out;
 }
 /* #1290: pair a connection's send spans with its receiving spans, sends in start order and
@@ -288,7 +288,7 @@ function effectiveSelector(d,step,steps){
   const lit=litCarriers(step),carriers=[],declared=v=>object(v) && object(v.trace) && object(v.trace.spans)?v.trace.spans:null;
   lit.nodes.forEach(id=>{const spans=declared((d.nodes || {})[id]);if(spans)carriers.push({node:id,spans});});
   lit.edges.forEach(key=>{
-    const edge=(d.edges || []).find(e=>e && e.from+'->'+e.to===key);if(!edge)return;
+    const edge=(d.edges || []).find(e=>e && edgeKey(e)===key);if(!edge)return;
     const spans=declared(edge),to=declared((d.nodes || {})[edge.to]) || {},receiver={};
     // The receiving node's process spans time the hand-off only when the edge declares no receive of its own.
     const ownReceive=spans && Object.keys(spans).some(k=>object(spans[k]) && spans[k].role==='receive');

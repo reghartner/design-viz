@@ -574,7 +574,7 @@ function liveStatusCarrierWaiting(diagram,map,waiting){
     if(keys.length){keys.sort();out[id]={tone:red?'red':'grey',keys:keys};}
   }
   Object.keys(nodes).forEach(function(id){if(!isTextBoxNode(nodes[id]))visit(id,nodes[id]);});
-  (diagram.edges || []).forEach(function(edge){visit(edge.from+'->'+edge.to,edge);});
+  (diagram.edges || []).forEach(function(edge){visit(edgeKey(edge),edge);});
   return out;
 }
 /* One chain per path from a root upstream (one that waits on nothing itself)
@@ -614,7 +614,7 @@ function liveStatusEdgeBreaks(scope,diagram,map,on,availabilityOn){
     var board={svg:svg,edgeIds:Object.create(null)},failures=Object.create(null),labels=Object.create(null);
     (diagram.edges || []).forEach(function(edge,index){
       var path=svg.querySelector('path.edge[data-dv-edge="'+index+'"]');if(!path)return;
-      var state=on?liveStatusEdgePresentation(edge,map,availabilityOn):null,key=edge.from+'->'+edge.to,unavailable=on && availabilityOn!==false?liveStatusAvailability(edge,map,diagram):null,missing=on && availabilityOn!==false && trackingHasMissingWork(edge);
+      var state=on?liveStatusEdgePresentation(edge,map,availabilityOn):null,key=edgeKey(edge),unavailable=on && availabilityOn!==false?liveStatusAvailability(edge,map,diagram):null,missing=on && availabilityOn!==false && trackingHasMissingWork(edge);
       if(state==='blocked' || missing || unavailable){
         board.edgeIds[key]={e:edge,idx:index,pathEl:path,haloEl:svg.querySelector('path.halo[data-dv-edge="'+index+'"]')};
         failures[key]='blocked';labels[key]=[trackingHasMissingWork(edge)?'Missing work: additional work remains without a linked ticket':'',unavailable?liveStatusAvailabilityLabel(unavailable):liveStatusBlockingKeys(edge,map).join(', ')].filter(Boolean).join('; ');
@@ -884,7 +884,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
     wrappedLoad=function(ref,signal){return Promise.resolve(originalLoad(ref,signal)).then(function(raw){
       if(!retired && !signal.aborted){
         var previous=JSON.stringify(refs()),old=remotePages[remoteKey(ref)],retiredIds=[];
-        if(old)sectionRecords(old).forEach(function(record){var d=record.section.diagram;if(d){retiredIds=retiredIds.concat(Object.keys(d.nodes || {}),(d.edges || []).map(function(edge){return edge.from+'->'+edge.to;}));}});
+        if(old)sectionRecords(old).forEach(function(record){var d=record.section.diagram;if(d){retiredIds=retiredIds.concat(Object.keys(d.nodes || {}),(d.edges || []).map(function(edge){return edgeKey(edge);}));}});
         remotePages[remoteKey(ref)]=normalize(raw);telemetry.bindingsChanged(retiredIds);schedule();
         // #1136: a board that opened on Trace for want of references opens Jira once a loaded detail brings some, unless the reader
         // chose a view or worked on a trace (Load, a log-line Load, choosing a trace or focusing a span clear statusAuto).
@@ -918,7 +918,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
   function eachDiagram(fn){sources().forEach(function(source){sectionRecords(source).forEach(function(record){if(record.section.diagram)fn(record.section.diagram,source);});});}
   function eachCarrier(fn){eachDiagram(function(d,source){
     Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,source);});
-    (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge){fn(edge,edge && typeof edge==='object'?edge.from+'->'+edge.to:null,source);});
+    (Array.isArray(d.edges)?d.edges:[]).forEach(function(edge){fn(edge,edge && typeof edge==='object'?edgeKey(edge):null,source);});
   });}
   // refs() collects the whole page; refs(key) narrows to the carriers that hold that ticket (their tickets are just the key).
   function refs(key){
@@ -942,7 +942,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
     var diagrams=[];sectionRecords(page).forEach(function(record){if(record.section.diagram)diagrams.push({diagram:record.section.diagram,page:page});});
     sourceBindings().forEach(function(binding){if(binding.page!==page && binding.section.diagram)diagrams.push({diagram:binding.section.diagram,page:binding.page});});
     diagrams.forEach(function(item){var d=item.diagram;Object.keys(d.nodes || {}).forEach(function(id){fn(d.nodes[id],id,item.page);});
-      (d.edges || []).forEach(function(edge){fn(edge,edge.from+'->'+edge.to,item.page);});});
+      (d.edges || []).forEach(function(edge){fn(edge,edgeKey(edge),item.page);});});
   }
   var telemetryHooks={carriers:eachCarrier,historyCarriers:historyCarriers,diagrams:eachDiagram,jira:function(){return map;},
     observed:telemetryActivity.observe,reset:function(){telemetryActivity.clear();carriedExample=null;},retire:telemetryActivity.retire,
@@ -989,7 +989,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
         var previous=path._livePointerTarget || path,c=previous._liveCarrier,target=outline || card;
         // #1294 Outline: the halo replaces the edge's label or line as its one carrier button; they point to it.
         if(outline && previous!==outline && previous.classList.contains('dv-live-target')){clearTarget(previous);carrierPointer(previous,outline);}
-        carrierTarget(target,edge.from+'->'+edge.to,edge,appearance,binding.page.tracking,edge.label || edge.from+' → '+edge.to,c && c.waiting,c && c.availability,binding.ordinal!=null?{section:binding.ordinal,kind:'edge',index:index}:null,null,!workPaint);
+        carrierTarget(target,edgeKey(edge),edge,appearance,binding.page.tracking,edge.label || edge.from+' → '+edge.to,c && c.waiting,c && c.availability,binding.ordinal!=null?{section:binding.ordinal,kind:'edge',index:index}:null,null,!workPaint);
         carrierPointer(path,target);carrierPointer(path.closest('svg').querySelector('path.halo[data-dv-edge="'+index+'"]'),target);
         if(outline){carrierPointer(card,outline);outlineLabel(outline,edge.label || edge.from+' → '+edge.to);}
       },telemetry.config(),metricsStyleShown());
@@ -1099,14 +1099,14 @@ function createLiveStatus(ctl,page,options,renderOptions){
   }
   function traceSources(){
     var evidence=telemetry.snapshot(),entries=[],owners=Object.create(null),mounted=sourceBindings(),ambiguous=new Set();
-    eachDiagram(function(d,source){Object.keys(d.nodes || {}).concat((d.edges || []).map(function(e){return e.from+'->'+e.to;})).forEach(function(id){if(!owners[id])owners[id]=[];if(owners[id].indexOf(d)<0)owners[id].push(d);});});
+    eachDiagram(function(d,source){Object.keys(d.nodes || {}).concat((d.edges || []).map(function(e){return edgeKey(e);})).forEach(function(id){if(!owners[id])owners[id]=[];if(owners[id].indexOf(d)<0)owners[id].push(d);});});
     // #1142: example traces stay Live-only; a trace the reader loaded in Over time is still listed.
     if(!evidence.historical)mounted.forEach(function(binding){
       var d=binding.section.diagram;if(!d || !trackingTelemetry(binding.page).enabled)return;
       if(!traceSections.has(binding.section))traceSections.set(binding.section,++traceSectionSerial);
       if(!traceSections.has(d))traceSections.set(d,++traceSectionSerial);
       var sectionId=[traceObjectId(binding.page),traceObjectId(binding.section),traceObjectId(d),traceObjectId(binding.el),traceObjectId(binding.stepper || binding.el)].join('/'),seen=new Set();
-      Object.keys(d.nodes || {}).concat((d.edges || []).map(function(e){return e.from+'->'+e.to;})).forEach(function(id){
+      Object.keys(d.nodes || {}).concat((d.edges || []).map(function(e){return edgeKey(e);})).forEach(function(id){
         if(seen.has(id) || !owners[id])return;seen.add(id);if(owners[id].length!==1){if(evidence.map[id] && (evidence.map[id].exemplars || []).length)ambiguous.add(id);return;}
         var sample=evidence.map[id];(sample && sample.exemplars || []).forEach(function(exemplar){
           var key=JSON.stringify([sectionId,id,exemplar.selectionToken]);
@@ -1218,7 +1218,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
     return {el:hit,ordinal:binding.ordinal,step:step.id};
   }
   function carrierSteps(binding,ref,steps){
-    var d=binding.section.diagram,edge=ref.kind==='edge' && (d.edges || [])[ref.index],key=edge && edge.from+'->'+edge.to;
+    var d=binding.section.diagram,edge=ref.kind==='edge' && (d.edges || [])[ref.index],key=edge && edgeKey(edge);
     return steps.filter(function(step){var s=d.steps[step.index];if(!s)return false;
       if(ref.kind==='node')return Array.isArray(s.nodes) && s.nodes.indexOf(ref.id)>=0;
       return !!key && (s.edge===key || Array.isArray(s.edges) && s.edges.indexOf(key)>=0);});
@@ -2207,7 +2207,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
     pages.forEach(function(record){sectionRecords(record.page).forEach(function(section){
       var d=section.section.diagram || {};
       var list=Object.keys(d.nodes || {}).filter(function(id){return !isTextBoxNode(d.nodes[id]);}).map(function(id){return {id:id,value:d.nodes[id],label:d.nodes[id].title || id};});
-      (d.edges || []).forEach(function(edge){list.push({id:edge.from+'->'+edge.to,value:edge,label:edge.label || edge.from+' → '+edge.to});});
+      (d.edges || []).forEach(function(edge){list.push({id:edgeKey(edge),value:edge,label:edge.label || edge.from+' → '+edge.to});});
       list.forEach(function(carrier){carrier.page=record.page;carrier.section=section.section;carrier.reference=section.reference;
         carrier.pageKey=Object.keys(remotePages).find(function(key){return remotePages[key]===record.page;});
         trackingRefs(carrier.value).tickets.forEach(function(key){(carriers[key] || (carriers[key]=[])).push(carrier);});
@@ -2265,7 +2265,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
         var tickets=trackingRefs(value).tickets;if(!tickets.length || !point)return;
         var marker=document.createElementNS(SVGNS,'g');marker.setAttribute('class','dv-jira-cue'+(tickets.length>1?' dv-jira-stack':''));
         marker.setAttribute('transform','translate('+(point.x-(local?local.x:0))+' '+(point.y-(local?local.y:0))+')');
-        marker.setAttribute('aria-hidden','true');marker.setAttribute('data-jira-carrier',target.getAttribute('data-live-carrier') || value.from+'->'+value.to);
+        marker.setAttribute('aria-hidden','true');marker.setAttribute('data-jira-carrier',target.getAttribute('data-live-carrier') || edgeKey(value));
         if(parent===svg)marker.setAttribute('data-dv-edge',target.getAttribute('data-dv-edge'));
         function add(tag,attrs){var el=document.createElementNS(SVGNS,tag);Object.keys(attrs).forEach(function(key){el.setAttribute(key,attrs[key]);});marker.appendChild(el);return el;}
         add('rect',{'class':'dv-jira-hit',x:-11,y:-11,width:22,height:22,rx:5});
@@ -2323,7 +2323,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
       trackingStepCarriers(d,activeStep,true).forEach(function(carrier){scopedMissing[carrier.id]=trackingCarrierStepWork(binding.page,carrier.value).filter(function(item){return item.id!==null && activeFilter.indexOf(item.id)>=0;});});
       var nodes=Object.assign({},d.nodes),edges=(d.edges || []).slice();
       Object.keys(nodes).forEach(function(id){if(Object.prototype.hasOwnProperty.call(scopedMissing,id))nodes[id]=Object.assign({},nodes[id],{missingWork:scopedMissing[id]});});
-      edges=edges.map(function(edge){var id=edge.from+'->'+edge.to;return Object.prototype.hasOwnProperty.call(scopedMissing,id)?Object.assign({},edge,{missingWork:scopedMissing[id]}):edge;});
+      edges=edges.map(function(edge){var id=edgeKey(edge);return Object.prototype.hasOwnProperty.call(scopedMissing,id)?Object.assign({},edge,{missingWork:scopedMissing[id]}):edge;});
       d=Object.assign({},d,{nodes:nodes,edges:edges});
     }
     var waiting=on?liveStatusCarrierWaiting(d,map,ticketWaiting):{},coverageActive=presentationActive();
@@ -2347,11 +2347,11 @@ function createLiveStatus(ctl,page,options,renderOptions){
     scope.querySelectorAll('path.edge[data-dv-edge],path.halo[data-dv-edge],text.lbl[data-dv-edge]').forEach(function(el){
       var index=Number(el.getAttribute('data-dv-edge')),value=(d.edges || [])[index],state=edgeAppearance(value);
       var unavailable=on && availabilityOn?liveStatusAvailability(value,map,d):null;liveStatusAvailabilityClass(el,unavailable);
-      var waits=value && waiting[value.from+'->'+value.to],painted=state==='blocked' || state==='missing'?null:waits;decorateCarrier(el,value,binding.page.tracking);liveStatusClass(el,state);liveStatusWaitingClass(el,painted);
+      var waits=value && waiting[edgeKey(value)],painted=state==='blocked' || state==='missing'?null:waits;decorateCarrier(el,value,binding.page.tracking);liveStatusClass(el,state);liveStatusWaitingClass(el,painted);
       if(statusMode==='trace')return;
       if((!state && !waits && !unavailable && !trackingRefs(value).tickets.length) || !el.classList.contains('edge'))return;
       var svg=el.closest('svg'),label=svg.querySelector('text.lbl[data-dv-edge="'+index+'"]');
-      var target=carrierTarget(label || el,value.from+'->'+value.to,value,state,binding.page.tracking,value.label || value.from+' → '+value.to,waits,unavailable,binding.ordinal!=null?{section:binding.ordinal,kind:'edge',index:index}:null);
+      var target=carrierTarget(label || el,edgeKey(value),value,state,binding.page.tracking,value.label || value.from+' → '+value.to,waits,unavailable,binding.ordinal!=null?{section:binding.ordinal,kind:'edge',index:index}:null);
       carrierPointer(el,target);carrierPointer(svg.querySelector('path.halo[data-dv-edge="'+index+'"]'),target);
     });
     liveStatusEdgeBreaks(scope,d,map,on,availabilityOn);
@@ -2392,7 +2392,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
         out.nodes[id]={state:nodeAppearance(value,summary,coverageActive),tickets:own.slice()};seen(own);
       });
       edges.forEach(function(edge){
-        var id=edge.from+'->'+edge.to,own=trackingRefs(edge).tickets;if(out.edges[id])return;
+        var id=edgeKey(edge),own=trackingRefs(edge).tickets;if(out.edges[id])return;
         out.edges[id]={state:edgeAppearance(edge),tickets:own.slice()};seen(own);
       });
       // A step's tickets: its connections', then their end nodes' (and its own nodes'); an authored ticketFilter narrows them as in the caption.
@@ -2421,7 +2421,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
           verdictLabel:result && result.label || 'NO DATA',bucket:telemetryVerdictBucket(verdict),seal:verdict && TELEMETRY_SEALS[verdict] || null};
       };
       nodeIds.forEach(function(id){var value=diagram.nodes[id];measure(id,value,{label:value.title || id,telemetry:value.telemetry});});
-      edges.forEach(function(edge){var id=edge.from+'->'+edge.to;if(!carriers[id])measure(id,edge,edge);});
+      edges.forEach(function(edge){var id=edgeKey(edge);if(!carriers[id])measure(id,edge,edge);});
       if(Object.keys(carriers).length)out.metrics={window:telemetryWindow,carriers:carriers};
     }
     return out.live || out.metrics?out:null;
@@ -2547,7 +2547,7 @@ function createLiveStatus(ctl,page,options,renderOptions){
        on the open trigger closes it; Escape or a click outside closes it and focuses the trigger. */
     openTickets:function(trigger,opts){
       if(retired || !trigger || !opts || !opts.diagram)return false;
-      var d=opts.diagram,value=opts.kind==='node'?(d.nodes || {})[opts.id]:(Array.isArray(d.edges)?d.edges:[]).find(function(edge){return edge && edge.from+'->'+edge.to===opts.id;});
+      var d=opts.diagram,value=opts.kind==='node'?(d.nodes || {})[opts.id]:(Array.isArray(d.edges)?d.edges:[]).find(function(edge){return edge && edgeKey(edge)===opts.id;});
       if(!value || typeof value!=='object')return false;
       var binding=opts.element?bindings.find(function(b){return b.el===opts.element || b.el.contains(opts.element);}):null,source=binding?binding.page:page;
       var waits=on?liveStatusCarrierWaiting(d,map,ticketWaiting)[opts.id] || null:null,unavailable=on && availabilityOn?liveStatusAvailability(value,map,opts.kind==='edge'?d:undefined):null;

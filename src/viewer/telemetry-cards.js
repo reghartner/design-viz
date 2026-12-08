@@ -109,7 +109,7 @@ function telemetryCardPreview(diagram,templates){
     var binding=carrierTelemetry(edge,templates);if(!binding || !telemetryMetricNames(binding).length)return;
     var signals=Object.create(null);
     telemetryMetricNames(binding).forEach(function(name){signals[name]={value:12,series:[[0,12],[1,12]]};});
-    map[edge.from+'->'+edge.to]={signals:signals};
+    map[edgeKey(edge)]={signals:signals};
   });
   return {preview:true,map:map,verdicts:{carriers:Object.create(null)}};
 }
@@ -333,7 +333,7 @@ function telemetryPaintCards(scope,diagram,templates,view,window,activate,config
       var index=Number(path.getAttribute('data-dv-edge')),edge=(diagram.edges || [])[index],binding=edge && carrierTelemetry(edge,templates,null,config);
       var liveBreak=svg.querySelector('.dv-live-comm-failure[data-dv-edge="'+index+'"]');
       if(!binding || !telemetryMetricNames(telemetryCardBinding(binding)).length || edge.hidden===true || !boardControlBox(path,svg) && !boardControlBox(liveBreak,svg))return;
-      var id=edge.from+'->'+edge.to,attrs={'data-dv-edge':index};if(outline)attrs['data-metrics-style']='outline';
+      var id=edgeKey(edge),attrs={'data-dv-edge':index};if(outline)attrs['data-metrics-style']='outline';
       var built=telemetryCardBuild(doc,svg,edge,binding,id,attrs,view,window),card=built.card,height=built.height;
       // An outline card is shown alone, so other cards are not obstacles; it stays inside the frame and off its own line.
       var placed=outline?telemetryOutlineEdgePlace(path,built.w,height,boxes.concat(telemetryPathBoxes(path)),frame):telemetryCardPlace(path,built.w,height,binding.card || {},boxes),box=placed.box;

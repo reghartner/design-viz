@@ -775,11 +775,6 @@ var NODE_PRESETS = [
 
 var PANEL_TEMPLATES = panelAuthoringMap('template');
 
-/* A connection the resolved diagram imports from a provider (its topologyProvenance). */
-function builderEdgeImported(d, e){
-  var key = builderEdgeKey(e);
-  return ((((d || {}).topologyProvenance || {}).imports) || []).some(function(imp){ return (imp.edges || []).indexOf(key) >= 0; });
-}
 function planAddEdgeBetween(text, raw, sectionIdx, fromId, toId, resolved){
   /* Connect mode: the operator clicked the exact source and target. */
   var got = builderDiagram(text, raw, sectionIdx);
@@ -793,11 +788,9 @@ function planAddEdgeBetween(text, raw, sectionIdx, fromId, toId, resolved){
     return {error: 'unknown node id "' + toId + '"'};
   if (fromId === toId) return {error: 'source and target are the same node'};
   /* #1505: Connect on a pair that already has its plain connection adds a parallel one
-     with an automatic id. A provider-owned connection on the pair still refuses: imported
-     parallel connections are phase 4 of #1501. */
+     with an automatic id. #1507: the pair's connections in the resolved diagram count, so a
+     local connection beside an imported one gets an id no imported connection uses. */
   var key = fromId + '->' + toId, pair = (known.edges || []).filter(function(e){ return e && builderEdgePairKey(e) === key; });
-  if (pair.some(function(e){ return builderEdgeImported(known, e); }))
-    return {error: 'edge "' + key + '" already exists \u2014 click it to edit'};
   var tagged = pair.some(function(e){ return !edgeHasId(e); }) ? edgeAutoId(known.edges, fromId, toId, null) : null;
   var item = '{"from": ' + JSON.stringify(fromId) + ', "to": ' + JSON.stringify(toId) +
              (tagged ? ', "id": ' + JSON.stringify(tagged) : '') +

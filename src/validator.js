@@ -960,7 +960,8 @@ function validate(page){
     // could not expand them; the carrier is unbound and the provider path is named.
     if(typeof FlowTopology!=='undefined' && FlowTopology.telemetryDrops)FlowTopology.telemetryDrops(d).forEach(function(drop){
       var at=DP+'.nodes.'+drop.id;
-      if(drop.kind==='edges')(Array.isArray(d.edges)?d.edges:[]).some(function(e,i){if(e && e.from+'->'+e.to===drop.id){at=DP+'.edges['+i+']';return true;}return false;});
+      // #1507: drop.id is the connection's key, so a tagged imported connection is named by its #id.
+      if(drop.kind==='edges')(Array.isArray(d.edges)?d.edges:[]).some(function(e,i){if(e && edgeKey(e)===drop.id){at=DP+'.edges['+i+']';return true;}return false;});
       warnings.push(at+'.telemetry: provider "'+drop.spec+'" '+drop.path+': '+drop.message);
     });
     // #1290: provider spans dropped for this board warn at the carrier; overlay findings sit at the overlay.

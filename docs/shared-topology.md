@@ -15,7 +15,7 @@ its revision.
 Black-box `handoff` and detail navigation remain separate contracts.
 
 In the provider's diagram, declare an export with explicit stable node IDs and
-edge identities (Flowview edges are keyed by `from->to`, not a separate edge ID):
+edge identities (`from->to`; a tagged parallel connection is `from->to#id`):
 
 ```json
 "topologyExports": {

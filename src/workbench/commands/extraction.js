@@ -250,17 +250,21 @@ function planExtractIndependentDiagram(text,raw,sectionIdx,ids,options,validateS
       (resolvedDiagram.topologyProvenance.imports || []).forEach(function(imp){
         (imp.nodes || []).forEach(function(id){generatedNodes.add(id);});(imp.edges || []).forEach(function(id){generatedEdges.add(id);});(imp.groups || []).forEach(function(id){generatedGroups.add(id);});
       });
+      // #1507: an imported connection's ends come from the resolved connection, never by splitting its
+      // key, so a tagged one (`from->to#id`) moves with its nodes and keeps its #id provider-relative.
+      var resolvedEdges=new Map();(resolvedDiagram.edges || []).forEach(function(edge){if(edge && !resolvedEdges.has(builderEdgeKey(edge)))resolvedEdges.set(builderEdgeKey(edge),edge);});
       (got.d.topologyImports || []).forEach(function(imp){
         var provenance=resolvedDiagram.topologyProvenance.imports.find(function(p){return p.as===imp.as;}),prefix=imp.as+'::';
+        function relative(key){var edge=resolvedEdges.get(key);return builderEdgeKey({from:edge.from.slice(prefix.length),to:edge.to.slice(prefix.length),id:edge.id});}
         function part(moving){
-          var nodes=provenance.nodes.filter(function(id){return selected.has(id)===moving;}),edges=provenance.edges.filter(function(key){return key.split('->').every(function(id){return selected.has(id)===moving;});});
+          var nodes=provenance.nodes.filter(function(id){return selected.has(id)===moving;}),edges=provenance.edges.filter(function(key){var edge=resolvedEdges.get(key);return !!edge && selected.has(edge.from)===moving && selected.has(edge.to)===moving;});
           if(!nodes.length)return null;
           var next=builderClone(imp);
           // Preserve complete declarations, including future provider growth, when moving a whole block.
-          if(nodes.length!==provenance.nodes.length){next.nodes=nodes.map(function(id){return id.slice(prefix.length);});next.edges=edges.map(function(key){return key.split('->').map(function(id){return id.slice(prefix.length);}).join('->');});}
+          if(nodes.length!==provenance.nodes.length){next.nodes=nodes.map(function(id){return id.slice(prefix.length);});next.edges=edges.map(relative);}
           ['nodePositions','nodeCodeRefs','nodeOverrides','nodeDetails','nodeTracking','edgeOverrides','edgeTracking'].forEach(function(field){
             if(!next[field])return;
-            var keep=new Set((field.startsWith('node')?nodes:edges).map(function(key){return key.split('->').map(function(id){return id.slice(prefix.length);}).join('->');}));
+            var keep=new Set(field.startsWith('node')?nodes.map(function(id){return id.slice(prefix.length);}):edges.map(relative));
             Object.keys(next[field]).forEach(function(key){if(!keep.has(key))delete next[field][key];});if(!Object.keys(next[field]).length)delete next[field];
           });
           if(moving && next.nodeDetails)Object.values(next.nodeDetails).forEach(function(detail){if(detail)delete detail.stepMap;});

@@ -74,7 +74,8 @@ export function buildEntityDiagramIndex(specs,{publicBaseUrl='',diagramUrls}={})
           path.indices.forEach((sourceIndex,position)=>{
             const step=d.steps[sourceIndex],involved=new Set(step.nodes || []);
             for(const key of [...routing.stepKeys(step),...Object.keys(routing.stepFailures(step))]){
-              const edge=(d.edges || []).find(e=>e.from+'->'+e.to===key);
+              // #1507: a step names a tagged parallel connection from->to#id.
+              const edge=(d.edges || []).find(e=>e.from+'->'+e.to+(typeof e.id==='string' && e.id?'#'+e.id:'')===key);
               if(edge){involved.add(edge.from);involved.add(edge.to);}
             }
             for(const nodeId of Object.keys(step.tone || {}))involved.add(nodeId);

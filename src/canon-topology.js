@@ -29,7 +29,13 @@ var FlowTopology = (function(){
     if(spec && object(spec.nodes) && Array.isArray(spec.rows) && !spec.page && !spec.blocks && !spec.sections)return [{diagram:spec}];
     return FlowCanon.sections(spec);
   }
-  function edgeKey(e){return e.from+'->'+e.to;}
+  /* #1507 (epic #1501): a connection's identity is edgeKey in core/paths.js: `from->to`, or
+     `from->to#id` for a tagged parallel connection. Exports, overlays (edgeOverrides,
+     edgeTracking), the `edges` selection, provenance and drops all use it, so a plain
+     `from->to` always names the pair's connection without an id. */
+  function edgeKey(e){return e.from+'->'+e.to+(typeof e.id==='string' && e.id!==''?'#'+e.id:'');}
+  // The namespace goes on both ends; a tagged connection's `#id` stays at the end, after the prefix.
+  function prefixedEdge(prefix,key){var parts=key.split('->');return prefix+parts[0]+'->'+prefix+parts[1];}
   function declarations(spec){return sections(spec).some(function(s){return own(s.diagram,'topologyImports') || own(s.diagram,'topologyExports');});}
   function stable(value){
     if(Array.isArray(value))return '['+value.map(stable).join(',')+']';
@@ -553,7 +559,7 @@ var FlowTopology = (function(){
           function trackingVariables(entry){return object(entry) && object(entry.telemetry)?entry.telemetry.variables:null;}
           function telemetryNoted(field,key){return function(type,sub,message){metricNotes.push({type:type,at:'topologyImports['+importIndex+'].'+field+'.'+key+'.telemetry'+sub,message:message});};}
           function traceNoted(field,key){return function(type,sub,message){spanDrops.push({type:type,at:'topologyImports['+importIndex+'].'+field+'.'+key+'.trace'+sub,message:message});};}
-          function importedEdge(key){var parts=key.split('->');return prefix+parts[0]+'->'+prefix+parts[1];}
+          function importedEdge(key){return prefixedEdge(prefix,key);}
           ['nodes','edges'].forEach(function(key){
             if(!own(imp,key))return;
             imp[key].forEach(function(identity){if(!exp[key].includes(identity))fail(where,'selected '+key+' identity is not exported: '+identity);});
@@ -671,7 +677,7 @@ var FlowTopology = (function(){
           });
           ((provider.topologyProvenance || {}).imports || []).forEach(function(nested){
             var nestedNodes=(nested.nodes || []).map(function(key){return prefix+key;}).filter(function(key){return nodeIds.includes(key);});
-            var nestedEdges=(nested.edges || []).map(function(key){var parts=key.split('->');return prefix+parts[0]+'->'+prefix+parts[1];}).filter(function(key){return edgeIds.includes(key);});
+            var nestedEdges=(nested.edges || []).map(importedEdge).filter(function(key){return edgeIds.includes(key);});
             var nestedGroups=(nested.groups || []).map(function(key){return prefix+key;}).filter(function(key){return own(d.groups || {},key);});
             if(nestedNodes.length)provenance.push({destination:clone(nested.destination || {spec:nested.spec}),spec:nested.spec,export:nested.export,as:imp.as+'::'+nested.as,position:position,nodes:nestedNodes,edges:nestedEdges,groups:nestedGroups});
           });

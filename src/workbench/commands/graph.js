@@ -453,6 +453,11 @@ function builderRetargetStepKeys(steps, oldKey, newKey){
       Object.keys(st.contracts).forEach(function(key){var next=key===oldKey?newKey:key;if(next)contracts[next]=st.contracts[key];});
       if(Object.keys(contracts).length)st.contracts=contracts;else delete st.contracts;
     }
+    if(st.edgeLabels && typeof st.edgeLabels==='object' && !Array.isArray(st.edgeLabels)){ // #1519
+      var names=Object.create(null);
+      Object.keys(st.edgeLabels).forEach(function(key){var next=key===oldKey?newKey:key;if(next)names[next]=st.edgeLabels[key];});
+      if(Object.keys(names).length)st.edgeLabels=names;else delete st.edgeLabels;
+    }
     if(st.coinOffsets && typeof st.coinOffsets==='object' && !Array.isArray(st.coinOffsets)){
       var coins=Object.create(null);
       Object.keys(st.coinOffsets).forEach(function(key){var next=key===oldKey?newKey:key;if(next)coins[next]=st.coinOffsets[key];});

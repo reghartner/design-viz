@@ -67,6 +67,17 @@ function stepFailures(st){
   });
   return out;
 }
+/* #1519: the names a step gives connections it lights, for that step only: {key: name}. Only
+   keys of its edge/edges or failures with a non-blank string; anything else is ignored. */
+function stepEdgeLabels(st){
+  var raw = st && st.edgeLabels, out = Object.create(null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  var lit = stepKeys(st).concat(Object.keys(stepFailures(st)));
+  Object.keys(raw).forEach(function(key){
+    if (lit.indexOf(key) >= 0 && typeof raw[key] === 'string' && raw[key].trim()) out[key] = raw[key];
+  });
+  return out;
+}
 function stepDeliveredKeys(st){
   var failures = stepFailures(st);
   return stepKeys(st).filter(function(key){return !Object.prototype.hasOwnProperty.call(failures,key);});

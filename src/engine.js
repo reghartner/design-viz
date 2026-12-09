@@ -1326,6 +1326,11 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
     if (keys.length && edgeIds[keys[0]]) (stepsByEdge[keys[0]] || (stepsByEdge[keys[0]] = [])).push(i + 1);
   });
 
+  /* #1519: connections a step renames get a label element even without a label of their own,
+     so the stepper can show the step's name on it (empty outside that step) */
+  var stepNamed = Object.create(null);
+  (d.steps || []).forEach(function(st){ Object.keys(stepEdgeLabels(st)).forEach(function(k){ stepNamed[k] = true; }); });
+
   var coinRects = [], deltaRects = [], labelEls = [], pendingLabelBadges = [], coinGroups = [];
   /* every card (row nodes and floats, padded) is off limits for coins */
   var coinCardRects = Object.keys(L.pos).map(function(id){
@@ -1390,7 +1395,7 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
       });
     }
     var status=reviewStatus(e),edgeLabel=(status?DESIGN_STATUS[status].symbol+' '+DESIGN_STATUS[status].label+(e.label?' · ':''):'')+(e.label || '');
-    if (edgeLabel){
+    if (edgeLabel || stepNamed[edgeKey(e)]){
       var lx = mid.x + (e.labelDx || 0), ly = mid.y - (stepN ? 16 : 9) + (e.labelDy || 0);
       var anchor = 'middle';
       var lt = document.createElementNS(SVGNS, 'text');
@@ -1402,6 +1407,8 @@ function renderBoard(el, d, prefix, skin, protos, backlinks, options){
       svg.appendChild(lt);
       labelEls.push({el: lt, fixed: !!(e.labelDx || e.labelDy), badge: e.delta === true, coined: edgeSteps.length > 1});
       info.labelEl = lt; /* stepper lights the label together with its edge */
+      info.labelText = edgeLabel; /* #1519: what stepEdgeNames restores */
+      info.labelStatus = status ? DESIGN_STATUS[status].symbol + ' ' + DESIGN_STATUS[status].label : '';
     }
     if (e.delta === true){
       if (edgeLabel){
@@ -1769,6 +1776,7 @@ function attachStepper(secBox, boardDiv, termbar, d, prefix, board, lanes, panel
             id: (st && typeof st.id === 'string') ? st.id : null,
             lane: (st && typeof st.lane === 'string') ? st.lane : null,
             packets: (st && Array.isArray(st.packets)) ? st.packets : null,
+            edgeLabels: stepEdgeLabels(st),
             text: (st && st.text) || '',
             link: (st && typeof st.link === 'string') ? st.link : null,
             verdict:st && st.verdict,ref:st && st.ref,codeRefs:st && st.codeRefs,conditions:st && st.conditions};
@@ -2017,6 +2025,17 @@ function attachStepper(secBox, boardDiv, termbar, d, prefix, board, lanes, panel
       if (info.labelEl) info.labelEl.classList.add('lit');
     });
   }
+  /* #1519: the active step's own names for connections it lights (null: none). Every other
+     label shows its connection's text again; placement (labelDx/labelDy) is the element's. */
+  function stepEdgeNames(names){
+    Object.keys(board.edgeIds || {}).forEach(function(key){
+      var info = board.edgeIds[key], el = info && info.labelEl;
+      if (!el || typeof info.labelText !== 'string') return;
+      var name = names && names[key], text = name ? (info.labelStatus ? info.labelStatus + ' · ' : '') + name : info.labelText;
+      if (el.textContent !== text) el.textContent = text;
+      if (name) el.setAttribute('data-dv-step-label', 'true'); else el.removeAttribute('data-dv-step-label');
+    });
+  }
   /* A path chip is an overview gesture: broaden delivered edge and endpoint
      focus while the selected step continues to own captions, tones, failures
      and panels. Explicit node-only step focus stays step-scoped. */
@@ -2134,6 +2153,7 @@ function attachStepper(secBox, boardDiv, termbar, d, prefix, board, lanes, panel
     var s = steps[cur];
     renderRuntimeConditions(board,termbar.runtimeStatus,s.conditions);
     lightEdgeKeys(s.keys);
+    stepEdgeNames(s.edgeLabels);
     paintWireContracts();
     applyStepNodeFocus(board.nodeEls, s, board.edgeIds);
     showCommunicationFailures(board,s.failures,!RM);
@@ -2267,6 +2287,7 @@ function attachStepper(secBox, boardDiv, termbar, d, prefix, board, lanes, panel
     clearWireContracts();
     stopAuto();
     clearLit();
+    stepEdgeNames(null);
     clearCaptionTween();
     paintedStep = null;
     boardDiv.classList.remove('dv-step-tween');

@@ -1,5 +1,23 @@
 # Changelog
 
+## A step can rename a connection it lights (2026-12-09)
+
+- New optional step field `edgeLabels` (#1519): `{"from->to": "name"}` gives a connection the
+  step lights (its `edge`/`edges`, or a failure it marks; `from->to#id` and imported keys too)
+  its own name for that step only. While the step plays (step mode, playback, a deep link to
+  the step) the diagram shows the name in place of the connection's label, at the same place
+  (`labelDx`/`labelDy`), and an unlabeled connection shows it too; leaving the step, Ambient
+  and other steps show the connection's label. The Sequence view arrow, the Steps list and
+  Copy as text use the name on that step, and the text view lists it on the step's connection.
+- A key the step does not light, an empty or non-string name, or a non-object field is a
+  validator warning and is ignored. Specs using it declare the `flow.step-edge-labels`
+  compatibility feature, so older viewers show their "requires Flowview" warning.
+- Workbench (desktop): select a step, then a connection it lights; Inspect shows **Label in
+  this step**. Typing sets the name, clearing removes it (and the field when empty), with
+  Undo/Redo. Renaming a node, re-pointing or deleting a connection, removing the hop from the
+  step, and extracting a domain rewrite or drop the step's `edgeLabels` keys like its
+  `edge`/`edges`. Specs without `edgeLabels` render, validate and export as before.
+
 ## Identity-off builds stay out of company checkouts (2026-12-09)
 
 - Every HTML page `tools/build.py` writes records the identity it was built with:

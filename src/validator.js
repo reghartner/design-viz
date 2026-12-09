@@ -631,6 +631,15 @@ function validateSection(sec, P, protos, lanes, errors, warnings, notes){
         if(st.contracts[key]!==null && !validJsonContract(st.contracts[key]))warnings.push(CP+'.'+key+': expected {json: JSON value, title?: string} or null — skipped');
       });
     }
+    // #1519: a step's own name for a connection it lights (edge/edges or a failure it marks).
+    if(st && st.edgeLabels!=null){
+      var LP=DP+'.steps['+ti+'].edgeLabels';
+      if(!specObject(st.edgeLabels))warnings.push(LP+': expected an object mapping connection keys this step lights to names — ignored');
+      else Object.keys(st.edgeLabels).forEach(function(key){
+        if(keys.indexOf(key)<0 && !Object.prototype.hasOwnProperty.call(failures,key))warnings.push(LP+'.'+key+': this step does not light that connection — ignored');
+        else if(typeof st.edgeLabels[key]!=='string' || !st.edgeLabels[key].trim())warnings.push(LP+'.'+key+': expected a non-empty name — ignored');
+      });
+    }
     if (st && st.failures != null){
       var FP = DP + '.steps[' + ti + '].failures';
       if (typeof st.failures !== 'object' || Array.isArray(st.failures)) errors.push(FP + ': expected an object mapping edge keys to dropped or blocked');

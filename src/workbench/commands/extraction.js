@@ -216,6 +216,11 @@ function planExtractIndependentDiagram(text,raw,sectionIdx,ids,options,validateS
         Object.keys(step.contracts).forEach(function(key){var next=edgeMap.has(key)?edgeMap.get(key):key;if(next)contracts[next]=step.contracts[key];});
         extractionSetMap(step,'contracts',contracts);
       }
+      if(step.edgeLabels){
+        var names=Object.create(null);
+        Object.keys(step.edgeLabels).forEach(function(key){var next=edgeMap.has(key)?edgeMap.get(key):key;if(next)names[next]=step.edgeLabels[key];});
+        extractionSetMap(step,'edgeLabels',names);
+      }
       if(step.coinOffsets){
         var coins=Object.create(null);
         Object.keys(step.coinOffsets).forEach(function(key){var next=edgeMap.has(key)?edgeMap.get(key):key;if(next)coins[next]=step.coinOffsets[key];});

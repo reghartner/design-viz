@@ -41,7 +41,9 @@
        paths: [{id, label, basedOn, steps:[{n, id, text, time, at, link, touches:[{kind, id, ordinal?, missing?}],
                 traceRules, conditions, ticketFilter:null|{keys, shown}, codeRefs,
                 panels:[{id, patch}], panelVisibility:[{id, value}],
-                tones:[{id, value}], failures:[{edge, mode}], delta, fields, problems}]}]
+                tones:[{id, value}], failures:[{edge, mode}], edgeLabels:[{edge, label}], delta, fields, problems}]}]
+         edgeLabels: the step's own connection names (#1519, stepEdgeLabels); an entry the
+         viewer ignores (unlit key, blank name) is a problem instead.
          touches: the step's edges (step order, failed hops included) then its nodes,
          edge endpoints included. time is the authored step time; at is the story
          clock label when the diagram declares storyTime.
@@ -80,7 +82,7 @@ var TEXT_VIEW_EDGE_FIELDS={from:'string',to:'string',id:'string',title:'string',
   delta:'boolean',deltaText:'string',deltaLinks:'array',existsWhen:'string',missingWork:'missingWork',link:'string',presentation:'string'};
 var TEXT_VIEW_STEP_FIELDS={id:'string',text:'string',time:'string',edge:'string',edges:'array',nodes:'array',failures:'object',panels:'object',patch:'object',
   panelVisibility:'object',traceMatch:'objects',conditions:'array',codeRefs:'array',delta:'boolean',deltaText:'string',deltaLinks:'array',link:'string',
-  ticketFilter:'array',tone:'object'};
+  ticketFilter:'array',tone:'object',edgeLabels:'object'};
 var TEXT_VIEW_IMPORT_LAYOUT=['position','nodePositions'];
 
 function textViewOwn(o,k){return !!o && Object.prototype.hasOwnProperty.call(o,k);}
@@ -206,7 +208,8 @@ function textViewStep(d,page,st,n,story,index,elementOf){
   var patch=stepPanelPatch(st),failures=stepFailures(st),visibility=specObject(st.panelVisibility)?st.panelVisibility:{};
   var time=typeof st.time==='string'?st.time:null,problems=textViewFieldProblems(st,TEXT_VIEW_STEP_FIELDS);
   var filter=trackingStepFilter(st,function(index){if(index!==null)problems.push('ticketFilter['+index+']: not a ticket key '+textViewStable(st.ticketFilter[index]===undefined?null:st.ticketFilter[index]));});
-  var tone=stepTonePatch(st) || {};
+  var tone=stepTonePatch(st) || {},names=stepEdgeLabels(st);
+  if(specObject(st.edgeLabels))Object.keys(st.edgeLabels).forEach(function(k){if(!textViewOwn(names,k))problems.push('edgeLabels.'+k+': ignored (not lit by this step, or not a name) '+textViewStable(st.edgeLabels[k]));});
   keys=keys.filter(function(k){return typeof k==='string' && k;});
   // Ids the step names that this diagram does not hold (an unresolved import, a typo).
   var missing=keys.filter(function(k,i){return keys.indexOf(k)===i && !edges.some(function(c){return c.id===k;});}).map(function(k){return {kind:'edge',id:k,missing:true};})
@@ -223,6 +226,7 @@ function textViewStep(d,page,st,n,story,index,elementOf){
     panels:Object.keys(patch || {}).map(function(id){return {id:id,patch:textViewClone(patch[id])};}),
     panelVisibility:Object.keys(visibility).map(function(id){return {id:id,value:textViewClone(visibility[id])};}),
     failures:Object.keys(failures).map(function(edge){return {edge:edge,mode:failures[edge]};}),
+    edgeLabels:Object.keys(names).map(function(edge){return {edge:edge,label:names[edge]};}),
     tones:Object.keys(tone).map(function(id){return {id:id,value:textViewClone(tone[id])};}),
     delta:textViewDelta(st),fields:textViewOtherFields(st,TEXT_VIEW_STEP_FIELDS),problems:problems};
 }
@@ -460,6 +464,7 @@ function textViewFlat(model){
           st.panelVisibility.forEach(function(x){add('step',owner,'panelVisibility.'+x.id,textViewStable(x.value));});
           st.tones.forEach(function(x){add('step',owner,'tone.'+x.id,typeof x.value==='string'?x.value:textViewStable(x.value));});
           st.failures.forEach(function(f){add('step',owner,'failure',f.edge+' '+f.mode);});
+          st.edgeLabels.forEach(function(x){add('step',owner,'edgeLabels.'+x.edge,x.label);});
           delta('step',owner,st.delta);
           leaves('step',owner,'',st.fields);
           st.problems.forEach(function(p){add('step',owner,'problem',p);});
@@ -570,7 +575,8 @@ function textViewSteps(model,options){
         if(st.text)out.push(st.text,'');
         st.touches.forEach(function(t){
           var el=textViewTouched(d.elements,t);if(!el){out.push('- '+t.kind+' '+textViewCode(t.id)+' (not in this diagram)');return;}
-          var bits=[textViewElementHead(el)];
+          var bits=[textViewElementHead(el)],named=t.kind==='edge' && st.edgeLabels.filter(function(x){return x.edge===t.id;})[0];
+          if(named)bits.push('in this step: '+textViewOneLine(named.label));
           if(el.tickets.length)bits.push('tickets '+el.tickets.join(', '));
           bits=bits.concat(textViewStatusBits(el));
           if(el.delta && el.delta.marked)bits.push('changed');

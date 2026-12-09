@@ -4,6 +4,7 @@ import path from 'node:path';
 import {test,expect,chooseNavigation} from '../helpers/test.mjs';
 import {repo} from '../helpers/prepare.mjs';
 import {checkout} from '../fixtures/sequence-view.mjs';
+import {TRACKING,PANELS,buildBoard,mockRuntime,openBoard,coverageTag,saveButton,startEditing,dragTicket,nodeCard,cardPoint} from '../helpers/board-edit.mjs';
 
 /* Published claude.ai artifacts declare comments {composer_only, customAnchors}.
    The page then owns pin placement: threads on a hidden Tab/View stay unplaced,
@@ -12,7 +13,9 @@ import {checkout} from '../fixtures/sequence-view.mjs';
    keep working in comment mode. The shell is a recording stub whose domAnchor
    matches claude.ai (contract 0.2.78): purely positional, ids ignored.
    #1511: the section Show switch (Diagram/Sequence/Steps) and the Sequence Paths, Zoom and
-   "Show detail text" controls also keep working in comment mode. */
+   "Show detail text" controls also keep working in comment mode.
+   #1513: on an editable board the View wrappers come back after an edit re-render (its
+   contract matrix sits above its tests at the end of this file). */
 const diagram=(node,title,steps)=>({view:'step',autoplay:false,nodes:{[node]:{title}},rows:[[node]],steps:steps.map((text,i)=>({id:node+'-'+i,text,nodes:[node]}))});
 const raw={page:{title:'Comment anchors',blocks:[{tabs:[
  {label:'Overview',defaultView:'sequence',views:[{id:'sequence',name:'Sequence',presentation:'standard',sections:['ring']},{id:'answer',name:'Answer',presentation:'standard',sections:['reply']}],sections:[
@@ -39,7 +42,9 @@ function stubClaude(){
   domAnchor(el,ev){if(!el.isConnected)throw new TypeError('not in document');return [cssPath(el),ev?{x:ev.clientX+scrollX,y:ev.clientY+scrollY}:window.__center(el)];},
   open(){return Promise.resolve();},exitMode(){},release(){},areas:false};
  const comments=Object.freeze({customAnchors(callbacks){log.callbacks=callbacks;return Promise.resolve(controller);}});
- window.claude=Object.freeze({use:name=>Promise.resolve(name==='comments'?comments:null)});
+ // #1513: a runtime installed before this one (the board-edit mock) keeps answering its own capabilities.
+ const base=window.claude;
+ window.claude=Object.freeze({use:name=>name==='comments'?Promise.resolve(comments):base?base.use(name):Promise.resolve(null)});
 }
 async function open(page,server,spec=raw){
  const input=path.join(server.root,'artifact-comments.json'),output=path.join(server.root,'artifact-comments.html');
@@ -236,5 +241,111 @@ test('a refused customAnchors registration leaves the page inert',async({page,se
  await expect.poll(()=>page.evaluate(()=>window.__asked)).toEqual(['comments']);
  await root.locator('#section-ring .schip').nth(1).click();
  await expect(line).toContainText('Chime plays');
+ await expect(page.locator('html')).not.toHaveClass(/dv-commenting/);
+});
+
+/* #1513 An editable board (#828) re-renders the page after each edit. The comment code
+   follows the new render, so each View's sections get their own wrapper again without a
+   reload. Contract source: #1513 "Change" and "Tests". Desktop only (1440 px). window.claude
+   is the board-edit mock (artifact, user) with the comments stub above in front of it.
+   Fixture: two-file board; Tab Overview has Views One [main] and Both [main, notes], so
+   section main sits at the same position in both Views when no wrappers exist.
+
+| rule | test | assertion |
+|---|---|---|
+| R1 after an edit the View wrappers exist again around the shared section | E-V1 | #section-main is inside a [data-dv-view-slot] in View One, and inside a different one in View Both |
+| R2 a thread made in View One after an edit is not pinned while View Both is shown | E-V2 | pinned in One; no pins in Both; its saved path names a View wrapper |
+| R3 "Go to" on a View One thread from View Both switches to View One | E-V3 | View One selected; the thread pinned |
+| R4 guard: without the comments capability an edit re-renders as today | E-V4 | the edit shows; no wrappers; View Both shows the section; no comment mode |
+RED: E-V1 to E-V3 fail on those assertions at the baseline (wrappers are made only when the
+comments registration first answers); E-V4 passes there and after the change. An edit needs
+claude.use('artifact'), so the guard runs with a runtime that has no comments capability. */
+function viewsBoard(){
+ return {page:{title:'Board views',tracking:structuredClone(TRACKING),blocks:[{tabs:[
+  {label:'Overview',defaultView:'one',
+   views:[{id:'one',name:'One',presentation:'standard',sections:['main']},{id:'both',name:'Both',presentation:'standard',sections:['main','notes']}],
+   sections:[
+    {id:'main',heading:'Main board',bullets:['Alpha first','Beta next'],diagram:{
+     nodes:{a:{title:'Alpha service',tickets:['AA-1']},b:{title:'Beta service'},c:{title:'Gamma store',existsWhen:'tickets-done',tickets:['CC-1']}},
+     rows:[['a','b','c']],edges:[{from:'a',to:'b',label:'calls'},{from:'b',to:'c',label:'writes'}],panels:structuredClone(PANELS)}},
+    {id:'notes',heading:'Release notes',text:['Context for the board.']}]},
+  {label:'Archive',sections:[{id:'old',heading:'Earlier releases',text:['Nothing here yet.']}]}]}]}};
+}
+const slotOf=section=>section.evaluate(el=>{const slot=el.parentElement && el.parentElement.closest('[data-dv-view-slot]');return slot?slot.getAttribute('data-dv-view-slot'):null;});
+// Opens the board in View One, drops EX-1 on Beta service and returns once the edited render shows.
+async function editedBoard(page,server,name,{comments=true}={}){
+ await mockRuntime(page);
+ if(comments)await page.addInitScript(stubClaude);
+ const board=await buildBoard(server,name,viewsBoard());
+ const {root,panel}=await openBoard(page,board),main=root.locator('#section-main');
+ const viewTab=label=>root.locator('.explore-navigation').first().locator('.reader-view-strip').getByRole('tab',{name:label,exact:true});
+ await expect(viewTab('One')).toHaveAttribute('aria-selected','true');
+ if(comments){
+  await expect.poll(()=>page.evaluate(()=>window.__comments.placed.length)).toBeGreaterThan(0);
+  await expect.poll(()=>slotOf(main),'the first render has its View wrappers').not.toBeNull();
+ }
+ await main.evaluate(el=>el.setAttribute('data-pre-edit',''));
+ await startEditing(panel);
+ await dragTicket(page,panel,'EX-1',await cardPoint(nodeCard(root,'b')));
+ await expect(saveButton(panel)).toHaveText('Save 1 change');
+ await expect(coverageTag(panel,'EX-1')).toHaveCount(0);
+ await expect(root.locator('g.node[data-dv-node="b"] .dv-jira-cue')).toHaveCount(1);
+ await expect(main,'the edit re-rendered the section').toHaveCount(1);
+ await expect(root.locator('#section-main[data-pre-edit]')).toHaveCount(0);
+ await expect(viewTab('One')).toHaveAttribute('aria-selected','true');
+ return {root,panel,main,viewTab};
+}
+// A comment made in View One after the edit, listed as the only thread.
+async function threadInViewOne(page,root){
+ await page.evaluate(()=>window.__comments.callbacks.mode(true));
+ await root.locator('#section-main li[data-dv-bullet="1"]').click();
+ await expect.poll(()=>composeCount(page)).toBe(1);
+ const anchor=(await composed(page,0)).anchor;
+ await page.evaluate(a=>window.__comments.callbacks.threads([{id:'t-one',anchor:a,resolved:false,active:false}]),anchor);
+ await expect.poll(()=>placedKeys(page),'pinned in its own View').toEqual(['t-one']);
+ return anchor;
+}
+
+test('#1513 E-V1 after an edit the View wrappers exist again around the shared section',async({page,server})=>{
+ const {main,viewTab}=await editedBoard(page,server,'views-slots');
+ const inOne=await slotOf(main);
+ expect(inOne,'View One holds the section in its wrapper').not.toBeNull();
+ await viewTab('Both').click();
+ await expect(viewTab('Both')).toHaveAttribute('aria-selected','true');
+ await expect(main).toBeVisible();
+ const inBoth=await slotOf(main);
+ expect(inBoth,'View Both holds the section in its wrapper').not.toBeNull();
+ expect(inBoth).not.toBe(inOne);
+});
+
+test('#1513 E-V2 a thread made in View One after an edit is not pinned while View Both is shown',async({page,server})=>{
+ const {root,main,viewTab}=await editedBoard(page,server,'views-pins');
+ const anchor=await threadInViewOne(page,root);
+ await viewTab('Both').click();
+ await expect(viewTab('Both')).toHaveAttribute('aria-selected','true');
+ await expect(main).toBeVisible();
+ await expect.poll(()=>placedKeys(page),'no pin in the other View').toEqual([]);
+ expect(anchor,'the saved path names its View wrapper').toContain('dv-view-slot');
+});
+
+test('#1513 E-V3 "Go to" on a View One thread from View Both switches to View One',async({page,server})=>{
+ const {root,main,viewTab}=await editedBoard(page,server,'views-reveal');
+ await threadInViewOne(page,root);
+ await viewTab('Both').click();
+ await expect(viewTab('Both')).toHaveAttribute('aria-selected','true');
+ await page.evaluate(()=>window.__comments.callbacks.reveal('t-one'));
+ await expect(viewTab('One')).toHaveAttribute('aria-selected','true');
+ await expect(main).toBeVisible();
+ await expect.poll(()=>placedKeys(page)).toEqual(['t-one']);
+});
+
+test('#1513 E-V4 guard: without the comments capability an edit re-renders as today',async({page,server})=>{
+ const {root,main,viewTab}=await editedBoard(page,server,'views-guard',{comments:false});
+ expect(await page.evaluate(()=>window.claude.use('comments'))).toBeNull();
+ await expect(root.locator('[data-dv-view-slot]')).toHaveCount(0);
+ await viewTab('Both').click();
+ await expect(viewTab('Both')).toHaveAttribute('aria-selected','true');
+ await expect(main).toBeVisible();await expect(root.locator('.doc-sec:visible')).toHaveCount(1);
+ await expect(root.locator('g.node[data-dv-node="b"] .dv-jira-cue')).toHaveCount(1);
  await expect(page.locator('html')).not.toHaveClass(/dv-commenting/);
 });

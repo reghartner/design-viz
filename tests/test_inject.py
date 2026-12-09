@@ -300,7 +300,9 @@ class InjectTests(unittest.TestCase):
         self.assertIn("</script", r.stderr)
 
     def test_errors_on_missing_block(self):
-        r, out = run_inject("<title>No block</title>\n", json.dumps(SPEC))
+        # Stamped like TEMPLATE, so a company checkout reaches the block check (#1517).
+        r, out = run_inject('<meta name="dv-build-identity" content="upstream">\n<title>No block</title>\n',
+                            json.dumps(SPEC))
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("found 0", r.stderr)
 

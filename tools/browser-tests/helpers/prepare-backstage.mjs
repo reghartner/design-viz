@@ -4,9 +4,11 @@ import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import prepareEditor from './prepare-editor.mjs';
 import {repo} from './prepare.mjs';
-import {guardCheckoutOutputs} from './checkout-outputs.mjs';
-export default async function prepare(){
-  const guard=guardCheckoutOutputs(repo);
+import {guarded} from './checkout-outputs.mjs';
+// #1517: builds write into the checkout; checkout-outputs.mjs puts its outputs back afterward.
+export default function prepare(){return guarded(repo,setup);}
+
+async function setup(){
   execFileSync('python3',[path.join(repo,'tools/build.py')],{stdio:'inherit'});
   execFileSync(process.execPath,[path.join(repo,'apps/backstage/build-viewer.mjs')],{stdio:'inherit'});
   const cleanup=await prepareEditor(),output=process.env.FLOWVIEW_BROWSER_ROOT,app=path.join(repo,'apps/backstage');
@@ -17,7 +19,7 @@ export default async function prepare(){
     await cp(path.join(repo,'tools/browser-tests/fixtures/native-host.html'),path.join(output,'native/index.html'));
     await prepareBackstageWorkspace(output);
   } catch(error){await cleanup();throw error;}
-  return async()=>{await cleanup();guard.verify();};
+  return cleanup;
 }
 
 export async function prepareBackstageWorkspace(output){

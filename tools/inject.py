@@ -2,6 +2,7 @@
 """Inject a flowspec JSON file into the flowview template.
 
 Usage: inject.py <spec.json> <template.html> <out.html> [--timeline <path|none>] [--two-file]
+                 [--allow-identity-off]
 
 Replaces the contents of the template's embedded JSON block (the script tag
 with id "flowspec", matched at line start so prose mentions can never match),
@@ -25,6 +26,16 @@ editor's agent to edit that file. A Jira- or telemetry-editable two-file page
 also declares the artifact and user capabilities the board's Edit mode needs;
 those capabilities are independent of Jira connector permission.
 
+--allow-identity-off injects into a template stamped
+<meta name="dv-build-identity" content="off"> (built with build.py --no-config or
+FLOWVIEW_COMPANY_IDENTITY=off) in a checkout with company/company.json. Without
+it inject.py refuses such a template, normal or --two-file, and writes nothing:
+the page would carry the upstream sample brand and drop the company's
+configuration (#1517). Rebuild with python3 tools/build.py instead; use the flag
+only for a deliberate sample build; FLOWVIEW_COMPANY_IDENTITY=off in the
+environment counts as the same choice (the browser contracts set it). A wrapper
+script that calls inject.py gets the refusal and its exit status 1 unchanged.
+
 --timeline <path> embeds that demo timeline JSON (version, intervalSeconds,
 days[].issues, optional days[].telemetry) in the separate live-timeline block of a page that declares
 page.tracking; --timeline none embeds nothing, so #live=demo synthesizes four
@@ -36,6 +47,7 @@ import argparse
 from datetime import datetime
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -349,6 +361,25 @@ SPEC_FILE_MARKER = f'<meta name="dv-spec-file" content="{SPEC_FILE_NAME}">'
 SPEC_FILE_LINE = re.compile(r'^<meta name="dv-spec-file" content="[^"]*">\n?', re.M)
 
 
+# #1517: tools/build.py stamps every HTML output with the identity it was built with.
+BUILD_IDENTITY = re.compile(r'^<meta name="dv-build-identity" content="([^"]*)">', re.M)
+
+
+def identity_refusal(tpl: str, tpl_path: str) -> str | None:
+    """The error for an identity-off template in a company checkout, else None. Identity off in
+    this process's environment is the same deliberate choice as --allow-identity-off."""
+    if os.environ.get("FLOWVIEW_COMPANY_IDENTITY") == "off" or not (REPO_ROOT / "company/company.json").is_file():
+        return None
+    stamp = BUILD_IDENTITY.search(tpl)
+    if not stamp or stamp.group(1) != "off":
+        return None
+    return (f"error: {tpl_path} was built with company identity off (build.py --no-config or "
+            "FLOWVIEW_COMPANY_IDENTITY=off), but this checkout has company/company.json: the page "
+            "would carry the upstream sample brand and drop the company configuration. Rebuild with "
+            "`python3 tools/build.py` (without --no-config) and inject again, or pass "
+            "--allow-identity-off for a deliberate sample build.")
+
+
 def source_commit() -> str | None:
     """Full SHA of the checkout inject.py runs from, or None when unknown.
 
@@ -660,6 +691,9 @@ def parse_args(argv):
     parser.add_argument("--two-file", action="store_true",
                         help=f"also write the spec as {SPEC_FILE_NAME} beside <out.html> and mark "
                              "the page so it boots from that file (#826)")
+    parser.add_argument("--allow-identity-off", action="store_true",
+                        help="inject into a template built with company identity off even though "
+                             "this checkout has company/company.json (a deliberate sample build, #1517)")
     return parser.parse_args(argv)
 
 
@@ -680,6 +714,10 @@ def main(argv=None) -> int:
         return 1
 
     tpl = open(tpl_path).read()
+    refusal = None if args.allow_identity_off else identity_refusal(tpl, tpl_path)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 1
     block = re.compile(r'^(<script type="application/json" id="flowspec">)\n.*?\n(</script>)',
                        re.S | re.M)
     hits = block.findall(tpl)

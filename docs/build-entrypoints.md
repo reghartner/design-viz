@@ -157,6 +157,23 @@ sample. Config errors fail before HTML is overwritten; `--runtime-only` does not
 read site config. See [homepage configuration](homepage-example.md) for schema,
 input ownership and deployment. Reapply the configured build after running
 upstream tests, which build their default fixtures with `--no-config`.
+
+**Build identity stamp (#1517).** Every HTML page the build writes
+(`template/flowview.html`, `workbench/flowspec.html`, `workbench/status-colors.html`
+and `workbench/artifact.html`) has `<meta name="dv-build-identity" content="…">`
+right after `<meta charset="utf-8">`: `upstream` in a checkout without
+`company/company.json`, `company` when that file's configuration was applied, and
+`off` when a checkout with it was built with `--no-config` or
+`FLOWVIEW_COMPANY_IDENTITY=off`. That build prints an IDENTITY OFF warning, and in
+that checkout `tools/inject.py`, normal or `--two-file`, refuses a template stamped
+`off`: it exits 1, writes nothing and says to rebuild with `python3 tools/build.py`.
+`--allow-identity-off` injects anyway, for a deliberate sample page;
+`FLOWVIEW_COMPANY_IDENTITY=off` in its environment counts as the same choice (the
+browser contracts set it). An injected
+page keeps its template's stamp. A company script that calls `inject.py`, such as a
+two-file build, gets the refusal and exit status unchanged; to check a built page
+itself, read the stamp:
+`grep -o '<meta name="dv-build-identity" content="[a-z]*">' <page.html>`.
 `--no-library` hides the Welcome **Browse diagrams** button in the built page,
 for hosts that publish no diagram library. `--no-catalog` hides the Welcome
 **From service catalog** actions (home page and Start new project), for hosts
@@ -175,6 +192,10 @@ pickers, downloads or dialogs, so this page hides the library, catalog,
 exports, working files and folders, local repositories and agent pairing. File
 import uses the file input and drag and drop. The normal Workbench page is unchanged.
 
+Before publishing, check the stamp on `workbench/artifact.html` (see Build
+identity stamp above): in a fork it must say `company`. `off` is the upstream
+sample, without the company's brand and configuration such as its trace profiles;
+rebuild with `python3 tools/build.py --artifact` first.
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
 `{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}, "comments": {"composer_only": true, "customAnchors": true}}`

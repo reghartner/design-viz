@@ -68,7 +68,11 @@ The server binds an ephemeral loopback port and serves only temporary fixture
 outputs. The workbench fixtures include the real local catalog. Global setup
 uses normal build commands and shared named entrypoints; no private source or
 neighboring-comment slicing is used. Global setup generates HTML, the backend and native artifacts before fixtures
-import or copy them, including on fresh clones. Temporary
+import or copy them, including on fresh clones. Those builds are the identity-off
+upstream sample, so every global setup puts back the checkout's build outputs it
+found (or removes the ones that were absent) when the run ends or the setup fails,
+then fails the run if any output still differs (`helpers/checkout-outputs.mjs`,
+#1517): a company fork never keeps the sample to inject or publish. Temporary
 serving roots are removed after the suite. Forge's ordinary ignored
 `static/viewer` build remains in its normal
 location. The full installed Backstage rehearsal remains a separate documented

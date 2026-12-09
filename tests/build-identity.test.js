@@ -17,6 +17,8 @@
       also with --two-file (no page, no flowspec.json) -> 'inject.py refuses an identity-off template ...'
    R2 company checkout + off-stamped template + --allow-identity-off: injects -> same test
    R3 company checkout + company-stamped template: injects -> same test
+   R4 company checkout + off-stamped template + FLOWVIEW_COMPANY_IDENTITY=off in inject.py's
+      environment (the browser contracts' deliberate sample run): injects -> same test
    G1 (guard, passes today) no company/company.json + off-stamped template: injects as before
       -> 'without company config inject.py injects an off-stamped template as before'
    G2 (guard, passes today) unstamped template in a company checkout: injects as before -> same test */
@@ -78,13 +80,13 @@ function template(identity){
   return '<meta charset="utf-8">\n'+(identity?'<meta name="dv-build-identity" content="'+identity+'">\n':'')+
     '<title>Flowview</title>\n<script type="application/json" id="flowspec">\n{}\n</script>\n';
 }
-function inject(root,tpl,args=[]){
+function inject(root,tpl,args=[],identity=''){
   const dir=fs.mkdtempSync(path.join(root,'inject-'));
   const spec=path.join(dir,'probe.spec.json'),input=path.join(dir,'template.html'),out=path.join(dir,'out','page.html');
   fs.mkdirSync(path.dirname(out));
   fs.writeFileSync(spec,JSON.stringify(SPEC));fs.writeFileSync(input,tpl);
   const result=spawnSync('python3',['tools/inject.py',spec,input,out,...args],{cwd:root,encoding:'utf8',timeout:120000,
-    env:{...process.env,FLOWVIEW_COMPANY_IDENTITY:''}});
+    env:{...process.env,FLOWVIEW_COMPANY_IDENTITY:identity}});
   return {...result,out,written:fs.existsSync(out),specFile:fs.existsSync(path.join(path.dirname(out),'flowspec.json'))};
 }
 
@@ -104,6 +106,8 @@ test('inject.py refuses an identity-off template in a company checkout unless --
   const allowed=inject(root,template('off'),['--allow-identity-off']);
   assert.equal(allowed.status,0,allowed.stdout+allowed.stderr);
   assert.ok(fs.readFileSync(allowed.out,'utf8').includes('<title>Identity probe</title>'));
+  const deliberate=inject(root,template('off'),[],'off');
+  assert.equal(deliberate.status,0,'FLOWVIEW_COMPANY_IDENTITY=off: '+deliberate.stdout+deliberate.stderr);
   const company=inject(root,template('company'));
   assert.equal(company.status,0,company.stdout+company.stderr);
   assert.ok(company.written);

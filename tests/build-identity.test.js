@@ -21,7 +21,10 @@
       environment (the browser contracts' deliberate sample run): injects -> same test
    G1 (guard, passes today) no company/company.json + off-stamped template: injects as before
       -> 'without company config inject.py injects an off-stamped template as before'
-   G2 (guard, passes today) unstamped template in a company checkout: injects as before -> same test */
+   R5 company checkout + unstamped template (built before the stamp): refused like off, naming the
+      missing stamp; --allow-identity-off injects -> 'inject.py refuses an identity-off template ...'
+   G2 (guard, passes today) no company/company.json + unstamped template: injects as before
+      -> 'without company config inject.py injects an off-stamped template as before' */
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync,spawnSync}=require('node:child_process');
@@ -108,6 +111,13 @@ test('inject.py refuses an identity-off template in a company checkout unless --
   assert.ok(fs.readFileSync(allowed.out,'utf8').includes('<title>Identity probe</title>'));
   const deliberate=inject(root,template('off'),[],'off');
   assert.equal(deliberate.status,0,'FLOWVIEW_COMPANY_IDENTITY=off: '+deliberate.stdout+deliberate.stderr);
+  const unstamped=inject(root,template(null));
+  assert.equal(unstamped.status,1,'unstamped refused: '+unstamped.stdout+unstamped.stderr);
+  assert.match(unstamped.stderr,/no build identity stamp/);
+  assert.match(unstamped.stderr,/python3 tools\/build\.py/);
+  assert.equal(unstamped.written,false);
+  const unstampedAllowed=inject(root,template(null),['--allow-identity-off']);
+  assert.equal(unstampedAllowed.status,0,unstampedAllowed.stdout+unstampedAllowed.stderr);
   const company=inject(root,template('company'));
   assert.equal(company.status,0,company.stdout+company.stderr);
   assert.ok(company.written);
@@ -115,12 +125,9 @@ test('inject.py refuses an identity-off template in a company checkout unless --
 
 test('without company config inject.py injects an off-stamped template as before',t=>{
   const root=scratch(t);
-  for(const identity of ['off','upstream']){
+  for(const identity of ['off','upstream',null]){
     const result=inject(root,template(identity));
     assert.equal(result.status,0,identity+': '+result.stdout+result.stderr);
     assert.ok(fs.readFileSync(result.out,'utf8').includes('<title>Identity probe</title>'));
   }
-  fs.writeFileSync(path.join(root,'company/company.json'),JSON.stringify(COMPANY));
-  const unstamped=inject(root,template(null));
-  assert.equal(unstamped.status,0,'an unstamped (older) template still injects: '+unstamped.stdout+unstamped.stderr);
 });

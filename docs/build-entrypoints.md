@@ -166,7 +166,7 @@ right after `<meta charset="utf-8">`: `upstream` in a checkout without
 `off` when a checkout with it was built with `--no-config` or
 `FLOWVIEW_COMPANY_IDENTITY=off`. That build prints an IDENTITY OFF warning, and in
 that checkout `tools/inject.py`, normal or `--two-file`, refuses a template stamped
-`off`: it exits 1, writes nothing and says to rebuild with `python3 tools/build.py`.
+`off`, or one with no stamp (built before the stamp existed): it exits 1, writes nothing and says to rebuild with `python3 tools/build.py`.
 `--allow-identity-off` injects anyway, for a deliberate sample page;
 `FLOWVIEW_COMPANY_IDENTITY=off` in its environment counts as the same choice (the
 browser contracts set it). An injected

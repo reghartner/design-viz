@@ -232,7 +232,7 @@ Every built HTML page records its identity in
 `<meta name="dv-build-identity" content="company|upstream|off">` (#1517). In a
 checkout with `company.json`, `--no-config` or `FLOWVIEW_COMPANY_IDENTITY=off`
 stamps `off` and prints an IDENTITY OFF warning, and `tools/inject.py` (normal and
-`--two-file`) refuses an `off` template with exit status 1 and a rebuild message,
+`--two-file`) refuses an `off` or unstamped template with exit status 1 and a rebuild message,
 unless `--allow-identity-off` is given for a deliberate sample page (or
 `FLOWVIEW_COMPANY_IDENTITY=off` is set in its environment). A company
 wrapper script that calls `inject.py` inherits the refusal; before publishing a

@@ -28,8 +28,9 @@ those capabilities are independent of Jira connector permission.
 
 --allow-identity-off injects into a template stamped
 <meta name="dv-build-identity" content="off"> (built with build.py --no-config or
-FLOWVIEW_COMPANY_IDENTITY=off) in a checkout with company/company.json. Without
-it inject.py refuses such a template, normal or --two-file, and writes nothing:
+FLOWVIEW_COMPANY_IDENTITY=off), or one with no such stamp (built before it), in a
+checkout with company/company.json. Without it inject.py refuses such a template,
+normal or --two-file, and writes nothing:
 the page would carry the upstream sample brand and drop the company's
 configuration (#1517). Rebuild with python3 tools/build.py instead; use the flag
 only for a deliberate sample build; FLOWVIEW_COMPANY_IDENTITY=off in the
@@ -366,15 +367,18 @@ BUILD_IDENTITY = re.compile(r'^<meta name="dv-build-identity" content="([^"]*)">
 
 
 def identity_refusal(tpl: str, tpl_path: str) -> str | None:
-    """The error for an identity-off template in a company checkout, else None. Identity off in
-    this process's environment is the same deliberate choice as --allow-identity-off."""
+    """The error for an identity-off or unstamped template in a company checkout, else None. An
+    unstamped template predates the stamp and may be an old sample build. Identity off in this
+    process's environment is the same deliberate choice as --allow-identity-off."""
     if os.environ.get("FLOWVIEW_COMPANY_IDENTITY") == "off" or not (REPO_ROOT / "company/company.json").is_file():
         return None
     stamp = BUILD_IDENTITY.search(tpl)
-    if not stamp or stamp.group(1) != "off":
+    if stamp and stamp.group(1) != "off":
         return None
-    return (f"error: {tpl_path} was built with company identity off (build.py --no-config or "
-            "FLOWVIEW_COMPANY_IDENTITY=off), but this checkout has company/company.json: the page "
+    why = ("was built with company identity off (build.py --no-config or FLOWVIEW_COMPANY_IDENTITY=off)"
+           if stamp else "has no build identity stamp (<meta name=\"dv-build-identity\">), so it may be an "
+           "old identity-off sample build")
+    return (f"error: {tpl_path} {why}, but this checkout has company/company.json: the page "
             "would carry the upstream sample brand and drop the company configuration. Rebuild with "
             "`python3 tools/build.py` (without --no-config) and inject again, or pass "
             "--allow-identity-off for a deliberate sample build.")

@@ -30,6 +30,8 @@ GUIDE_BLOCK = re.compile(r'^<script type="text/markdown" id="dv-agent-guide">\n(
 FLOWSPEC_BLOCK = re.compile(r'^<script type="application/json" id="flowspec">\n(.*?)\n</script>', re.S | re.M)
 
 TEMPLATE = (
+    # #1517: a built template's identity stamp; an unstamped one is refused in a company checkout.
+    '<meta name="dv-build-identity" content="upstream">\n'
     "<title>Flowview</title>\n"
     "<!-- prose comment that mentions the tag " + BLOCK_OPEN + " in passing;\n"
     "     a naive matcher would anchor HERE and destroy the head -->\n"

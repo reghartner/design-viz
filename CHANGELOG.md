@@ -1,5 +1,20 @@
 # Changelog
 
+## View an older version of a library diagram (2026-12-09)
+
+- The hosted Workbench's library reader opens an older version of a diagram on its own, as the
+  artifact Workbench read-only view does (#1514): History offers **View this version** for each
+  version, and a **Version** picker sits beside History. While an older version is shown, a
+  high-contrast banner across the bottom of the sticky reader header says which version it is
+  and that it is not the latest, with **Back to latest**. Edit is not offered then, and Copy link
+  copies the link to the latest diagram. Back to the library, or another diagram, shows the
+  latest again; a missing or invalid version file is reported and the latest stays. Compare is
+  unchanged ([Canon library](docs/workbench-canon-library.md)).
+- Both readers share the version code (`src/workbench/artifact-version-view.js`). In both, the
+  banner of a version from a merged pull request names its author instead of "Published outside
+  the editor", and View this version on the newest stored version, when it is the latest
+  diagram, shows the latest without the not-latest banner.
+
 ## Comment pins after an edit on an editable board (2026-12-09)
 
 - On a Flowview board edited in place on claude.ai, comments now keep their View after an

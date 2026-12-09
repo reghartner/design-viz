@@ -1548,6 +1548,14 @@ g.node.dv-connect-target .card{stroke-width:4!important;stroke-dasharray:none;fi
 .canon-reader-active #canon-reader-title{flex:1;min-width:0;margin:0;color:#283149;font:600 15px/1.35 'Sora',sans-serif;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .canon-reader-active .canon-reader-toolbar{flex:none;gap:8px;margin:0}.canon-reader-active .canon-reader-toolbar .welcome-back{padding:6px 8px;font-size:12px;white-space:nowrap}.canon-reader-active .canon-reader-toolbar .canon-library-badge{flex:none}
 .canon-reader-active .canon-reader-intro{display:none}.canon-reader-active .welcome{padding:0}.canon-reader-active #canon-reader{margin:0 0 50px}
+/* #1514 library reader versions: the Version picker sits with History; the not-latest banner and
+   version errors are a full-width last row of the sticky reader header (an empty row takes no
+   space). Edit is hidden while an older version is shown. */
+.canon-reader-history{display:inline-flex;align-items:center;gap:8px}
+.canon-reader-active .workbench-header:has(>.canon-reader-version){flex-wrap:wrap;row-gap:0}
+.canon-reader-version{flex:0 0 calc(100% + 24px);min-width:0;margin:7px -12px -7px}
+.canon-reader-version:not(:has(>:not([hidden]))){display:none}
+#canon-reader-edit[hidden]{display:none!important}
 #welcome-reader-screen h1{font-size:29px;letter-spacing:-.6px}
 .welcome:has(#welcome-reader-screen:not([hidden])){max-width:none}#canon-reader .doc-heading{display:none}
 @media(max-width:760px){.welcome-library-entry>span:first-child{display:grid;gap:5px}.canon-reader-toolbar{flex-wrap:wrap}.canon-reader-active .canon-reader-toolbar{flex-wrap:nowrap}.canon-reader-active .canon-library-badge{display:none}.canon-reader-active .workbench-reader-title{gap:6px;padding-left:10px}.canon-reader-active #canon-reader-title{display:-webkit-box;max-height:34px;font-size:13px;line-height:17px;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}.canon-reader-active .canon-reader-toolbar .welcome-back{font-size:0}.canon-reader-active .canon-reader-toolbar .welcome-back::before{content:'←';font-size:16px}.canon-reader-active .reader-guide-action{padding:6px 8px;text-transform:capitalize}.canon-reader-active .reader-guide-prefix{display:none}}

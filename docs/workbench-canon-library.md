@@ -153,6 +153,19 @@ changed each listed spec; the library build then points each such diagram at its
 the git history of main, which the image build does not have. See
 [the image README](../deploy/workbench/README.md#version-history-of-library-diagrams-1495).
 
+**Viewing an older version (#1514).** As in the artifact Workbench read-only view,
+History's **View this version** and a **Version** picker beside History open a stored
+version on its own. The picker lists Latest and the older versions, newest first; when
+the published spec is the newest version (its JSON matches, ignoring key order and
+`page.canon`) that version is listed once, as Latest, otherwise Latest is "the published
+diagram". While an older version is shown, a high-contrast banner across the bottom of
+the sticky reader header says which version it is, who merged it and that it is not the
+latest, and offers **Back to latest**; the document navigation starts below it. Edit is
+not offered then, and Copy link copies the link to the latest diagram (an older version
+has no deep links and does not record a reader position). Back to the library, or
+opening another diagram, shows the latest again. A missing or invalid version file is
+reported and the latest stays. Compare is unchanged.
+
 Service summaries are calculated from the resolved diagrams, including imported
 topology. They deduplicate by `binding.entityRef`; the label uses `binding.label`,
 then node title, then the reference. When repeated nodes use different labels,

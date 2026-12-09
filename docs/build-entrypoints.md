@@ -235,7 +235,9 @@ newest stored version it is listed once, as Latest; after a republish without a
 Save it is "not yet saved as a version". While an older version is shown, a
 high-contrast banner under the bar says which version it is and that it is not
 the latest, and offers **Back to latest**. Edit is not offered then. A missing or
-invalid version file is reported, and the latest diagram stays.
+invalid version file is reported, and the latest diagram stays. (The hosted
+Workbench's library reader shares this code, `src/workbench/artifact-version-view.js`,
+#1514.)
 
 **Repo-built artifact history (#1495).** For an artifact whose diagram is a
 spec in a git repository, `--artifact-spec <spec.json>` (with `--artifact`) also

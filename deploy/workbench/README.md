@@ -16,7 +16,8 @@ docker build -f deploy/workbench/Dockerfile -t flowview-workbench .
 
 A library diagram can show **History**, the same view as an artifact's: its
 versions newest first, and a compare of any two in the shared compare view.
-Readers can only view and compare. There is no Save on this host.
+Readers can view any version on its own (**View this version** or the **Version**
+picker, #1514) and compare. There is no Save on this host.
 
 The versions come from the git history of main, so they are generated before
 `docker build`: the build stage copies no `.git`. Run the generator at the fork

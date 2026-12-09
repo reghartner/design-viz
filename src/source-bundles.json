@@ -137,6 +137,7 @@
     "workbench/io.js",
     "workbench/artifact-versions.js",
     "workbench/artifact-history.js",
+    "workbench/artifact-version-view.js",
     "workbench/artifact-link.js",
     "workbench/artifact-reader.js",
     "workbench/artifact-agent-contract.js",

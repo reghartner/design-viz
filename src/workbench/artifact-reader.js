@@ -9,6 +9,8 @@
    the bar, inside the same sticky top, says it is not the latest and offers Back to latest;
    Edit is not offered. A missing or invalid version file is reported and the latest stays.
    Latest is flowspec.json; the newest stored copy is listed separately only when it differs.
+   #1514: the picker, banner and version loading live in initArtifactVersionView
+   (workbench/artifact-version-view.js), which the hosted Workbench's library reader shares.
 
    #1465: editors also get Work with an agent, which copies a handoff naming this artifact's own
    claude.ai link (artifactOwnLink, workbench/artifact-link.js) and its agent guide. The button
@@ -26,7 +28,7 @@
 function initWorkbenchArtifactReader(opts){
   var doc=opts.document,win=opts.window,latestText=opts.text,latest=normalize(JSON.parse(latestText)),closed=false,agent=null;
   var linkTimer=null; // the Work with an agent link check's 10 s limit; cleared when the view goes
-  var history=opts.history,versions=[],profiles={},shown='latest',token=0,editButton=null;
+  var history=opts.history,editButton=null,versionView=null;
   function el(tag,props,parent){var node=doc.createElement(tag);Object.assign(node,props || {});if(parent)parent.appendChild(node);return node;}
   var workspace=doc.getElementById('workbench-workspace');
   var section=el('section',{id:'artifact-reader',className:'artifact-reader'});
@@ -37,11 +39,6 @@ function initWorkbenchArtifactReader(opts){
   var title=el('h1',{className:'artifact-reader-title',textContent:latest.title || 'Diagram'},bar);
   el('span',{className:'canon-library-badge',textContent:'Read only'},bar);
   var actions=el('div',{className:'artifact-reader-actions'},bar);
-  var picker=el('select',{id:'artifact-version-picker',className:'artifact-version-picker',hidden:true},actions);
-  picker.setAttribute('aria-label','Version');picker.dataset.latest='true';
-  var banner=el('div',{id:'artifact-version-banner',className:'artifact-version-banner',hidden:true},top);banner.setAttribute('role','status');
-  var bannerText=el('span',{},banner),back=el('button',{type:'button',className:'artifact-version-back',textContent:'Back to latest'},banner);
-  var error=el('p',{id:'artifact-version-error',className:'artifact-version-error',hidden:true},top);error.setAttribute('role','alert');
   // History's "since you last looked" offer: its own row in the sticky top, below the banner.
   var notices=el('div',{className:'artifact-reader-notices'},top);
   var view=el('div',{id:'artifact-reader-view',className:'docview'},section);
@@ -70,75 +67,19 @@ function initWorkbenchArtifactReader(opts){
   // Inert without window.claude or the declared comments capability.
   if(typeof wireArtifactComments==='function')comments=wireArtifactComments(ctl,view,win);
 
-  function newest(){return versions.length?versions[versions.length-1].n:null;}
-  function state(){
-    var old=shown!=='latest';
-    picker.value=old?String(shown):'latest';picker.dataset.latest=String(!old);
-    banner.hidden=!old;if(editButton)editButton.hidden=old;
-  }
-  function showLatest(){
-    token++;if(shown!=='latest'){shown='latest';render(latest);}
-    state();
-  }
-  function showVersion(n){
-    var entry=versions.filter(function(item){return item.n===n;})[0],run=++token;
-    if(!entry){showLatest();return;}
-    error.hidden=true;
-    history.copy(n).then(function(text){
-      if(text==null)throw Error('the file is missing');
-      var raw;try{raw=JSON.parse(text);}catch(ex){throw Error('it is not valid JSON');}
-      var page=normalize(raw),errors=artifactSpecErrors(page);
-      if(errors.length)throw Error(errors[0]);
-      return page;
-    }).then(function(page){
-      if(run!==token || closed)return;
-      shown=n;render(page);
-      var described=history.describe(entry,profiles);
-      bannerText.textContent='You are viewing version '+n+' of '+newest()+', saved '+described.when+
-        (entry.by?' by '+described.who+'.':'. '+ARTIFACT_OUTSIDE_NOTE+'.')+' This is not the latest version.';
-      state();
-    }).catch(function(ex){
-      if(run!==token || closed)return;
-      error.textContent='Version '+n+' could not be opened: '+(ex && ex.message || ex)+'. The latest version is shown.';error.hidden=false;
-      showLatest();
-    });
-  }
-  picker.addEventListener('change',function(){if(picker.value==='latest'){error.hidden=true;showLatest();}else showVersion(Number(picker.value));});
-  back.addEventListener('click',function(){showLatest();picker.focus();});
-  history.setViewer(function(n){showVersion(n);});
-  function label(entry){
-    var described=history.describe(entry,profiles);
-    return ['Version '+entry.n,described.when,described.who].concat(entry.note && entry.note!==described.who?[entry.note]:[]).filter(Boolean).join(' · ');
-  }
-  /* Latest is flowspec.json. When it is the newest stored copy, that version is listed once, as
-     Latest, so the not-latest banner can never show over the latest diagram. When Claude
-     republished it without a Save, it is not yet a version and the newest stored version is
-     listed (and marked not latest) on its own. */
-  function buildPicker(){
-   return history.versions().then(function(found){
-    if(closed || !found.versions.length)return;
-    versions=found.versions;profiles=found.profiles;
-    return history.copy(newest()).catch(function(){return null;}).then(function(text){
-      if(closed)return;
-      var same=text===latestText,listed=same?versions.slice(0,-1):versions;
-      picker.replaceChildren();
-      if(!listed.length){picker.hidden=true;return;}
-      el('option',{value:'latest',textContent:same?'Latest · '+label(versions[versions.length-1]):'Latest · not yet saved as a version'},picker);
-      listed.slice().reverse().forEach(function(entry){el('option',{value:String(entry.n),textContent:label(entry)},picker);});
-      picker.hidden=false;state();
-    });
-   }).catch(function(){});
-  }
-  buildPicker();
+  versionView=initArtifactVersionView({document:doc,history:history,pickerHost:actions,bannerHost:top,bannerBefore:notices,
+    render:render,renderLatest:function(){render(latest);},errors:artifactSpecErrors,
+    sameAsLatest:function(text){return text===latestText;},unlistedLatest:'Latest · not yet saved as a version',
+    onState:function(old){if(editButton)editButton.hidden=old;}});
   /* #1464: an accepted agent proposal is the new latest version; this view keeps running after
      its own files publish, so it shows it and rebuilds the picker from the saved history. */
   function replaceLatest(text){
-    latestText=text;latest=normalize(JSON.parse(text));error.hidden=true;
-    token++;shown='latest';render(latest);state();buildPicker();
+    latestText=text;latest=normalize(JSON.parse(text));
+    render(latest);versionView.reset();
   }
 
   function destroy(){
-    if(closed)return;closed=true;token++;history.setViewer(null);
+    if(closed)return;closed=true;versionView.destroy();
     if(linkTimer!=null){win.clearTimeout(linkTimer);linkTimer=null;}
     if(agent)agent.destroy();
     if(comments)comments.destroy();
@@ -147,7 +88,7 @@ function initWorkbenchArtifactReader(opts){
   function offerEdit(){
     editButton=el('button',{type:'button',id:'artifact-edit',className:'rbtn',textContent:'Edit',title:'Edit this diagram; Save stores a new version'},actions);
     editButton.addEventListener('click',function(){destroy();opts.edit(latestText);});
-    state();
+    versionView.refresh();
   }
   function offerHandoff(artifact){
     /* The clipboard accepts a write only inside the viewer's click, so the click must copy at

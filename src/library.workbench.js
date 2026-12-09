@@ -19,6 +19,21 @@ function canonLibraryHistoryURL(value,base){
   try{var url=canonLibrarySpecURL(value,base);}catch(ex){return null;}
   return /\/history\.json$/.test(new URL(url).pathname)?url:null;
 }
+/* #1514 Whether a stored version's text is the diagram the library publishes now. The published
+   spec is the authored file (Canon membership adds page.canon) and a stored version is that file
+   at a merge, or, with topology, its resolved form: equal when the JSON matches one of them,
+   ignoring key order and page.canon. */
+function libraryVersionIsLatest(text,candidates){
+  function key(value){
+    var copy=JSON.parse(JSON.stringify(value));
+    if(copy && copy.page && typeof copy.page==='object')delete copy.page.canon;
+    return JSON.stringify(copy,function(name,item){
+      return item && typeof item==='object' && !Array.isArray(item)?Object.keys(item).sort().reduce(function(out,k){out[k]=item[k];return out;},{}):item;
+    });
+  }
+  try{var stored=key(JSON.parse(text));}catch(ex){return false;}
+  return candidates.some(function(candidate){return candidate!=null && key(candidate)===stored;});
+}
 function canonLibrarySpecURL(value,base){
   if(typeof value!=='string' || !value || /^[a-z][a-z0-9+.-]*:|^[\/]|[\\?#\x00-\x20]/i.test(value))throw new Error('Diagram spec URL must be a relative JSON file.');
   var url=new URL(value,base);
@@ -339,9 +354,19 @@ function initWorkbenchLibrary(opts){
   var folders=document.getElementById('welcome-library-folders'),folderPath=document.getElementById('welcome-library-folder-path'),folderTree=document.getElementById('welcome-library-folder-tree');
   var folderShell=document.getElementById('welcome-library-shell'),folderToggle=document.getElementById('welcome-library-folders-toggle'),folderToolbar=document.getElementById('welcome-library-folder-toolbar');
   var pending=null,entries=[],origin='',published=false,ctl=null,tour=null,shortcuts=null,exploreCanvas=null,deepLinks=null,positionChange=null,active=null,sequence=0,current=null,openedBuild=false,backendContext=null;
-  var historyView=null,historySlot=null;
+  var historyView=null,historySlot=null,versionView=null,versionRow=null;
+  var header=document.querySelector('.workbench-header');
   // #1495 History of a library diagram: read only (no Save on this host).
-  function retireHistory(){if(historyView)historyView.destroy();historyView=null;if(historySlot)historySlot.remove();historySlot=null;}
+  function retireHistory(){
+    if(versionView)versionView.destroy();versionView=null;if(versionRow)versionRow.remove();versionRow=null;edit.hidden=false;
+    if(historyView)historyView.destroy();historyView=null;if(historySlot)historySlot.remove();historySlot=null;
+  }
+  /* #1514 History's "View this version" and a Version picker beside History open a stored version
+     on its own, as the artifact read-only view does (initArtifactVersionView). Its not-latest
+     banner and version errors form a full-width row of the sticky reader header, so they never
+     scroll away and the document navigation starts below them (headerSize). While an older
+     version is shown, Edit is hidden, and Copy link copies the latest diagram's link: that
+     rendering has no deep links and does not record a reader position. */
   function mountHistory(entry,page){
     var url=published && typeof initWorkbenchArtifactHistory==='function'?canonLibraryHistoryURL(entry.history,new URL('diagrams.json',location.href).href):null;
     if(!url)return;
@@ -350,6 +375,16 @@ function initWorkbenchLibrary(opts){
     historyView=initWorkbenchArtifactHistory({document:document,window:window,store:createArtifactVersionStore(window,url),
       skin:function(){return selectedSkin(page);},seenKey:'flowview-library-seen:'+url});
     historyView.mount(historySlot);
+    if(typeof initArtifactVersionView!=='function')return;
+    versionRow=document.createElement('div');versionRow.className='canon-reader-version';
+    (header || intro).append(versionRow);
+    versionView=initArtifactVersionView({document:document,history:historyView,pickerHost:historySlot,bannerHost:versionRow,
+      render:function(version){renderShown(version,false);},
+      renderLatest:function(){renderShown(normalize(JSON.parse(JSON.stringify(entry.spec))),true);},
+      errors:function(version){return validate(version).errors;},
+      sameAsLatest:function(text){return libraryVersionIsLatest(text,[entry.source,entry.spec]);},
+      unlistedLatest:'Latest · the published diagram',
+      onState:function(old){edit.hidden=old;}});
   }
   function retireHeader(){
     if(title.parentElement!==intro){intro.prepend(toolbar);toolbar.after(title);}
@@ -360,14 +395,41 @@ function initWorkbenchLibrary(opts){
   }
   function retireViewer(){
     if(headerObserver)headerObserver.disconnect();headerObserver=null;document.body.classList.remove('canon-reader-active','dv-embed');retireHeader();reader.style.removeProperty('--flowview-navigation-top');reader.style.removeProperty('--flowview-navigation-bottom');
+    retireRendering(retireHistory);
+  }
+  /* Retire one rendering of the diagram (the latest, or a stored version, #1514) and what is bound
+     to it. between (optional) runs once the canvas has given back the toolbar controls it moved. */
+  function retireRendering(between){
     if(positionChange && ctl && ctl.onChange===positionChange.wrapped)ctl.onChange=positionChange.prior;
     positionChange=null;
     if(exploreCanvas)exploreCanvas.destroy();exploreCanvas=null;
-    retireHistory();
+    if(between)between();
     if(shortcuts)shortcuts.destroy();shortcuts=null;
     if(tour)tour.destroy();tour=null;
     if(deepLinks)deepLinks.destroy();deepLinks=null;
     if(ctl)ctl.destroy();ctl=null;
+  }
+  // The viewer's fixed document navigation starts below the sticky header, banner included.
+  function headerSize(){var height=header?Math.ceil(header.getBoundingClientRect().height):0;reader.style.setProperty('--flowview-navigation-top',height+'px');var nav=reader.querySelector('.explore-navigation');if(nav)reader.style.setProperty('--flowview-navigation-bottom',Math.ceil(height+nav.getBoundingClientRect().height+8)+'px');}
+  function wireRendering(page,latest){
+    exploreCanvas=initViewerExploreCanvas(ctl,reader,{action:historySlot?[historySlot,edit,copy]:[edit,copy],singleShareAction:true,allowEmbedShare:true});
+    tour=wireTour(ctl,reader,window,tourUsableConfig(page.tour)?page.tour:TOUR_DEFAULT_CONFIG);
+    shortcuts=wireReaderShortcuts(ctl,reader,window);
+    if(latest && opts.savePosition){
+      var priorChange=ctl.onChange,wrapped=function(){
+        if(priorChange)priorChange.apply(ctl,arguments);
+        if(!ctl.suppressFragmentWrites)opts.savePosition(canonReaderTarget(ctl));
+      };
+      positionChange={prior:priorChange,wrapped:wrapped};ctl.onChange=wrapped;
+    }
+  }
+  // #1514 Show a stored version (latest false) or the latest again, at its opening state.
+  function renderShown(page,latest){
+    if(!current)return;
+    retireRendering(null);reader.replaceChildren();
+    ctl=renderPage(reader,page,selectedSkin(page),null,readerOptions());
+    if(latest)deepLinks=wireDeepLinks(ctl,window,null,{history:false,linkBase:canonDiagramURL(location.href,current.id)});
+    wireRendering(page,latest);headerSize();
   }
   function stop(){
     retireServiceRows();
@@ -740,20 +802,9 @@ function initWorkbenchLibrary(opts){
       edit.textContent=handoff && handoff.action==='build'?'Build with Claude →':'Edit in Workbench →';
       document.body.classList.add('canon-reader-active');
       showHeader();
-      var header=document.querySelector('.workbench-header');
-      function headerSize(){var height=header?Math.ceil(header.getBoundingClientRect().height):0;reader.style.setProperty('--flowview-navigation-top',height+'px');var nav=reader.querySelector('.explore-navigation');if(nav)reader.style.setProperty('--flowview-navigation-bottom',Math.ceil(height+nav.getBoundingClientRect().height+8)+'px');}
       headerSize();if(header){headerObserver=new ResizeObserver(headerSize);headerObserver.observe(header);}
       mountHistory(current,page);
-      exploreCanvas=initViewerExploreCanvas(ctl,reader,{action:historySlot?[historySlot,edit,copy]:[edit,copy],singleShareAction:true,allowEmbedShare:true});
-      tour=wireTour(ctl,reader,window,tourUsableConfig(page.tour)?page.tour:TOUR_DEFAULT_CONFIG);
-      shortcuts=wireReaderShortcuts(ctl,reader,window);
-      if(opts.savePosition){
-        var priorChange=ctl.onChange,wrapped=function(){
-          if(priorChange)priorChange.apply(ctl,arguments);
-          if(!ctl.suppressFragmentWrites)opts.savePosition(canonReaderTarget(ctl));
-        };
-        positionChange={prior:priorChange,wrapped:wrapped};ctl.onChange=wrapped;
-      }
+      wireRendering(page,true);
       remember(current);
     }catch(ex){
       if(token!==sequence)return;
@@ -767,7 +818,7 @@ function initWorkbenchLibrary(opts){
   function refresh(){pending=null;specRequests.clear();show(active,opts.selected());}
   retry.addEventListener('click',refresh);readerRetry.addEventListener('click',refresh);
   edit.addEventListener('click',function(){
-    if(!current)return;
+    if(!current || versionView && versionView.old())return;
     try{
       var target=canonReaderTarget(ctl);
       if(opts.savePosition)opts.savePosition(target);

@@ -177,9 +177,13 @@ import uses the file input and drag and drop. The normal Workbench page is uncha
 
 To publish one, Claude publishes `workbench/artifact.html` as the page, with the
 diagram as the supporting file `flowspec.json`, and declares the capabilities
-`{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}}`
+`{"artifact": {}, "user": {"scopes": ["profile"]}, "db": {"rules": [{"path": "flowview-agent", "read": "admin", "write": "admin"}]}, "comments": {"composer_only": true, "customAnchors": true}}`
 (the profile scope lets History show savers' names; the db rule keeps agent
-proposals and decisions to Editors and the Owner).
+proposals and decisions to Editors and the Owner). With the comments entry the
+read-only view places claude.ai comment pins as a published Flowview page does
+([Comments on claude.ai artifacts](tab-views.md#comments-on-claudeai-artifacts)),
+for the latest or a stored version, whichever is shown (#1511). While the editor
+is open the page reports no pins and takes no comment clicks.
 
 **Imports are flattened before publishing (#1475).** The artifact holds one
 `flowspec.json` and no provider diagrams, so every spec in it is a standalone

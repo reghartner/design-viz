@@ -17,6 +17,10 @@
    confirmed link the text carries a paste placeholder and the page says so; when the clipboard
    refuses, the text is shown selected in a read-only box.
 
+   #1511: claude.ai comment pins use a published Flowview page's code (wireArtifactComments,
+   src/viewer/artifact-comments.js), registered once per page load; it follows each render (the
+   latest or a stored version) and is destroyed with this view, so the editor reports no pins.
+
    opts: {document, window, text (flowspec.json), skin(page), history, edit()}.
    section.dataset.access: pending until the runtime answers, then read or edit. */
 function initWorkbenchArtifactReader(opts){
@@ -45,11 +49,12 @@ function initWorkbenchArtifactReader(opts){
   if(header)header.after(section);else doc.body.appendChild(section);
   workspace.hidden=true;doc.body.classList.add('artifact-reading');
   history.mount(actions,notices);
-  var ctl=null,canvas=null;
+  var ctl=null,canvas=null,comments=null;
   function render(page){
     if(canvas)canvas.destroy();if(ctl)ctl.destroy();canvas=ctl=null;view.replaceChildren();
     var skin=opts.skin(page);applySkinClasses(doc.body,view,skin);title.textContent=page.title || 'Diagram';
     ctl=renderPage(view,page,skin,null,{autoplay:false});canvas=initViewerExploreCanvas(ctl,view,{});
+    if(comments)comments.follow(ctl);
     barSize();
   }
   // The viewer's fixed document navigation and full-window canvas start below the sticky top, as
@@ -62,6 +67,8 @@ function initWorkbenchArtifactReader(opts){
   try{render(latest);}
   catch(ex){if(ctl)ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');throw ex;}
   var topObserver=new ResizeObserver(barSize);topObserver.observe(top);
+  // Inert without window.claude or the declared comments capability.
+  if(typeof wireArtifactComments==='function')comments=wireArtifactComments(ctl,view,win);
 
   function newest(){return versions.length?versions[versions.length-1].n:null;}
   function state(){
@@ -134,6 +141,7 @@ function initWorkbenchArtifactReader(opts){
     if(closed)return;closed=true;token++;history.setViewer(null);
     if(linkTimer!=null){win.clearTimeout(linkTimer);linkTimer=null;}
     if(agent)agent.destroy();
+    if(comments)comments.destroy();
     topObserver.disconnect();canvas.destroy();ctl.destroy();section.remove();doc.body.classList.remove('artifact-reading');
   }
   function offerEdit(){

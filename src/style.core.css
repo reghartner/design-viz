@@ -4317,3 +4317,10 @@ rect.dv-metrics-outline[aria-expanded="true"]{stroke-width:7px;}
 .panel-column-resize:hover,.panel-column-resize:focus-visible{background:color-mix(in srgb,var(--dink) 18%,transparent);outline:2px solid var(--dink);outline-offset:-2px}
 .pbody table.panel-columns-sized .truth-table-icons{min-width:0}
 @media print{.panel-column-resize{display:none}}
+/* claude.ai comment mode with page-owned anchors: the shell's pin cursor and
+   hover ring stand down inside the artifact, so the page supplies both.
+   Document navigation stays an ordinary control surface. Shared by published Flowview pages
+   and the artifact Workbench read-only view (#1511). */
+html.dv-commenting .docview>:not(.explore-navigation),html.dv-commenting .docview>:not(.explore-navigation) :not([role="tab"]){cursor:crosshair;}
+.dv-comment-ring{position:fixed;z-index:2147483646;pointer-events:none;box-sizing:border-box;border:2px solid var(--acc,#2f6fde);border-radius:4px;background:color-mix(in srgb,var(--acc,#2f6fde) 8%,transparent);}
+.dv-comment-ring[hidden]{display:none;}

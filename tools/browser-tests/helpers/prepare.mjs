@@ -1,4 +1,5 @@
 import {prepareLanding} from './prepare-landing.mjs';
+import {guardCheckoutOutputs} from './checkout-outputs.mjs';
 import {chromium} from '@playwright/test';
 import {cp,readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -9,6 +10,7 @@ export const repo=path.resolve(fileURLToPath(new URL('../../..',import.meta.url)
 const fixture=name=>fileURLToPath(new URL('../fixtures/'+name,import.meta.url));
 
 export default async function prepare(){
+  const guard=guardCheckoutOutputs(repo);
   // Contracts assert upstream labels and brand: ignore a fork's company.json
   // here and in workers, matching build.py --no-config below.
   process.env.FLOWVIEW_COMPANY_IDENTITY='off';
@@ -167,5 +169,5 @@ export default async function prepare(){
     const {prepareBackstageWorkspace}=await import('./prepare-backstage.mjs');
     await prepareBackstageWorkspace(output);
   } catch(error) {await rm(output,{recursive:true,force:true});throw error;}
-  return ()=>rm(output,{recursive:true,force:true});
+  return async()=>{await rm(output,{recursive:true,force:true});guard.verify();};
 }

@@ -155,7 +155,9 @@ The page then places comment pins itself (`src/viewer/artifact-comments.js`):
   (Show detail text included) keep working while comment mode is on.
 
 The artifact Workbench's read-only view uses the same code
-([Build entrypoints](build-entrypoints.md)).
+([Build entrypoints](build-entrypoints.md)). On a board edited in place
+([Edit mode on the shared board](live-status.md#edit-mode-on-the-shared-board-828)), this holds after every edit's re-render too,
+without a reload: a section shown in two Views takes separate comments in each.
 
 Without that declaration — and in saved files, Backstage and Confluence, where
 `window.claude` is absent — the module is inert and the shell's default

@@ -25,6 +25,8 @@ import {publishLibrary} from '../../canon/library.mjs';
    V5 while an older version is shown Edit is not offered and Copy link copies the latest
       diagram's link; Edit returns on latest                                                     -> T4
    V6 Back to the library, or opening another diagram, returns to normal (no banner, latest)     -> T4
+   V6b a version still loading when the reader moves to the list and another diagram never
+       shows there: no banner, no old version rendered (Codex cycle 1 MINOR)                     -> T6
    V7 a missing or invalid version file is reported and the latest stays                         -> T5
    G  guard: Compare from History works as before (artifact version view specs run unchanged)    -> G1 */
 const FOLDER='library-version-fixture';
@@ -60,6 +62,12 @@ async function publish(server,{copies:edit}={}){
 }
 test.afterEach(async({server})=>{await rm(path.join(server.root,FOLDER),{recursive:true,force:true});});
 
+// Opened from the library list (as a reader does), so Back returns to the list. A direct
+// ?diagram= link has no earlier entry: its Back goes to Welcome home.
+async function openFromLibrary(page,url,id){
+  await page.locator('.canon-library-card[data-id="'+id+'"] .canon-library-open').click();
+  await expect(page.locator('#canon-reader-edit')).toBeEnabled();
+}
 async function openReader(page,url,id){
   await page.goto(url+'?diagram='+id);
   await expect(page.locator('#canon-reader-edit')).toBeEnabled();
@@ -152,7 +160,8 @@ test('T3 the Version picker lists Latest and the older versions, opens one and r
 test('T4 no Edit and a latest-diagram Copy link while an older version is shown; leaving returns to normal',async({page,server})=>{
   await page.addInitScript(()=>{window.__copied=[];Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__copied.push(text);}}});});
   const url=await publish(server);
-  await openReader(page,url,'first');
+  await page.goto(url+'?browse');
+  await openFromLibrary(page,url,'first');
   const {picker,edit,copy,banner}=parts(page);
   await expect(edit).toBeVisible();
   await expect(picker,'the reader offers a Version picker').toBeVisible();
@@ -168,13 +177,12 @@ test('T4 no Edit and a latest-diagram Copy link while an older version is shown;
   await page.locator('[data-welcome-back]:visible').first().click();
   await expect(edit).toBeDisabled();
   await expect(banner).toHaveCount(0);
-  await page.locator('.canon-library-card[data-id="second"] .canon-library-open').click();
-  await expect(edit).toBeEnabled();await expect(edit).toBeVisible();
+  await openFromLibrary(page,url,'second');
+  await expect(edit).toBeVisible();
   await expect(page.locator('#canon-reader')).toContainText('Backend');
   await expect(banner).toHaveCount(0);await expect(picker).toHaveCount(0);
   await page.locator('[data-welcome-back]:visible').first().click();
-  await page.locator('.canon-library-card[data-id="first"] .canon-library-open').click();
-  await expect(edit).toBeEnabled();
+  await openFromLibrary(page,url,'first');
   await expectLatest(page);await expect(edit).toBeVisible();
 });
 
@@ -192,6 +200,32 @@ test('T5 a missing or invalid version file is reported and the latest stays',asy
     await expect(banner).toBeHidden();await expect(picker).toHaveValue('latest');
     await expectLatest(page);await expect(edit).toBeVisible();
   }
+});
+
+test('T6 a version still loading when the reader moves to another diagram is never shown there',async({page,server})=>{
+  const url=await publish(server);
+  let held=null,arrived;const requested=new Promise(resolve=>{arrived=resolve;});
+  await page.route('**/'+FOLDER+'/workbench/library-history/first/versions/2.spec.json',route=>{held=route;arrived();});
+  await page.goto(url+'?browse');
+  await openFromLibrary(page,url,'first');
+  const {picker,edit,banner,error,reader}=parts(page);
+  await expect(picker,'the reader offers a Version picker').toBeVisible();
+  await picker.selectOption('2');
+  await requested;
+  // While version 2 is still loading, go back to the list and open another diagram.
+  await page.locator('[data-welcome-back]:visible').first().click();
+  await expect(edit).toBeDisabled();
+  await openFromLibrary(page,url,'second');
+  await expect(reader).toContainText('Backend');
+  await held.continue();
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,750)));
+  await expect(reader).toContainText('Backend');await expect(reader).not.toContainText(TITLES[2]);
+  await expect(banner).toHaveCount(0);await expect(error).toHaveCount(0);await expect(picker).toHaveCount(0);
+  await expect(edit).toBeVisible();
+  // The first diagram opens on its latest again.
+  await page.locator('[data-welcome-back]:visible').first().click();
+  await openFromLibrary(page,url,'first');
+  await expectLatest(page);await expect(edit).toBeVisible();
 });
 
 test('G1 guard: Compare from History works as before',async({page,server})=>{

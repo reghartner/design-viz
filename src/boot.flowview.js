@@ -229,7 +229,7 @@ function boot(raw, sourceText, sourceFallback){
   }
   /* Everything wired to one render's controller. An edit re-render retires
      these with the controller and wires them again for the new one. */
-  var wired = [];
+  var wired = [], comments = null;
   function retire(handle){ if (handle && typeof handle.destroy === 'function') wired.push(handle); }
   function wireRender(first){
     deepLinkChannel = wireDeepLinks(ctl, window, preservedHash); /* tabs, every diagram/step, contract cards + rows */
@@ -245,10 +245,12 @@ function boot(raw, sourceText, sourceFallback){
       if(guideAction)initWorkbenchHumanGuide();
       /* Published as a claude.ai artifact: page-owned comment anchors so a
          comment records its Tab/View and "Go to" can switch to it. Inert when
-         window.claude or the declared capability is absent. Wired once; an
-         editable board hands it a handle that follows every re-render. */
-      if (typeof wireArtifactComments === 'function') wireArtifactComments(editor ? currentController() : ctl, view, window);
-    }
+         window.claude or the declared capability is absent. Registered once
+         per page load; an edit re-render (#828) points the same handle at the
+         new controller, which puts each View's sections back in their own
+         wrappers (#1513). */
+      if (typeof wireArtifactComments === 'function') comments = wireArtifactComments(ctl, view, window);
+    } else if (comments) comments.follow(ctl);
     if (!(liveOptions && liveOptions.demo) && typeof wireLiveStatusClaude === 'function') wireLiveStatusClaude(ctl, page, window);
     /* The coordinator outlives an edit re-render; source adapters and their
        caches/actions are attached only to the current controller. */
@@ -274,15 +276,6 @@ function boot(raw, sourceText, sourceFallback){
       try { window.flowviewBooted(ctl); }
       catch (ex){ if (window.console) console.warn('flowspec: flowviewBooted hook failed: ' + ex.message); }
     }
-  }
-  /* A stable handle on whichever controller is current (comment anchors are
-     registered once with the runtime). */
-  function currentController(){
-    return new Proxy({}, {
-      get: function(_, key){ var value = ctl[key]; return typeof value === 'function' ? value.bind(ctl) : value; },
-      set: function(_, key, value){ ctl[key] = value; return true; },
-      has: function(_, key){ return key in ctl; }
-    });
   }
   /* #828: re-render from edited text. The text is normalized and validated
      first; a text that fails is refused (the editor keeps the previous one). */

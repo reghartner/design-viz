@@ -1,5 +1,12 @@
 # Changelog
 
+## Comment pins after an edit on an editable board (2026-12-09)
+
+- On a Flowview board edited in place on claude.ai, comments now keep their View after an
+  edit without a reload (#1513). Before, until the page was reloaded, a pin made in one View
+  of a section also showed in the section's other Views, "Go to" on a View comment could not
+  switch to that View, and a comment made then lost its pin after the next reload.
+
 ## Comment pins on the artifact Workbench read-only view (2026-12-08)
 
 - The Workbench published as a claude.ai artifact places comment pins in its read-only view as a

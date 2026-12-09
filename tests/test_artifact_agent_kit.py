@@ -1,8 +1,10 @@
 """#1463: python3 tools/build.py --artifact writes the agent kit, workbench/agent/, which Claude
 publishes beside the artifact Workbench page. Run: python3 -m unittest tests.test_artifact_agent_kit"""
 import importlib.util
+import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import unittest
@@ -12,9 +14,33 @@ AGENT = ROOT / 'workbench' / 'agent'
 KIT = ['README.md', 'spec-contract.md', 'spec-edit.md', 'validate.cjs']
 
 
+def keep_build_outputs(case):
+    """#1517: a --no-config build writes the upstream sample into this checkout. Put back what was
+    there when the class ends, so a company checkout never keeps identity-off outputs (inject.py
+    refuses them) for the tests that run after this one."""
+    names = [*json.loads((ROOT / 'tools/generated-paths.json').read_text())['pages'],
+             'tools/canon/generated-runtime.cjs', 'workbench/artifact.html']
+    files = {ROOT / name: (ROOT / name).read_bytes() if (ROOT / name).is_file() else None for name in names}
+    agent = ROOT / 'workbench/agent'
+    kit = {path.name: path.read_bytes() for path in agent.iterdir() if path.is_file()} if agent.is_dir() else None
+    def restore():
+        for path, data in files.items():
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(data)
+        shutil.rmtree(agent, ignore_errors=True)
+        if kit is not None:
+            agent.mkdir(parents=True)
+            for name, data in kit.items():
+                (agent / name).write_bytes(data)
+    case.addClassCleanup(restore)
+
+
 class ArtifactAgentKitBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        keep_build_outputs(cls)
         AGENT.mkdir(parents=True, exist_ok=True)
         # A file from an older build must not survive the next one.
         (AGENT / 'stale.md').write_text('stale')

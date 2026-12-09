@@ -30,6 +30,8 @@ GUIDE_BLOCK = re.compile(r'^<script type="text/markdown" id="dv-agent-guide">\n(
 FLOWSPEC_BLOCK = re.compile(r'^<script type="application/json" id="flowspec">\n(.*?)\n</script>', re.S | re.M)
 
 TEMPLATE = (
+    # #1517: a built template's identity stamp; an unstamped one is refused in a company checkout.
+    '<meta name="dv-build-identity" content="upstream">\n'
     "<title>Flowview</title>\n"
     "<!-- prose comment that mentions the tag " + BLOCK_OPEN + " in passing;\n"
     "     a naive matcher would anchor HERE and destroy the head -->\n"
@@ -298,7 +300,9 @@ class InjectTests(unittest.TestCase):
         self.assertIn("</script", r.stderr)
 
     def test_errors_on_missing_block(self):
-        r, out = run_inject("<title>No block</title>\n", json.dumps(SPEC))
+        # Stamped like TEMPLATE, so a company checkout reaches the block check (#1517).
+        r, out = run_inject('<meta name="dv-build-identity" content="upstream">\n<title>No block</title>\n',
+                            json.dumps(SPEC))
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("found 0", r.stderr)
 

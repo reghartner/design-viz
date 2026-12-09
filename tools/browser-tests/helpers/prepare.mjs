@@ -1,4 +1,5 @@
 import {prepareLanding} from './prepare-landing.mjs';
+import {guarded} from './checkout-outputs.mjs';
 import {chromium} from '@playwright/test';
 import {cp,readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -8,7 +9,10 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 export const repo=path.resolve(fileURLToPath(new URL('../../..',import.meta.url)));
 const fixture=name=>fileURLToPath(new URL('../fixtures/'+name,import.meta.url));
 
-export default async function prepare(){
+// #1517: builds write into the checkout; checkout-outputs.mjs puts its outputs back afterward.
+export default function prepare(){return guarded(repo,setup);}
+
+async function setup(){
   // Contracts assert upstream labels and brand: ignore a fork's company.json
   // here and in workers, matching build.py --no-config below.
   process.env.FLOWVIEW_COMPANY_IDENTITY='off';

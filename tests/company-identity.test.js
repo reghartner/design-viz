@@ -262,8 +262,11 @@ test('the built workbench shows configured links, labels and brand; without conf
     assert.equal(disabled.meta.companyContext,undefined);
   }
 
-  // --no-config ignores company.json; deleting it gives the same bytes.
-  assert.deepEqual(build('--no-config'),plain);
+  // --no-config ignores company.json; deleting it gives the same bytes, apart from the build
+  // identity stamp, which says off instead of upstream (#1517).
+  const off=build('--no-config'),stamp=identity=>'<meta name="dv-build-identity" content="'+identity+'">';
+  assert.ok(off['template/flowview.html'].includes(stamp('off'))&&off['workbench/flowspec.html'].includes(stamp('off')));
+  assert.deepEqual(Object.fromEntries(Object.entries(off).map(([file,text])=>[file,text.replace(stamp('off'),stamp('upstream'))])),plain);
   fs.rmSync(path.join(checkout,'company/company.json'));
   assert.deepEqual(build(),plain);
 });

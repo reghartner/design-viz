@@ -9,6 +9,7 @@ import pathlib
 import posixpath
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,29 @@ import build  # noqa: E402  (tools/build.py, for its marker helpers)
 PAGES = [ROOT / "template" / "flowview.html", ROOT / "workbench" / "flowspec.html"]
 OUTPUTS = PAGES + [ROOT / "tools" / "canon" / "generated-runtime.cjs",
                    ROOT / "workbench" / "diagrams.json"]
+
+
+def keep_build_outputs(case):
+    """#1517: a --no-config build writes the upstream sample into this checkout. Put back what was
+    there when the class ends, so a company checkout never keeps identity-off outputs (inject.py
+    refuses them) for the tests that run after this one."""
+    names = [*json.loads((ROOT / 'tools/generated-paths.json').read_text())['pages'],
+             'tools/canon/generated-runtime.cjs', 'workbench/artifact.html']
+    files = {ROOT / name: (ROOT / name).read_bytes() if (ROOT / name).is_file() else None for name in names}
+    agent = ROOT / 'workbench/agent'
+    kit = {path.name: path.read_bytes() for path in agent.iterdir() if path.is_file()} if agent.is_dir() else None
+    def restore():
+        for path, data in files.items():
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(data)
+        shutil.rmtree(agent, ignore_errors=True)
+        if kit is not None:
+            agent.mkdir(parents=True)
+            for name, data in kit.items():
+                (agent / name).write_bytes(data)
+    case.addClassCleanup(restore)
 
 BLOCK_RE = re.compile(r'^(<script type="application/json" id="flowspec">)\n(.*?)\n(</script>)',
                       re.S | re.M)
@@ -37,6 +61,7 @@ def entrypoint(name):
 class BuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        keep_build_outputs(cls)
         r = subprocess.run([sys.executable, str(BUILD), "--no-config"], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
         cls.texts = {p.name: p.read_text() for p in PAGES}

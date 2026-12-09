@@ -4,7 +4,11 @@ import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import prepareEditor from './prepare-editor.mjs';
 import {repo} from './prepare.mjs';
-export default async function prepare(){
+import {guarded} from './checkout-outputs.mjs';
+// #1517: builds write into the checkout; checkout-outputs.mjs puts its outputs back afterward.
+export default function prepare(){return guarded(repo,setup);}
+
+async function setup(){
   execFileSync('python3',[path.join(repo,'tools/build.py')],{stdio:'inherit'});
   execFileSync(process.execPath,[path.join(repo,'apps/backstage/build-viewer.mjs')],{stdio:'inherit'});
   const cleanup=await prepareEditor(),output=process.env.FLOWVIEW_BROWSER_ROOT,app=path.join(repo,'apps/backstage');

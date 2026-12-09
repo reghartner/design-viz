@@ -223,9 +223,21 @@ The values replace marked text at build time: sources mark each literal with
 `{{COMPANY_REPOSITORY}}`, `{{COMPANY_REVISION}}` and `{{COMPANY_SKILL_URL}}`.
 Without `company.json`, the build emits the upstream text, so the generated
 viewer, workbench and runtime are byte-identical to a build without this
-feature. `python3 tools/build.py --no-config` ignores `company.json` as well as
+feature, apart from the build identity stamp below. `python3 tools/build.py --no-config` ignores `company.json` as well as
 `workbench/site.json`; the browser contracts build that way and set
-`FLOWVIEW_COMPANY_IDENTITY=off` so they keep asserting upstream labels.
+`FLOWVIEW_COMPANY_IDENTITY=off` so they keep asserting upstream labels, then put
+back the checkout's build outputs they found.
+
+Every built HTML page records its identity in
+`<meta name="dv-build-identity" content="company|upstream|off">` (#1517). In a
+checkout with `company.json`, `--no-config` or `FLOWVIEW_COMPANY_IDENTITY=off`
+stamps `off` and prints an IDENTITY OFF warning, and `tools/inject.py` (normal and
+`--two-file`) refuses an `off` or unstamped template with exit status 1 and a rebuild message,
+unless `--allow-identity-off` is given for a deliberate sample page (or
+`FLOWVIEW_COMPANY_IDENTITY=off` is set in its environment). A company
+wrapper script that calls `inject.py` inherits the refusal; before publishing a
+page or `workbench/artifact.html`, it can check that the stamp says `company`.
+See [build entrypoints](build-entrypoints.md) for the details.
 
 ## AWS account defaults
 

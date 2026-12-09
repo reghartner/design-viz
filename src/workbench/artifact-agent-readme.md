@@ -24,6 +24,12 @@ file's `path`. Read and write the database with the ArtifactData tool and the sa
 Paths and links inside the two spec documents name files in the design-viz repository. Those
 files are not published here; the two spec documents hold the rules you need.
 
+The page, `index.html`, records how it was built in `<meta name="dv-build-identity" content="…">`:
+`company` or `upstream`. `off` means it was built from the upstream sample in a company's checkout,
+without the company's brand and configuration (for example its trace profiles). If it says `off`,
+tell the person the page must be rebuilt with `python3 tools/build.py --artifact` and published
+again; do not publish it yourself.
+
 ## Steps
 
 1. Read `flowspec.json` and `history.json`. Your proposal's `base` is the `n` of the last entry

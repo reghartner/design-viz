@@ -1,5 +1,19 @@
 # Changelog
 
+## Identity-off builds stay out of company checkouts (2026-12-09)
+
+- Every HTML page `tools/build.py` writes records the identity it was built with:
+  `<meta name="dv-build-identity" content="company|upstream|off">` (#1517). In a checkout with
+  `company/company.json`, a `--no-config` or `FLOWVIEW_COMPANY_IDENTITY=off` build is stamped
+  `off` and prints an IDENTITY OFF warning, and `tools/inject.py` (normal and `--two-file`)
+  refuses to inject into an `off` template, or one with no stamp (built before it), with a
+  rebuild message, unless
+  `--allow-identity-off` is given. Checkouts without company configuration are stamped `upstream`
+  and nothing is refused ([build entrypoints](docs/build-entrypoints.md)).
+- The browser contracts and the Python build tests no longer leave their identity-off sample
+  builds in the checkout: they put back the build outputs they found, and the browser setup fails
+  when an output changed.
+
 ## View an older version of a library diagram (2026-12-09)
 
 - The hosted Workbench's library reader opens an older version of a diagram on its own, as the

@@ -9,6 +9,9 @@
   tools/canon/generated-runtime.cjs = static DOM-free backend entrypoint
   workbench/diagrams.json = metadata index for folders listed in root canon.json
 
+Every HTML output carries <meta name="dv-build-identity" content="company|upstream|off">
+(#1517; see build_identity), and tools/inject.py refuses an "off" template in a company checkout.
+
 The source loader owns entrypoint expansion, exports and asset inventory.
 Deterministic: same src -> byte-identical output. Run from anywhere.
 """
@@ -263,6 +266,40 @@ def welcome_hidden(hide: bool) -> str:
 
 
 ARTIFACT_DOCUMENT = 'flowspec.json'
+IDENTITY_META = 'dv-build-identity'
+
+
+def build_identity() -> str:
+    """#1517: what every HTML output records about the identity it was built with. "upstream"
+    without company/company.json; in a checkout with it, "company", or "off" when --no-config or
+    FLOWVIEW_COMPANY_IDENTITY=off built the upstream sample. tools/inject.py refuses an "off"
+    template in a company checkout."""
+    if not (ROOT / 'company/company.json').is_file():
+        return 'upstream'
+    return 'off' if os.environ.get('FLOWVIEW_COMPANY_IDENTITY') == 'off' else 'company'
+
+
+def stamp_identity(page: str) -> str:
+    """One <meta name="dv-build-identity"> line right after the page's charset meta."""
+    meta = '<meta charset="utf-8">'
+    if meta not in page:
+        raise SystemExit('build: ' + meta + ' missing from a built page')
+    return page.replace(meta, meta + '\n<meta name="' + IDENTITY_META + '" content="' + build_identity() + '">', 1)
+
+
+def warn_identity_off() -> None:
+    """--no-config (or FLOWVIEW_COMPANY_IDENTITY=off) in a company checkout overwrites its outputs
+    with the upstream sample. Tests need that build; nobody should publish it."""
+    if build_identity() != 'off':
+        return
+    rule = '!' * 78
+    print('\n'.join([rule,
+        'WARNING: IDENTITY OFF. This checkout has company/company.json, but --no-config or',
+        'FLOWVIEW_COMPANY_IDENTITY=off builds the UPSTREAM SAMPLE: no company brand, links or',
+        'configuration (trace profiles, AWS accounts, site). Its pages are stamped',
+        '<meta name="' + IDENTITY_META + '" content="off">, and tools/inject.py refuses them here.',
+        'Before injecting or publishing, rebuild with: python3 tools/build.py',
+        rule]), file=sys.stderr)
 
 
 def artifact_page(page: str) -> str:
@@ -346,6 +383,7 @@ def main() -> int:
     if args.history_ref is not None and args.artifact_spec is None:
         parser.error('--history-ref requires --artifact-spec')
     warn_unused_brand()
+    warn_identity_off()
     runtime = canon_runtime()
     landing = None if args.runtime_only or args.template_only else workbench_landing(args.config, no_config=args.no_config, runtime=runtime)
     examples = None if args.runtime_only or args.template_only else workbench_examples(args.config, no_config=args.no_config)
@@ -389,11 +427,11 @@ def main() -> int:
             mapping.update(company_markers())
             mapping['FOLDER_AGENT_KIT'] = folder_agent_kit(ROOT, runtime)
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(fill(read(skeleton), mapping))
+        output.write_text(stamp_identity(fill(read(skeleton), mapping)))
         if name == 'workbench' and args.artifact:
             mapping['WORKBENCH_LIBRARY_HIDDEN'] = welcome_hidden(True)
             mapping['WORKBENCH_CATALOG_HIDDEN'] = welcome_hidden(True)
-            (ROOT / 'workbench/artifact.html').write_text(artifact_page(fill(read(skeleton), mapping)))
+            (ROOT / 'workbench/artifact.html').write_text(stamp_identity(artifact_page(fill(read(skeleton), mapping))))
             # #1463: what a Claude session with only the artifact link reads to propose a change.
             # Imported here so a build without --artifact never needs the module.
             try:

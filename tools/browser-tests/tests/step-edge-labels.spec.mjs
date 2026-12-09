@@ -94,10 +94,11 @@ test('2 the Sequence view arrow and the Steps list use the step name on that ste
   await expect(arrow(1,'cam->cloud')).toHaveText('motion event');
   await expect(arrow(3,'cloud->app')).toHaveText('push alert');
   await show('Steps').click();
+  // Each line ends with its protocol tag (.steps-tag-protocol, "service call" for int), as on main.
   const line=n=>sec.locator('.steps-view li.steps-step[data-seq-number="'+n+'"] .steps-connection').first();
-  await expect(line(2)).toHaveText('Camera → Cloud: publish');
-  await expect(line(1)).toHaveText('Camera → Cloud: motion event');
-  await expect(line(3)).toHaveText('Cloud → App: push alert');
+  await expect(line(2)).toHaveText('Camera → Cloud: publish service call');
+  await expect(line(1)).toHaveText('Camera → Cloud: motion event service call');
+  await expect(line(3)).toHaveText('Cloud → App: push alert service call');
 });
 
 const diagram=async page=>JSON.parse(await page.locator('#src').inputValue()).page.sections[0].diagram;

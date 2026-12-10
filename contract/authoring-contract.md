@@ -2285,9 +2285,9 @@ An ordered array walking the flow. Each step:
   focused; the destination is only focused if named in `nodes` or reached
   by another successful hop. The failure overrides `edge`/`edges` and
   explicit `packets` on the same key. Other hops can still deliver.
-  This effect is **current-step only**, with no carry-forward; author it
-  again to retain the broken edge on another beat. Ambient and printed
-  diagrams show base topology; printed step captions include the failure.
+  It is **current-step only**: author it again to keep the break on
+  another beat. Ambient and printed diagrams show base topology; printed
+  step captions include the failure.
   A failures-only step is valid. Unknown keys or modes are errors. Use
   this for known non-delivery, not a received request that returned an
   application error. See [Failed communications](../docs/failed-communications.md).
@@ -2311,26 +2311,28 @@ An ordered array walking the flow. Each step:
   beat, and apply `ok` only when it says the node recovers or is healthy.
 - `panels` — optional sparse panel patches for this step (see "panels"):
   `{"panels": {"hp": {"state": "BOOT"}, "cam": {"mode": "live"}}}`.
-- `color` — optional **step-circle** color, as opaque `#RGB` or `#RRGGBB`.
-  It colors this step's playback button and matching numbered diagram coin;
-  the number automatically uses black or white for contrast. Use the same color
-  on adjacent steps to mark a phase without creating an alternate. It does not
-  carry forward, change node tones/protocol colors, or imply success or failure.
-  Omit it (or use null) for the normal skin/path styling. Invalid colors warn and
-  fall back. A shared step has the same override in every path; shared shadows
-  keep their opacity, and the current-step ring remains visible. Use a caption
-  to explain each phase, so color is not the only cue. See
-  [step colors](../docs/step-colors.md) for editor controls and an example.
+- `color` — optional **step-circle** color, opaque `#RGB` or `#RRGGBB`. It
+  colors this step's playback button and diagram coin; the number turns black
+  or white for contrast. Repeat it on adjacent steps to mark a phase without an
+  alternate. It does not carry forward, change node tones/protocol colors, or
+  imply success or failure. Omit it (or null) for normal styling; invalid
+  colors warn and fall back. A shared step has the same color in every path.
+  Explain each phase in the caption, so color is not the only cue. See
+  [step colors](../docs/step-colors.md).
 - `coinOffsets` — optional **author-placed step circles**:
-  `{"from->to": {"dx": 40, "dy": -24}}`. Each entry moves this step's numbered
-  coin on that edge to the given offset (diagram units) from the edge midpoint,
-  so it follows when nodes move. Other coins on the edge keep their automatic
-  slots, and path or view filters that re-pack coins leave a placed coin where
-  it is. The key must be an edge this step uses (imported connections included:
-  the offset lives on the consumer's step, not the provider). Malformed entries
-  warn and fall back to the automatic position. The Workbench writes it when a
-  circle is dragged; right-click the circle or use Inspect → Circle position to
-  reset it. Specs that use it record `layout.coin-positions` (0.2.0).
+  `{"from->to": {"dx": 40, "dy": -24}}` moves this step's coin on that edge to
+  that offset (diagram units) from the edge midpoint, so it follows moved nodes.
+  Other coins keep their automatic slots; view and path filters never move a
+  placed coin. The key must be an edge this step uses (imported ones included:
+  the offset lives on the consumer's step). Malformed entries warn and use the
+  automatic position. The Workbench writes it when a circle is dragged; reset
+  it from the circle's menu or Inspect → Circle position. Records
+  `layout.coin-positions` (0.2.0).
+- `edgeLabels` — optional names for connections this step lights (its
+  `edge`/`edges`/`failures` keys, `#id` and imported keys included):
+  `{"cam->cloud": "motion event"}`. Only for this step, the diagram label,
+  Sequence and Steps views and Copy as text show it. Other keys and blank
+  names warn and are ignored. Records `flow.step-edge-labels` (0.2.0).
 - `time` — optional **story time** for this step (requires the diagram's
   `storyTime`, see "Story time and device constants"): relative to the
   previous step on the same path (`"+3h19m"`, `"+45m"`, `"+1d2h"`, `"+90s"`),

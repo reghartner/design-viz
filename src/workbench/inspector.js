@@ -1457,6 +1457,25 @@ function edgeJsonContractControl(value,key,inherited){
     return box;
   }
 
+/* #1519: while the preview is on a step that lights connection `key`, that step's own name for
+   it ("Label in this step"): typing sets step.edgeLabels[key], clearing removes the key. No
+   rows when the preview is not in step mode or its step does not light the connection. */
+function stepEdgeLabelRows(section,key){
+    var s=stepperFor(section),parsed=parseEditor();
+    if(!s || s.mode()!=='step' || typeof s.sourceIndex!=='function' || parsed.error || typeof key!=='string')return [];
+    var index=s.sourceIndex(),got=builderStepAt(parsed.raw,section,index);
+    if(!got || builderStepHops(got.st).indexOf(key)<0)return [];
+    var names=got.st.edgeLabels && typeof got.st.edgeLabels==='object' && !Array.isArray(got.st.edgeLabels)?got.st.edgeLabels:{};
+    var current=typeof names[key]==='string' && names[key].trim()?names[key].trim():null;
+    var row=frow('Label in this step',textControl(current,function(v){
+      if(v===current){formError('');return true;}
+      return commitCascade(function(raw){return planStepEdgeLabel(session.text(),raw,section,index,key,v);},{after:refreshFormSoon});
+    },{placeholder:'Uses the connection label'}));
+    var note=document.createElement('p');note.className='fnote';
+    note.textContent='Step '+(typeof got.st.id==='string' && got.st.id?got.st.id:index+1)+' only: the Sequence and Steps views and the diagram show this name while it plays. Clear it to use the connection label.';
+    return [row,note];
+  }
+
 function edgeForm(val, ctx){
     var t = session.target, expected = session.snapshot(), staleSource = false;
     invalidateEdgeEndpoints=function(){staleSource=true;};
@@ -1530,7 +1549,8 @@ function edgeForm(val, ctx){
       frow('label', textControl(val.label, function(v){
         // #1505: an automatic id follows the label (planSetEdgeLabel); refresh the id field then.
         return commitCascade(function(raw){ return planSetEdgeLabel(session.text(), raw, t.section, t.index, v, inspectorResolved(raw)); },edgeHasId(val)?{after:function(){renderInspector();}}:undefined);
-      })),
+      }))
+    ],stepEdgeLabelRows(t.section,builderEdgeKey(val)),[
       frowBlock('Contract JSON',edgeJsonContractControl(val.contract)),
       frowBlock('Curve',curveControls),
       frow('labelDx', numberControl(val.labelDx, function(v){ return commitSimple('labelDx', v == null ? null : String(v)); })),
@@ -4165,6 +4185,7 @@ function renderInspector(){
         resetConnection.disabled=!Object.keys(edgeOverlay).some(function(key){return key!=='label';});
         guide.appendChild(resetConnection);
       }
+      if(t.kind==='edge' && resolvedValue)stepEdgeLabelRows(t.section,builderEdgeKey(resolvedValue)).forEach(function(row){guide.appendChild(row);});
       var arrangementContextKey=JSON.stringify(session.topologyContext());
       var resetArrangement=actionButton('Reset node arrangement',function(){
         if(session.text()!==parsed.text || JSON.stringify(session.topologyContext())!==arrangementContextKey){formError('The source or provider context changed. Render and reselect before resetting.');return false;}

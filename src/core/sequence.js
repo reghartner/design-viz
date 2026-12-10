@@ -3,7 +3,7 @@
    the diagram the viewer holds (topology imports already resolved) and never edits it.
 
    Uses at call time: diagramPathList, diagramForPath, edgeKey, stepKeys, stepFailures, stepNodes,
-   stepTonePatch (core/paths.js); storyTimeSequence, storyTimeLabel (core/story-time.js);
+   stepTonePatch, stepEdgeLabels (core/paths.js); storyTimeSequence, storyTimeLabel (core/story-time.js);
    FlowCanon.codeUrl (canon.js); FlowTopology.origin (canon-topology.js).
 
    sequenceModel(diagram, {pathId}) -> {columns, groups}
@@ -24,6 +24,7 @@
        type 'message' (one per connection; failure null or 'dropped'), 'blocked', 'note'
        (a step without connections: over its nodes, else its tone keys) or 'empty'.
        Hidden edges, and edges to or from a hidden node, are left out as on the diagram.
+       label: the step's own name for the connection (#1519 step.edgeLabels), else the edge's.
 
    #1479 live status. On a status board the live-status controller (viewStatus in
    viewer/live-status.js) hands the views one plain status object, read from the same map,
@@ -84,12 +85,12 @@ function sequenceLink(st){
 }
 function sequenceEntries(d, st, edges){
   var out = [], keys = stepKeys(st).filter(function(key, i, all){ return typeof key === 'string' && all.indexOf(key) === i; });
-  var failures = stepFailures(st);
+  var failures = stepFailures(st), names = stepEdgeLabels(st);
   function connection(key){
     var edge = edges[key];
     if (!sequenceEdgeShown(d, edge)) return;
     var failure = Object.prototype.hasOwnProperty.call(failures, key) ? failures[key] : null;
-    var label = typeof edge.label === 'string' && edge.label ? edge.label : null;
+    var label = names[key] || (typeof edge.label === 'string' && edge.label ? edge.label : null);
     var fromTitle = sequenceNodeTitle(d, edge.from), toTitle = sequenceNodeTitle(d, edge.to);
     out.push({type:failure === 'blocked' ? 'blocked' : 'message', key:key, from:edge.from, to:edge.to,
       fromTitle:fromTitle, toTitle:toTitle, label:label, arrowLabel:label || fromTitle + ' → ' + toTitle,

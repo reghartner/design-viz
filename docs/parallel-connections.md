@@ -25,7 +25,7 @@ to the cloud in one step and fetches its config from the cloud in another:
   `door->cloud#fetch`.
 - **A plain `from->to`** names the pair's connection without an id.
 - Every step field that names a connection accepts `from->to#id`: `edge`, `edges`,
-  `failures`, `coinOffsets`, `contracts` and `packets[].edge`.
+  `failures`, `coinOffsets`, `contracts`, `edgeLabels` and `packets[].edge`.
 
 ## Validation
 
@@ -67,8 +67,8 @@ without ids.
   yourself; after that a label change keeps it. The field refuses a malformed id, an id the
   pair already uses, and removing the id while the pair has another connection without one.
 - **Step references follow** every change: a new id, a renamed node, a re-pointed or a
-  deleted connection rewrite step `edge`, `edges`, `failures`, `contracts`, `coinOffsets`
-  and `traceScope.skip` for that connection only. Step hop toggles and delivery outcomes
+  deleted connection rewrite step `edge`, `edges`, `failures`, `contracts`, `coinOffsets`,
+  `edgeLabels` and `traceScope.skip` for that connection only. Step hop toggles and delivery outcomes
   address `from->to#id`.
 - **Re-pointing** a tagged connection to a pair without a plain connection makes it that
   pair's plain connection; to a pair that has one, it keeps its id (or gets an automatic one

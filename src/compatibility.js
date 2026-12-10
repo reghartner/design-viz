@@ -51,7 +51,8 @@ var FlowviewCompatibility = (function(){
     'media.residential-clips':['Driveway, garage and side-gate camera clips','0.2.0'],
     'layout.coin-positions':['Manually placed step circles','0.2.0'],
     'flow.step-ticket-filter':['Step ticket filters','0.2.0'],
-    'flow.edge-ids':['Parallel connections between the same two nodes (from->to#id)','0.2.0']
+    'flow.edge-ids':['Parallel connections between the same two nodes (from->to#id)','0.2.0'],
+    'flow.step-edge-labels':['Step-level connection labels','0.2.0']
   };
   Object.keys(released).forEach(function(id){features[id]={label:released[id][0],since:released[id][1]};});
   // Panel capabilities come from their definitions at build time.
@@ -176,6 +177,7 @@ var FlowviewCompatibility = (function(){
       if((Array.isArray(d.steps)?d.steps:[]).some(function(s){return object(s) && Object.prototype.hasOwnProperty.call(s,'ticketFilter');}))used['flow.step-ticket-filter']=true;
       if(Array.isArray(d.paths) && d.paths.length)used['flow.alternates']=true;
       if((Array.isArray(d.edges)?d.edges:[]).some(function(e){return object(e) && e.id!=null;}))used['flow.edge-ids']=true;
+      if((Array.isArray(d.steps)?d.steps:[]).some(function(s){return s && object(s.edgeLabels) && Object.keys(s.edgeLabels).length;}))used['flow.step-edge-labels']=true;
       if((Array.isArray(d.steps)?d.steps:[]).some(function(s){return s && object(s.failures) && Object.keys(s.failures).length;}))used['flow.failures']=true;
       if(d.sectionLayout)used['layout.arranged']=true;
       if([d].concat(Array.isArray(d.layouts)?d.layouts:[]).some(function(v){return v && object(v.sectionLayout) && v.sectionLayout.columns===24;}))used['layout.grid-24']=true;

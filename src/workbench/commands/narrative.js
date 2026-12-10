@@ -313,6 +313,7 @@ function planStepToggleHop(text, raw, sectionIdx, stepIdx, key){
     if (has) delete failures[key];
     if(has && st.contracts){delete st.contracts[key];if(!Object.keys(st.contracts).length)delete st.contracts;}
     if(has && st.coinOffsets && typeof st.coinOffsets==='object'){delete st.coinOffsets[key];if(!Object.keys(st.coinOffsets).length)delete st.coinOffsets;}
+    if(has && st.edgeLabels && typeof st.edgeLabels==='object'){delete st.edgeLabels[key];if(!Object.keys(st.edgeLabels).length)delete st.edgeLabels;}
     if (has && Array.isArray(st.packets)) st.packets = st.packets.filter(function(pk){return pk.edge !== key;});
     var delivered = next.filter(function(k){return !Object.prototype.hasOwnProperty.call(failures,k);});
     delete st.edge; delete st.edges;
@@ -349,6 +350,21 @@ function planStepCoinOffset(text,raw,sectionIdx,stepIdx,key,offset){
     delete map[key];
   }
   return planSetField(text,raw,got.path,'coinOffsets',Object.keys(map).length ? JSON.stringify(map) : null);
+}
+
+/* #1519: this step's own name for connection `key`, which it must light (a hop or a failure).
+   A blank or null name removes the key, and the field once it is empty. The step is always
+   consumer-authored, so an imported connection needs no provider edit. */
+function planStepEdgeLabel(text,raw,sectionIdx,stepIdx,key,name){
+  var got = builderStepAt(raw,sectionIdx,stepIdx);
+  if (!got) return {error:'Select a step first.'};
+  if (typeof key !== 'string' || builderStepHops(got.st).indexOf(key) < 0) return {error:'This step does not light that connection. Select the step again.'};
+  var cur = got.st.edgeLabels, map = Object.create(null);
+  if (cur != null && (typeof cur !== 'object' || Array.isArray(cur))) return {error:'Fix this step\'s edgeLabels to be an object before naming a connection.'};
+  Object.keys(cur || {}).forEach(function(k){ map[k] = cur[k]; });
+  var value = typeof name === 'string' ? name.trim() : '';
+  if (value) map[key] = value; else delete map[key];
+  return planSetField(text,raw,got.path,'edgeLabels',Object.keys(map).length ? JSON.stringify(map) : null);
 }
 
 function planStepCommunication(text,raw,sectionIdx,stepIdx,key,outcome){

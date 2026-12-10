@@ -1,5 +1,12 @@
 # Changelog
 
+## Workbench authoring contract names parallel connection ids and step.edgeLabels (2026-12-09)
+
+- The Workbench page's copyable "Authoring contract" summary now has a rule for parallel
+  connections (the first connection on a pair has no id; a later one carries `id` and is named
+  `from->to#id`) and a rule for optional `step.edgeLabels` (that step only), and the Schema
+  reference has a `diagram.edges[].id` row (#1521). No behaviour change.
+
 ## A step can rename a connection it lights (2026-12-09)
 
 - New optional step field `edgeLabels` (#1519): `{"from->to": "name"}` gives a connection the

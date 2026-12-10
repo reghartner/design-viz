@@ -5187,3 +5187,39 @@ test('node style presets: exports declare media.node-styles only when a node car
   delete raw.page.sections[0].diagram.nodes.a.style;
   assert.ok(!C.FlowviewCompatibility.detect(raw).includes('media.node-styles'));
 });
+
+/* #1521 contract matrix (Workbench copyable authoring contract names parallel connection ids and step.edgeLabels)
+   row | source | assertion (scoped) | rejects
+   W1 contract id | the CONTRACT text in src/boot.workbench.js (evaluated) | a later connection carries "id", referenced as from->to#id, and the first connection on a pair has no id | a summary that only the full contract explains
+   W2 contract edgeLabels | same CONTRACT text | names step.edgeLabels and says other steps keep the connection label | a step rename read as a permanent relabel
+   W3 schema id | the Schema reference table in src/workbench.skel.html | a row keyed on the connection id whose text names from->to#id | a reference table with no row for the field
+   W4 schema edgeLabels | same table | keeps its step.edgeLabels row | losing the existing row */
+function workbenchContractText(){
+  const source = readSource('boot.workbench.js');
+  const start = source.indexOf('var CONTRACT = ['), end = source.indexOf("].join('\\n');", start);
+  assert.ok(start >= 0 && end > start, 'boot.workbench.js declares the CONTRACT array');
+  return vm.runInNewContext(source.slice(start, end + "].join('\\n');".length) + '\nCONTRACT', {ICON_SET: []});
+}
+function workbenchSchemaReference(){
+  const html = fs.readFileSync(path.join(ROOT, 'src/workbench.skel.html'), 'utf8');
+  const start = html.indexOf('>Schema reference</h2>'), end = html.indexOf('</table>', start);
+  assert.ok(start >= 0 && end > start, 'workbench.skel.html has the Schema reference table');
+  return [...html.slice(start, end).matchAll(/<tr><td>([^<]*)<\/td>([\s\S]*?)<\/tr>/g)].map(m => ({key: m[1], body: m[2]}));
+}
+
+test('Workbench authoring contract summary names parallel connection ids and step.edgeLabels (W1, W2)', () => {
+  const contract = workbenchContractText();
+  assert.match(contract, /later connection[^.]*"id"/i, 'names the id field on a later connection between the same nodes');
+  assert.match(contract, /from->to#id/, 'names the from->to#id reference');
+  assert.match(contract, /first connection[^.]*no id/i, 'says the first connection on a pair has no id');
+  assert.match(contract, /step\.edgeLabels/, 'names step.edgeLabels');
+  assert.match(contract, /other steps keep the connection label/i, 'says the name is for that step only');
+});
+
+test('Workbench Schema reference has rows for a connection id and step.edgeLabels (W3, W4)', () => {
+  const rows = workbenchSchemaReference();
+  const idRow = rows.find(r => /^diagram\.edges(\[\])?\.id$/.test(r.key));
+  assert.ok(idRow, 'a diagram.edges[].id row; keys: ' + rows.map(r => r.key).join(', '));
+  assert.match(idRow.body, /from-&gt;to#id/);
+  assert.ok(rows.some(r => r.key === 'step.edgeLabels'), 'the step.edgeLabels row stays');
+});
